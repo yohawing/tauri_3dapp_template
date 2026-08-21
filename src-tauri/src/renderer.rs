@@ -22,6 +22,7 @@ use crate::timeline_playback::{TimelinePlaybackCommand, TimelinePlaybackSnapshot
 use glam::Vec2;
 use kiss3d::color::Color;
 use kiss3d::light::LightType;
+use kiss3d::loader::gltf::GltfDecodeLimits;
 use kiss3d::post_processing::Tonemap;
 use kiss3d::prelude::{
     AnimationPlayer, Camera3d, CanvasSetup, Light, NumSamples, OrbitCamera3d, Projection, Quat,
@@ -95,9 +96,6 @@ fn new_embedded_window(
 const STATIC_RUNTIME_SCENE_NODES: usize = 2;
 const MAX_RUNTIME_PROJECTION_TEXT_BYTES: usize = 64 * 1024 * 1024;
 const MAX_ASSET_SOURCE_BYTES: u64 = 1024 * 1024 * 1024;
-const MAX_GLTF_JSON_BYTES: u64 = 64 * 1024 * 1024;
-const MAX_GLTF_IMAGES: usize = 256;
-const MAX_GLTF_ACCESSOR_ELEMENTS: u64 = 100_000_000;
 const MAX_GLTF_NODES: usize = MAX_RUNTIME_SCENE_NODES;
 const MAX_GLTF_SKINS: usize = MAX_BONES_PER_INSTANCE;
 const MAX_GLTF_SKIN_JOINT_REFERENCES: usize = MAX_RUNTIME_SCENE_NODES;
@@ -1915,7 +1913,7 @@ fn project_light(node: &SceneNode3d) -> Option<SceneLight> {
 struct GltfBudgetUsage {
     declared_buffer_bytes: u64,
     external_resource_bytes: u64,
-    image_count: usize,
+    image_count: u64,
     accessor_elements: u64,
     accessor_bytes: u64,
 }
@@ -1929,35 +1927,45 @@ fn validate_asset_source_size(bytes: u64) -> Result<(), String> {
     Ok(())
 }
 
-fn validate_gltf_budget(usage: GltfBudgetUsage) -> Result<(), String> {
-    if usage.declared_buffer_bytes > MAX_ASSET_SOURCE_BYTES {
+fn validate_gltf_budget(usage: GltfBudgetUsage, limits: &GltfDecodeLimits) -> Result<(), String> {
+    if usage.declared_buffer_bytes > limits.max_declared_buffer_bytes {
         return Err(format!(
-            "glTF declares {} buffer bytes; limit is {MAX_ASSET_SOURCE_BYTES} bytes",
-            usage.declared_buffer_bytes
+            "glTF declares {} buffer bytes; limit is {} bytes",
+            usage.declared_buffer_bytes, limits.max_declared_buffer_bytes
         ));
     }
-    if usage.external_resource_bytes > MAX_ASSET_SOURCE_BYTES {
+    if usage.external_resource_bytes > limits.max_source_bytes {
         return Err(format!(
-            "glTF external resources total {} bytes; limit is {MAX_ASSET_SOURCE_BYTES} bytes",
-            usage.external_resource_bytes
+            "glTF external resources total {} bytes; limit is {} bytes",
+            usage.external_resource_bytes, limits.max_source_bytes
         ));
     }
-    if usage.image_count > MAX_GLTF_IMAGES {
+    if usage.image_count > limits.max_images {
         return Err(format!(
-            "glTF contains {} images; limit is {MAX_GLTF_IMAGES}",
-            usage.image_count
+            "glTF contains {} images; limit is {}",
+            usage.image_count, limits.max_images
         ));
     }
-    if usage.accessor_elements > MAX_GLTF_ACCESSOR_ELEMENTS {
+    if usage.accessor_elements > limits.max_accessor_elements {
         return Err(format!(
-            "glTF declares {} accessor elements; limit is {MAX_GLTF_ACCESSOR_ELEMENTS}",
-            usage.accessor_elements
+            "glTF declares {} accessor elements; limit is {}",
+            usage.accessor_elements, limits.max_accessor_elements
         ));
     }
-    if usage.accessor_bytes > MAX_ASSET_SOURCE_BYTES {
+    if usage.accessor_bytes > limits.max_accessor_bytes {
         return Err(format!(
-            "glTF accessor expansion is {} bytes; limit is {MAX_ASSET_SOURCE_BYTES} bytes",
-            usage.accessor_bytes
+            "glTF accessor expansion is {} bytes; limit is {} bytes",
+            usage.accessor_bytes, limits.max_accessor_bytes
+        ));
+    }
+    Ok(())
+}
+
+fn validate_gltf_source_size(bytes: u64, limits: &GltfDecodeLimits) -> Result<(), String> {
+    if bytes > limits.max_source_bytes {
+        return Err(format!(
+            "asset source is {bytes} bytes; limit is {} bytes",
+            limits.max_source_bytes
         ));
     }
     Ok(())
@@ -1969,16 +1977,17 @@ fn is_glb_path(path: &Path) -> bool {
         .is_some_and(|extension| extension.eq_ignore_ascii_case("glb"))
 }
 
-fn open_gltf_document(path: &Path) -> Result<gltf::Document, String> {
+fn open_gltf_document(path: &Path, limits: &GltfDecodeLimits) -> Result<gltf::Document, String> {
     if !is_glb_path(path) {
         let json_bytes = std::fs::metadata(path)
             .map_err(|error| {
                 format!("glTF JSON document preflight failed to inspect file: {error}")
             })?
             .len();
-        if json_bytes > MAX_GLTF_JSON_BYTES {
+        if json_bytes > limits.max_json_bytes {
             return Err(format!(
-                "glTF JSON document is {json_bytes} bytes; limit is {MAX_GLTF_JSON_BYTES} bytes"
+                "glTF JSON document is {json_bytes} bytes; limit is {} bytes",
+                limits.max_json_bytes
             ));
         }
         return gltf::Gltf::open(path)
@@ -1998,7 +2007,7 @@ fn open_gltf_document(path: &Path) -> Result<gltf::Document, String> {
         return Err("glB document preflight requires version 2".to_string());
     }
     let declared_length = u64::from(u32::from_le_bytes(header[8..12].try_into().unwrap()));
-    validate_asset_source_size(declared_length)?;
+    validate_gltf_source_size(declared_length, limits)?;
 
     let mut chunk_header = [0u8; 8];
     file.read_exact(&mut chunk_header).map_err(|error| {
@@ -2008,9 +2017,10 @@ fn open_gltf_document(path: &Path) -> Result<gltf::Document, String> {
         return Err("glB document preflight requires a JSON first chunk".to_string());
     }
     let json_length = u64::from(u32::from_le_bytes(chunk_header[..4].try_into().unwrap()));
-    if json_length > MAX_GLTF_JSON_BYTES {
+    if json_length > limits.max_json_bytes {
         return Err(format!(
-            "glB JSON chunk is {json_length} bytes; limit is {MAX_GLTF_JSON_BYTES} bytes"
+            "glB JSON chunk is {json_length} bytes; limit is {} bytes",
+            limits.max_json_bytes
         ));
     }
     let json_length = usize::try_from(json_length)
@@ -2026,6 +2036,7 @@ fn open_gltf_document(path: &Path) -> Result<gltf::Document, String> {
 fn validate_gltf_document_budget_for_document(
     path: &Path,
     document: &gltf::Document,
+    limits: &GltfDecodeLimits,
 ) -> Result<(), String> {
     validate_gltf_node_count(document.nodes().count())?;
     validate_gltf_skin_count(document.skins().count())?;
@@ -2049,6 +2060,7 @@ fn validate_gltf_document_budget_for_document(
         add_external_resource_size(
             &mut external_resource_bytes,
             resolve_gltf_local_uri(base, uri),
+            limits.max_source_bytes,
         )?;
     }
     for image in document.images() {
@@ -2058,6 +2070,7 @@ fn validate_gltf_document_budget_for_document(
         add_external_resource_size(
             &mut external_resource_bytes,
             resolve_gltf_local_uri(base, uri),
+            limits.max_source_bytes,
         )?;
     }
 
@@ -2076,13 +2089,17 @@ fn validate_gltf_document_budget_for_document(
     let (accessor_elements, accessor_bytes) =
         accessor_totals.ok_or_else(|| "glTF accessor aggregate size overflowed".to_string())?;
 
-    validate_gltf_budget(GltfBudgetUsage {
-        declared_buffer_bytes,
-        external_resource_bytes,
-        image_count: document.images().count(),
-        accessor_elements,
-        accessor_bytes,
-    })
+    validate_gltf_budget(
+        GltfBudgetUsage {
+            declared_buffer_bytes,
+            external_resource_bytes,
+            image_count: u64::try_from(document.images().count())
+                .map_err(|_| "glTF image count does not fit u64".to_string())?,
+            accessor_elements,
+            accessor_bytes,
+        },
+        limits,
+    )
 }
 
 fn validate_gltf_node_count(node_count: usize) -> Result<(), String> {
@@ -2290,7 +2307,11 @@ fn validate_gltf_animation_key_values(
     Ok(())
 }
 
-fn add_external_resource_size(total: &mut u64, path: Option<PathBuf>) -> Result<(), String> {
+fn add_external_resource_size(
+    total: &mut u64,
+    path: Option<PathBuf>,
+    max_source_bytes: u64,
+) -> Result<(), String> {
     let Some(path) = path else {
         return Ok(());
     };
@@ -2303,10 +2324,10 @@ fn add_external_resource_size(total: &mut u64, path: Option<PathBuf>) -> Result<
     *total = total
         .checked_add(bytes)
         .ok_or_else(|| "glTF external resource byte total overflowed".to_string())?;
-    if *total > MAX_ASSET_SOURCE_BYTES {
+    if *total > max_source_bytes {
         return Err(format!(
-            "glTF external resources total {} bytes; limit is {MAX_ASSET_SOURCE_BYTES} bytes",
-            *total
+            "glTF external resources total {} bytes; limit is {max_source_bytes} bytes",
+            *total,
         ));
     }
     Ok(())
@@ -2375,12 +2396,14 @@ fn validate_runtime_asset_source_with_projection(
     let bytes = std::fs::metadata(path)
         .map_err(|error| format!("asset source metadata failed: {error}"))?
         .len();
-    validate_asset_source_size(bytes)?;
     if kind != "gltf" {
+        validate_asset_source_size(bytes)?;
         return Ok(None);
     }
-    let document = open_gltf_document(path)?;
-    validate_gltf_document_budget_for_document(path, &document)?;
+    let limits = GltfDecodeLimits::default();
+    validate_gltf_source_size(bytes, &limits)?;
+    let document = open_gltf_document(path, &limits)?;
+    validate_gltf_document_budget_for_document(path, &document, &limits)?;
     let projection_bones = gltf_projection_bones(&document);
     validate_gltf_bone_count(projection_bones.len())?;
     Ok(Some(projection_bones))
@@ -4512,42 +4535,55 @@ mod tests {
 
     #[test]
     fn gltf_budget_rejects_image_and_accessor_collection_limits() {
-        assert!(validate_gltf_budget(GltfBudgetUsage {
-            declared_buffer_bytes: MAX_ASSET_SOURCE_BYTES,
-            external_resource_bytes: 0,
-            image_count: MAX_GLTF_IMAGES,
-            accessor_elements: MAX_GLTF_ACCESSOR_ELEMENTS,
-            accessor_bytes: 0,
-        })
+        let limits = GltfDecodeLimits::default();
+        assert!(validate_gltf_budget(
+            GltfBudgetUsage {
+                declared_buffer_bytes: limits.max_declared_buffer_bytes,
+                external_resource_bytes: 0,
+                image_count: limits.max_images,
+                accessor_elements: limits.max_accessor_elements,
+                accessor_bytes: 0,
+            },
+            &limits
+        )
         .is_ok());
 
-        let too_many_images = validate_gltf_budget(GltfBudgetUsage {
-            declared_buffer_bytes: 0,
-            external_resource_bytes: 0,
-            image_count: MAX_GLTF_IMAGES + 1,
-            accessor_elements: 0,
-            accessor_bytes: 0,
-        })
+        let too_many_images = validate_gltf_budget(
+            GltfBudgetUsage {
+                declared_buffer_bytes: 0,
+                external_resource_bytes: 0,
+                image_count: limits.max_images + 1,
+                accessor_elements: 0,
+                accessor_bytes: 0,
+            },
+            &limits,
+        )
         .unwrap_err();
         assert!(too_many_images.contains("images"));
 
-        let too_many_elements = validate_gltf_budget(GltfBudgetUsage {
-            declared_buffer_bytes: 0,
-            external_resource_bytes: 0,
-            image_count: 0,
-            accessor_elements: MAX_GLTF_ACCESSOR_ELEMENTS + 1,
-            accessor_bytes: 0,
-        })
+        let too_many_elements = validate_gltf_budget(
+            GltfBudgetUsage {
+                declared_buffer_bytes: 0,
+                external_resource_bytes: 0,
+                image_count: 0,
+                accessor_elements: limits.max_accessor_elements + 1,
+                accessor_bytes: 0,
+            },
+            &limits,
+        )
         .unwrap_err();
         assert!(too_many_elements.contains("accessor"));
 
-        let too_many_accessor_bytes = validate_gltf_budget(GltfBudgetUsage {
-            declared_buffer_bytes: 0,
-            external_resource_bytes: 0,
-            image_count: 0,
-            accessor_elements: 1,
-            accessor_bytes: MAX_ASSET_SOURCE_BYTES + 1,
-        })
+        let too_many_accessor_bytes = validate_gltf_budget(
+            GltfBudgetUsage {
+                declared_buffer_bytes: 0,
+                external_resource_bytes: 0,
+                image_count: 0,
+                accessor_elements: 1,
+                accessor_bytes: limits.max_accessor_bytes + 1,
+            },
+            &limits,
+        )
         .unwrap_err();
         assert!(too_many_accessor_bytes.contains("accessor expansion"));
     }
@@ -4664,7 +4700,7 @@ mod tests {
             .expect("size sparse buffer");
         std::fs::File::create(&image_path)
             .expect("create sparse image")
-            .set_len(MAX_ASSET_SOURCE_BYTES + 1)
+            .set_len(GltfDecodeLimits::default().max_source_bytes + 1)
             .expect("size sparse image");
 
         let error = validate_runtime_asset_source(&path, "gltf")
@@ -4687,7 +4723,8 @@ mod tests {
         ));
         std::fs::create_dir_all(&root).expect("create temp directory");
         let path = root.join("oversized.glb");
-        let declared_json_length = (MAX_GLTF_JSON_BYTES + 1) as u32;
+        let declared_json_length = (GltfDecodeLimits::default().max_json_bytes + 1) as u32;
+        let limits = GltfDecodeLimits::default();
         let mut bytes = Vec::with_capacity(20);
         bytes.extend_from_slice(b"glTF");
         bytes.extend_from_slice(&2_u32.to_le_bytes());
@@ -4696,7 +4733,7 @@ mod tests {
         bytes.extend_from_slice(b"JSON");
         std::fs::write(&path, bytes).expect("write malformed GLB header");
 
-        let error = open_gltf_document(&path)
+        let error = open_gltf_document(&path, &limits)
             .expect_err("oversized JSON chunk must fail before allocation/read");
         assert!(error.contains("JSON chunk"));
         assert!(error.contains("limit"));
@@ -4716,10 +4753,11 @@ mod tests {
         std::fs::create_dir_all(&root).expect("create temp directory");
         let path = root.join("oversized.gltf");
         let file = std::fs::File::create(&path).expect("create sparse glTF source");
-        file.set_len(MAX_GLTF_JSON_BYTES + 1)
+        let limits = GltfDecodeLimits::default();
+        file.set_len(limits.max_json_bytes + 1)
             .expect("size sparse glTF source");
 
-        let error = open_gltf_document(&path)
+        let error = open_gltf_document(&path, &limits)
             .expect_err("oversized JSON source must fail before parser read");
         assert!(error.contains("JSON document"));
         assert!(error.contains("limit"));
