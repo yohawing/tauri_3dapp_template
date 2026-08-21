@@ -2406,6 +2406,7 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 name = "kiss3d"
 version = "0.45.1"
 dependencies = [
+ "base64 0.13.1",
  "bitflags 2.13.1",
  "bytemuck",
  "getrandom 0.3.4",
@@ -2421,6 +2422,7 @@ dependencies = [
  "rgb",
  "rusttype",
  "ufbx",
+ "urlencoding",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
