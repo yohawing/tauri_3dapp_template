@@ -96,18 +96,6 @@ fn new_embedded_window(
 const STATIC_RUNTIME_SCENE_NODES: usize = 2;
 const MAX_RUNTIME_PROJECTION_TEXT_BYTES: usize = 64 * 1024 * 1024;
 const MAX_ASSET_SOURCE_BYTES: u64 = 1024 * 1024 * 1024;
-const MAX_GLTF_NODES: usize = MAX_RUNTIME_SCENE_NODES;
-const MAX_GLTF_SKINS: usize = MAX_BONES_PER_INSTANCE;
-const MAX_GLTF_SKIN_JOINT_REFERENCES: usize = MAX_RUNTIME_SCENE_NODES;
-const MAX_GLTF_MESHES: usize = MAX_RUNTIME_SCENE_NODES;
-const MAX_GLTF_PRIMITIVES: usize = MAX_RUNTIME_SCENE_NODES;
-const MAX_GLTF_MATERIALS: usize = MAX_RUNTIME_SCENE_NODES;
-// The vendor loader materializes every animation and channel into CPU vectors
-// before the timeline projection is built. Keep its runtime path aligned with
-// the metadata budget so a direct renderer load cannot bypass those limits.
-const MAX_GLTF_ANIMATIONS: usize = 64;
-const MAX_GLTF_ANIMATION_CHANNELS: usize = 65_536;
-const MAX_GLTF_ANIMATION_KEY_VALUES: usize = 1_000_000;
 
 const SURFACE_STATUS_SELF_TEST_ENV: &str = "TAURI3D_SURFACE_STATUS_SELF_TEST";
 
@@ -2038,12 +2026,12 @@ fn validate_gltf_document_budget_for_document(
     document: &gltf::Document,
     limits: &GltfDecodeLimits,
 ) -> Result<(), String> {
-    validate_gltf_node_count(document.nodes().count())?;
-    validate_gltf_skin_count(document.skins().count())?;
-    validate_gltf_skin_joint_references(document)?;
-    validate_gltf_mesh_counts(document)?;
-    validate_gltf_material_count(document.materials().count())?;
-    validate_gltf_animation_counts(document)?;
+    validate_gltf_node_count(document.nodes().count(), limits)?;
+    validate_gltf_skin_count(document.skins().count(), limits)?;
+    validate_gltf_skin_joint_references(document, limits)?;
+    validate_gltf_mesh_counts(document, limits)?;
+    validate_gltf_material_count(document.materials().count(), limits)?;
+    validate_gltf_animation_counts(document, limits)?;
     let declared_buffer_bytes = document.buffers().try_fold(0u64, |total, buffer| {
         let bytes = u64::try_from(buffer.length()).ok()?;
         total.checked_add(bytes)
@@ -2102,25 +2090,37 @@ fn validate_gltf_document_budget_for_document(
     )
 }
 
-fn validate_gltf_node_count(node_count: usize) -> Result<(), String> {
-    if node_count > MAX_GLTF_NODES {
+fn validate_gltf_node_count(node_count: usize, limits: &GltfDecodeLimits) -> Result<(), String> {
+    let node_count =
+        u64::try_from(node_count).map_err(|_| "glTF node count does not fit u64".to_string())?;
+    if node_count > limits.max_nodes {
         return Err(format!(
-            "glTF contains {node_count} nodes; limit is {MAX_GLTF_NODES}"
+            "glTF contains {node_count} nodes; limit is {}",
+            limits.max_nodes
         ));
     }
     Ok(())
 }
 
-fn validate_gltf_skin_count(skin_count: usize) -> Result<(), String> {
-    if skin_count > MAX_GLTF_SKINS {
+fn validate_gltf_skin_count(skin_count: usize, limits: &GltfDecodeLimits) -> Result<(), String> {
+    let skin_count =
+        u64::try_from(skin_count).map_err(|_| "glTF skin count does not fit u64".to_string())?;
+    if skin_count > limits.max_skins {
         return Err(format!(
-            "glTF contains {skin_count} skins; limit is {MAX_GLTF_SKINS}"
+            "glTF contains {skin_count} skins; limit is {}",
+            limits.max_skins
         ));
     }
     Ok(())
 }
 
-fn validate_gltf_skin_joint_references(document: &gltf::Document) -> Result<(), String> {
+// This renderer preflight counts joint references repeated by skinned scene
+// nodes. The vendor CPU template instead counts each skin definition once;
+// both use the vendor limit as the shared safety cap, but ownership differs.
+fn validate_gltf_skin_joint_references(
+    document: &gltf::Document,
+    limits: &GltfDecodeLimits,
+) -> Result<(), String> {
     let joint_references = document.nodes().try_fold(0usize, |total, node| {
         let references = node
             .mesh()
@@ -2131,13 +2131,19 @@ fn validate_gltf_skin_joint_references(document: &gltf::Document) -> Result<(), 
     });
     let joint_references =
         joint_references.ok_or_else(|| "glTF skin joint reference count overflowed".to_string())?;
-    validate_gltf_skin_joint_reference_values(joint_references)
+    validate_gltf_skin_joint_reference_values(joint_references, limits)
 }
 
-fn validate_gltf_skin_joint_reference_values(joint_references: usize) -> Result<(), String> {
-    if joint_references > MAX_GLTF_SKIN_JOINT_REFERENCES {
+fn validate_gltf_skin_joint_reference_values(
+    joint_references: usize,
+    limits: &GltfDecodeLimits,
+) -> Result<(), String> {
+    let joint_references = u64::try_from(joint_references)
+        .map_err(|_| "glTF skin joint reference count does not fit u64".to_string())?;
+    if joint_references > limits.max_skin_joint_references {
         return Err(format!(
-            "glTF skinned node joint references total {joint_references}; limit is {MAX_GLTF_SKIN_JOINT_REFERENCES}"
+            "glTF skinned node joint references total {joint_references}; limit is {}",
+            limits.max_skin_joint_references
         ));
     }
     Ok(())
@@ -2152,43 +2158,62 @@ fn validate_gltf_bone_count(bone_count: usize) -> Result<(), String> {
     Ok(())
 }
 
-fn validate_gltf_mesh_counts(document: &gltf::Document) -> Result<(), String> {
+fn validate_gltf_mesh_counts(
+    document: &gltf::Document,
+    limits: &GltfDecodeLimits,
+) -> Result<(), String> {
     let mesh_count = document.meshes().count();
     let primitive_count = document.meshes().try_fold(0usize, |total, mesh| {
         total.checked_add(mesh.primitives().count())
     });
     let primitive_count =
         primitive_count.ok_or_else(|| "glTF primitive count overflowed".to_string())?;
-    validate_gltf_mesh_count_values(mesh_count, primitive_count)
+    validate_gltf_mesh_count_values(mesh_count, primitive_count, limits)
 }
 
 fn validate_gltf_mesh_count_values(
     mesh_count: usize,
     primitive_count: usize,
+    limits: &GltfDecodeLimits,
 ) -> Result<(), String> {
-    if mesh_count > MAX_GLTF_MESHES {
+    let mesh_count =
+        u64::try_from(mesh_count).map_err(|_| "glTF mesh count does not fit u64".to_string())?;
+    if mesh_count > limits.max_meshes {
         return Err(format!(
-            "glTF contains {mesh_count} meshes; limit is {MAX_GLTF_MESHES}"
+            "glTF contains {mesh_count} meshes; limit is {}",
+            limits.max_meshes
         ));
     }
-    if primitive_count > MAX_GLTF_PRIMITIVES {
+    let primitive_count = u64::try_from(primitive_count)
+        .map_err(|_| "glTF primitive count does not fit u64".to_string())?;
+    if primitive_count > limits.max_primitives {
         return Err(format!(
-            "glTF contains {primitive_count} mesh primitives; limit is {MAX_GLTF_PRIMITIVES}"
-        ));
-    }
-    Ok(())
-}
-
-fn validate_gltf_material_count(material_count: usize) -> Result<(), String> {
-    if material_count > MAX_GLTF_MATERIALS {
-        return Err(format!(
-            "glTF contains {material_count} materials; limit is {MAX_GLTF_MATERIALS}"
+            "glTF contains {primitive_count} mesh primitives; limit is {}",
+            limits.max_primitives
         ));
     }
     Ok(())
 }
 
-fn validate_gltf_animation_counts(document: &gltf::Document) -> Result<(), String> {
+fn validate_gltf_material_count(
+    material_count: usize,
+    limits: &GltfDecodeLimits,
+) -> Result<(), String> {
+    let material_count = u64::try_from(material_count)
+        .map_err(|_| "glTF material count does not fit u64".to_string())?;
+    if material_count > limits.max_materials {
+        return Err(format!(
+            "glTF contains {material_count} materials; limit is {}",
+            limits.max_materials
+        ));
+    }
+    Ok(())
+}
+
+fn validate_gltf_animation_counts(
+    document: &gltf::Document,
+    limits: &GltfDecodeLimits,
+) -> Result<(), String> {
     let animation_count = document.animations().count();
     let mut channel_count = 0usize;
     let mut input_values = 0usize;
@@ -2225,8 +2250,8 @@ fn validate_gltf_animation_counts(document: &gltf::Document) -> Result<(), Strin
                 .ok_or_else(|| "glTF animation output count overflowed".to_string())?;
         }
     }
-    validate_gltf_animation_count_values(animation_count, channel_count)?;
-    validate_gltf_animation_key_values(input_values, output_values)
+    validate_gltf_animation_count_values(animation_count, channel_count, limits)?;
+    validate_gltf_animation_key_values(input_values, output_values, limits)
 }
 
 fn validate_gltf_animation_channel_cardinality(
@@ -2276,15 +2301,22 @@ fn validate_gltf_animation_channel_cardinality(
 fn validate_gltf_animation_count_values(
     animation_count: usize,
     channel_count: usize,
+    limits: &GltfDecodeLimits,
 ) -> Result<(), String> {
-    if animation_count > MAX_GLTF_ANIMATIONS {
+    let animation_count = u64::try_from(animation_count)
+        .map_err(|_| "glTF animation count does not fit u64".to_string())?;
+    if animation_count > limits.max_animations {
         return Err(format!(
-            "glTF contains {animation_count} animations; limit is {MAX_GLTF_ANIMATIONS}"
+            "glTF contains {animation_count} animations; limit is {}",
+            limits.max_animations
         ));
     }
-    if channel_count > MAX_GLTF_ANIMATION_CHANNELS {
+    let channel_count = u64::try_from(channel_count)
+        .map_err(|_| "glTF animation channel count does not fit u64".to_string())?;
+    if channel_count > limits.max_animation_channels {
         return Err(format!(
-            "glTF contains {channel_count} animation channels; limit is {MAX_GLTF_ANIMATION_CHANNELS}"
+            "glTF contains {channel_count} animation channels; limit is {}",
+            limits.max_animation_channels
         ));
     }
     Ok(())
@@ -2293,15 +2325,22 @@ fn validate_gltf_animation_count_values(
 fn validate_gltf_animation_key_values(
     input_values: usize,
     output_values: usize,
+    limits: &GltfDecodeLimits,
 ) -> Result<(), String> {
-    if input_values > MAX_GLTF_ANIMATION_KEY_VALUES {
+    let input_values = u64::try_from(input_values)
+        .map_err(|_| "glTF animation input key values do not fit u64".to_string())?;
+    if input_values > limits.max_animation_key_values {
         return Err(format!(
-            "glTF animation inputs contain {input_values} key values; limit is {MAX_GLTF_ANIMATION_KEY_VALUES}"
+            "glTF animation inputs contain {input_values} key values; limit is {}",
+            limits.max_animation_key_values
         ));
     }
-    if output_values > MAX_GLTF_ANIMATION_KEY_VALUES {
+    let output_values = u64::try_from(output_values)
+        .map_err(|_| "glTF animation output key values do not fit u64".to_string())?;
+    if output_values > limits.max_animation_key_values {
         return Err(format!(
-            "glTF animation outputs contain {output_values} values; limit is {MAX_GLTF_ANIMATION_KEY_VALUES}"
+            "glTF animation outputs contain {output_values} values; limit is {}",
+            limits.max_animation_key_values
         ));
     }
     Ok(())
@@ -4589,20 +4628,28 @@ mod tests {
     }
 
     #[test]
-    fn gltf_node_count_budget_matches_runtime_projection_cap() {
-        assert!(validate_gltf_node_count(MAX_GLTF_NODES).is_ok());
-        let error = validate_gltf_node_count(MAX_GLTF_NODES + 1)
+    fn gltf_node_and_skin_count_budget_matches_decode_limits() {
+        let limits = GltfDecodeLimits::default();
+        assert!(validate_gltf_node_count(limits.max_nodes as usize, &limits).is_ok());
+        let error = validate_gltf_node_count(limits.max_nodes as usize + 1, &limits)
             .expect_err("oversized node metadata must reject before projection allocation");
         assert!(error.contains("nodes"));
         assert!(error.contains("limit"));
-        assert!(validate_gltf_skin_count(MAX_GLTF_SKINS).is_ok());
-        let error = validate_gltf_skin_count(MAX_GLTF_SKINS + 1)
+        assert!(validate_gltf_skin_count(limits.max_skins as usize, &limits).is_ok());
+        let error = validate_gltf_skin_count(limits.max_skins as usize + 1, &limits)
             .expect_err("oversized skin metadata must reject before projection allocation");
         assert!(error.contains("skins"));
         assert!(error.contains("limit"));
-        assert!(validate_gltf_skin_joint_reference_values(MAX_GLTF_SKIN_JOINT_REFERENCES).is_ok());
-        let error = validate_gltf_skin_joint_reference_values(MAX_GLTF_SKIN_JOINT_REFERENCES + 1)
-            .expect_err("duplicated skinned-node joint data must reject before vendor loading");
+        assert!(validate_gltf_skin_joint_reference_values(
+            limits.max_skin_joint_references as usize,
+            &limits
+        )
+        .is_ok());
+        let error = validate_gltf_skin_joint_reference_values(
+            limits.max_skin_joint_references as usize + 1,
+            &limits,
+        )
+        .expect_err("duplicated skinned-node joint data must reject before vendor loading");
         assert!(error.contains("joint references"));
         assert!(validate_gltf_bone_count(MAX_BONES_PER_INSTANCE).is_ok());
         let error = validate_gltf_bone_count(MAX_BONES_PER_INSTANCE + 1)
@@ -4621,51 +4668,69 @@ mod tests {
         )
         .unwrap()
         .document;
-        assert!(validate_gltf_mesh_counts(&document).is_ok());
-        assert!(validate_gltf_mesh_count_values(MAX_GLTF_MESHES, MAX_GLTF_PRIMITIVES).is_ok());
-        assert!(validate_gltf_mesh_count_values(MAX_GLTF_MESHES + 1, 0).is_err());
-        assert!(validate_gltf_mesh_count_values(0, MAX_GLTF_PRIMITIVES + 1).is_err());
-        assert!(validate_gltf_material_count(MAX_GLTF_MATERIALS).is_ok());
-        assert!(validate_gltf_material_count(MAX_GLTF_MATERIALS + 1).is_err());
-        assert!(validate_gltf_animation_counts(&document).is_ok());
+        let limits = GltfDecodeLimits::default();
+        assert!(validate_gltf_mesh_counts(&document, &limits).is_ok());
+        assert!(validate_gltf_mesh_count_values(
+            limits.max_meshes as usize,
+            limits.max_primitives as usize,
+            &limits
+        )
+        .is_ok());
+        assert!(
+            validate_gltf_mesh_count_values(limits.max_meshes as usize + 1, 0, &limits).is_err()
+        );
+        assert!(
+            validate_gltf_mesh_count_values(0, limits.max_primitives as usize + 1, &limits)
+                .is_err()
+        );
+        assert!(validate_gltf_material_count(limits.max_materials as usize, &limits).is_ok());
+        assert!(validate_gltf_material_count(limits.max_materials as usize + 1, &limits).is_err());
+        assert!(validate_gltf_animation_counts(&document, &limits).is_ok());
     }
 
     #[test]
     fn gltf_animation_count_budget_matches_vendor_collection_limits() {
+        let limits = GltfDecodeLimits::default();
         assert!(validate_gltf_animation_count_values(
-            MAX_GLTF_ANIMATIONS,
-            MAX_GLTF_ANIMATION_CHANNELS
+            limits.max_animations as usize,
+            limits.max_animation_channels as usize,
+            &limits,
         )
         .is_ok());
 
         let too_many_animations = validate_gltf_animation_count_values(
-            MAX_GLTF_ANIMATIONS + 1,
-            MAX_GLTF_ANIMATION_CHANNELS,
+            limits.max_animations as usize + 1,
+            limits.max_animation_channels as usize,
+            &limits,
         )
         .expect_err("oversized animation metadata must reject before vendor loading");
         assert!(too_many_animations.contains("animations"));
 
         let too_many_channels = validate_gltf_animation_count_values(
-            MAX_GLTF_ANIMATIONS,
-            MAX_GLTF_ANIMATION_CHANNELS + 1,
+            limits.max_animations as usize,
+            limits.max_animation_channels as usize + 1,
+            &limits,
         )
         .expect_err("oversized animation channels must reject before vendor loading");
         assert!(too_many_channels.contains("animation channels"));
 
         assert!(validate_gltf_animation_key_values(
-            MAX_GLTF_ANIMATION_KEY_VALUES,
-            MAX_GLTF_ANIMATION_KEY_VALUES,
+            limits.max_animation_key_values as usize,
+            limits.max_animation_key_values as usize,
+            &limits,
         )
         .is_ok());
         let too_many_inputs = validate_gltf_animation_key_values(
-            MAX_GLTF_ANIMATION_KEY_VALUES + 1,
-            MAX_GLTF_ANIMATION_KEY_VALUES,
+            limits.max_animation_key_values as usize + 1,
+            limits.max_animation_key_values as usize,
+            &limits,
         )
         .expect_err("oversized animation inputs must reject before vendor loading");
         assert!(too_many_inputs.contains("animation inputs"));
         let too_many_outputs = validate_gltf_animation_key_values(
-            MAX_GLTF_ANIMATION_KEY_VALUES,
-            MAX_GLTF_ANIMATION_KEY_VALUES + 1,
+            limits.max_animation_key_values as usize,
+            limits.max_animation_key_values as usize + 1,
+            &limits,
         )
         .expect_err("oversized animation outputs must reject before vendor loading");
         assert!(too_many_outputs.contains("animation outputs"));
