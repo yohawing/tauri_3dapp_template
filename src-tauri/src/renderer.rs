@@ -27,21 +27,39 @@ use kiss3d::post_processing::Tonemap;
 use kiss3d::prelude::{
     AnimationPlayer, Camera3d, CanvasSetup, Light, NumSamples, OrbitCamera3d, Projection, Quat,
     RenderFrameStatus, RenderViewport, SceneNode3d, SurfaceSkipReason, SurfaceUnavailableReason,
-    Vec3, Window, ORANGE,
+    Vec3, Window,
 };
 
 pub const SCENE_ID: &str = "scene";
 pub const KEY_LIGHT_ID: &str = "key-light";
 pub const CUBE_ID: &str = "cube";
 
-const GRID_HALF_EXTENT: i32 = 10;
-const AXIS_LENGTH: f32 = 2.5;
-const GRID_MINOR_COLOR: Color = Color::new(0.16, 0.18, 0.22, 1.0);
-const GRID_MAJOR_COLOR: Color = Color::new(0.28, 0.31, 0.37, 1.0);
-const X_AXIS_COLOR: Color = Color::new(1.00, 0.08, 0.08, 1.0);
-const Y_AXIS_COLOR: Color = Color::new(0.12, 1.00, 0.12, 1.0);
-const Z_AXIS_COLOR: Color = Color::new(0.12, 0.38, 1.00, 1.0);
-const BONE_COLOR: Color = Color::new(1.0, 0.65, 0.15, 1.0);
+// Design-system colours are written as display sRGB hex (the same values as
+// `src/styles/tokens.css`) and decoded by `ds_color`. kiss3d colours are
+// linear values in an HDR target and `apply_tonemap` encodes `pow(c, 1/2.2)`,
+// so a raw sRGB value passed straight to `Color::new` comes out brighter.
+const VIEWPORT_CLEAR_HEX: u32 = 0x020403; // --viewport-bg
+const VIEWPORT_CLEAR_ALPHA: f32 = 0.0;
+const GRID_HALF_EXTENT: i32 = 20;
+const GRID_MAJOR_INTERVAL: i32 = 5;
+const GRID_MINOR_HEX: u32 = 0x141a17;
+const GRID_MAJOR_HEX: u32 = 0x232b27;
+const GRID_LINE_WIDTH_PX: f32 = 1.0;
+const GRID_FADE_START_FRACTION: f32 = 0.4;
+const GRID_FADE_MIN_ALPHA: f32 = 0.02;
+const FLOOR_AXIS_ALPHA: f32 = 0.55;
+const FLOOR_AXIS_WIDTH_CSS_PX: f32 = 1.25;
+const X_AXIS_HEX: u32 = 0xff5f5f; // --axis-x
+const Y_AXIS_HEX: u32 = 0x9bd84a; // --axis-y
+const Z_AXIS_HEX: u32 = 0x4d9bff; // --axis-z
+const MANIPULATOR_HIGHLIGHT_HEX: u32 = 0x8af0d8; // --mint-bright
+const MANIPULATOR_VIEW_RING_HEX: u32 = 0xa6ada9; // --ink-2
+const MANIPULATOR_CENTER_HEX: u32 = 0xe4e8e5; // --ink
+const BONE_HEX: u32 = 0xa6ada9; // --ink-2
+const BONE_ALPHA: f32 = 0.9;
+const DEFAULT_CUBE_HEX: u32 = 0xb9c2bd; // clay
+const DEFAULT_CUBE_METALLIC: f32 = 0.0;
+const DEFAULT_CUBE_ROUGHNESS: f32 = 0.5;
 const BONE_OVERLAY_DEPTH_BIAS: f32 = 0.995;
 const BONE_RING_SEGMENTS: usize = 16;
 static BONE_RING_UNIT_POINTS: OnceLock<Vec<(f32, f32)>> = OnceLock::new();
@@ -552,6 +570,9 @@ pub struct Renderer {
     manipulator_snap: ManipulatorSnapSettings,
     transform_history: Vec<TransformHistoryEntry>,
     transform_history_cursor: usize,
+    /// Physical pixels per CSS pixel of the last viewport rect, used for
+    /// overlay strokes that are sized in CSS pixels.
+    overlay_width_scale: f32,
 }
 
 impl Renderer {
@@ -564,11 +585,15 @@ impl Renderer {
         };
 
         let mut kiss_window = new_embedded_window(window, width, height, setup);
-        kiss_window.set_background_color(Color::new(0.0, 0.0, 0.0, 0.0));
+        kiss_window.set_background_color(viewport_clear_color());
 
         let mut scene = SceneNode3d::empty();
         let key_light = scene.add_light(Light::directional(Vec3::new(-0.45, -1.0, -0.35)));
-        let cube = scene.add_cube(0.5, 0.5, 0.5).set_color(ORANGE);
+        let cube = scene
+            .add_cube(0.5, 0.5, 0.5)
+            .set_color(ds_color(DEFAULT_CUBE_HEX, 1.0))
+            .set_metallic(DEFAULT_CUBE_METALLIC)
+            .set_roughness(DEFAULT_CUBE_ROUGHNESS);
         let camera = OrbitCamera3d::new(Vec3::new(3.0, 1.5, -3.0), Vec3::ZERO);
 
         let performance_target = target_from_env();
@@ -600,6 +625,7 @@ impl Renderer {
             manipulator_snap: ManipulatorSnapSettings::default(),
             transform_history: Vec::new(),
             transform_history_cursor: 0,
+            overlay_width_scale: 1.0,
         }
     }
 
@@ -617,7 +643,7 @@ impl Renderer {
         };
 
         let mut kiss_window = new_embedded_window(window, width, height, setup);
-        kiss_window.set_background_color(Color::new(0.0, 0.0, 0.0, 0.0));
+        kiss_window.set_background_color(viewport_clear_color());
 
         let runtime = build_runtime_scene(scene_document, resolved_assets)?;
 
@@ -651,6 +677,7 @@ impl Renderer {
             manipulator_snap: ManipulatorSnapSettings::default(),
             transform_history: Vec::new(),
             transform_history_cursor: 0,
+            overlay_width_scale: 1.0,
         })
     }
 
@@ -741,6 +768,7 @@ impl Renderer {
     }
 
     pub fn set_viewport_rect(&mut self, rect: ViewportRect) {
+        self.overlay_width_scale = manipulator_width_scale(rect.scale_factor);
         let viewport = self
             .performance_target
             .map(|(width, height)| RenderViewport::new(0, 0, width, height))
@@ -1244,7 +1272,7 @@ impl Renderer {
             .set_shadow_resolution(settings.shadow_resolution);
         self.window.set_shadow_softness(settings.shadow_softness);
         let background = match settings.background_mode {
-            ViewportBackgroundMode::Transparent => Color::new(0.0, 0.0, 0.0, 0.0),
+            ViewportBackgroundMode::Transparent => viewport_clear_color(),
             ViewportBackgroundMode::Solid => Color::new(
                 settings.background_color[0],
                 settings.background_color[1],
@@ -1323,13 +1351,13 @@ impl Renderer {
             instance.player.update(animation_dt);
         }
         if self.display.show_grid {
-            draw_reference_grid_and_axes(&mut self.window);
+            draw_reference_grid_and_axes(&mut self.window, self.overlay_width_scale);
         }
         if self.display.show_bones {
             draw_bone_edges(&mut self.window, self.scene.is_visible(), &self.instances);
         }
         if let Some(view) = &self.manipulator_view {
-            let colors = [X_AXIS_COLOR, Y_AXIS_COLOR, Z_AXIS_COLOR];
+            let colors = [axis_color(0), axis_color(1), axis_color(2)];
             let active = self
                 .manipulator_drag
                 .as_ref()
@@ -1338,20 +1366,20 @@ impl Renderer {
                 let highlighted =
                     self.manipulator_hover == Some(handle.kind) || active == Some(handle.kind);
                 let base = match handle.kind {
-                    ManipulatorHandleKind::ViewRotate => Color::new(1.0, 0.82, 0.08, 1.0),
+                    ManipulatorHandleKind::ViewRotate => ds_color(MANIPULATOR_VIEW_RING_HEX, 1.0),
                     ManipulatorHandleKind::Plane(first, second) => {
                         let a = colors[first.min(2)];
                         let b = colors[second.min(2)];
                         Color::new((a.r + b.r) * 0.5, (a.g + b.g) * 0.5, (a.b + b.b) * 0.5, 1.0)
                     }
                     ManipulatorHandleKind::Center | ManipulatorHandleKind::UniformScale => {
-                        Color::new(0.95, 0.95, 0.95, 1.0)
+                        ds_color(MANIPULATOR_CENTER_HEX, 1.0)
                     }
                     ManipulatorHandleKind::RotateAxis(index)
                     | ManipulatorHandleKind::Axis(index) => colors[index.min(2)],
                 };
                 let color = if highlighted {
-                    Color::new(1.0, 0.9, 0.15, 1.0)
+                    ds_color(MANIPULATOR_HIGHLIGHT_HEX, 1.0)
                 } else {
                     base
                 };
@@ -2946,36 +2974,101 @@ fn reserve_gltf_projection_text_budget(
     Ok(next)
 }
 
-/// Queues a Y-up editor reference grid on the XZ plane and the positive XYZ axes.
-/// Kiss3d debug lines are frame-local, so this must run immediately before each render.
-fn draw_reference_grid_and_axes(window: &mut Window) {
-    let extent = GRID_HALF_EXTENT as f32;
-    for index in -GRID_HALF_EXTENT..=GRID_HALF_EXTENT {
-        let coordinate = index as f32;
-        let color = if index % 5 == 0 {
-            GRID_MAJOR_COLOR
-        } else {
-            GRID_MINOR_COLOR
-        };
-        window.draw_line(
-            Vec3::new(coordinate, 0.0, -extent),
-            Vec3::new(coordinate, 0.0, extent),
-            color,
-            1.0,
-            false,
-        );
-        window.draw_line(
-            Vec3::new(-extent, 0.0, coordinate),
-            Vec3::new(extent, 0.0, coordinate),
-            color,
-            1.0,
-            false,
-        );
-    }
+/// Decodes a design-system display sRGB hex colour (`0xRRGGBB`) into the
+/// linear value kiss3d expects. `apply_tonemap`
+/// (`vendor/kiss3d-toon/src/builtin/tonemap_ops.wgsl`) encodes every frame
+/// with `pow(c, 1/2.2)`, so decoding with the same exponent makes the
+/// on-screen value match the token.
+fn ds_color(hex: u32, alpha: f32) -> Color {
+    let channel = |shift: u32| (((hex >> shift) & 0xff) as f32 / 255.0).powf(2.2);
+    Color::new(channel(16), channel(8), channel(0), alpha)
+}
 
-    window.draw_line(Vec3::ZERO, Vec3::X * AXIS_LENGTH, X_AXIS_COLOR, 2.5, false);
-    window.draw_line(Vec3::ZERO, Vec3::Y * AXIS_LENGTH, Y_AXIS_COLOR, 2.5, false);
-    window.draw_line(Vec3::ZERO, Vec3::Z * AXIS_LENGTH, Z_AXIS_COLOR, 2.5, false);
+fn viewport_clear_color() -> Color {
+    ds_color(VIEWPORT_CLEAR_HEX, VIEWPORT_CLEAR_ALPHA)
+}
+
+fn axis_color(axis: usize) -> Color {
+    let hex = match axis {
+        0 => X_AXIS_HEX,
+        1 => Y_AXIS_HEX,
+        _ => Z_AXIS_HEX,
+    };
+    ds_color(hex, 1.0)
+}
+
+fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
+    let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Distance fade of the reference grid, measured from the world origin.
+fn reference_grid_fade(distance: f32) -> f32 {
+    let radius = GRID_HALF_EXTENT as f32;
+    1.0 - smoothstep(GRID_FADE_START_FRACTION * radius, radius, distance)
+}
+
+/// Visits the reference grid on the XZ plane as 1m segments so each segment
+/// can carry its own distance-fade alpha (no shader work). Segments whose
+/// alpha falls below `GRID_FADE_MIN_ALPHA` are skipped. The lines through the
+/// origin are visited last, in the X/Z axis colours instead of the major grid
+/// colour; there is no upward Y line. `width_scale` converts the floor axis
+/// width from CSS to physical pixels; grid lines stay one physical pixel.
+fn for_each_reference_grid_segment(
+    width_scale: f32,
+    mut visit: impl FnMut(Vec3, Vec3, Color, f32),
+) {
+    let minor = ds_color(GRID_MINOR_HEX, 1.0);
+    let major = ds_color(GRID_MAJOR_HEX, 1.0);
+    let floor_axis_width = FLOOR_AXIS_WIDTH_CSS_PX * width_scale;
+    let point = |along_z: bool, coordinate: f32, t: f32| {
+        if along_z {
+            Vec3::new(coordinate, 0.0, t)
+        } else {
+            Vec3::new(t, 0.0, coordinate)
+        }
+    };
+    let mut line = |along_z: bool, coordinate: f32, base: Color, alpha: f32, width: f32| {
+        for step in -GRID_HALF_EXTENT..GRID_HALF_EXTENT {
+            let start = point(along_z, coordinate, step as f32);
+            let end = point(along_z, coordinate, step as f32 + 1.0);
+            let faded = alpha * reference_grid_fade(((start + end) * 0.5).length());
+            if faded >= GRID_FADE_MIN_ALPHA {
+                visit(start, end, Color::new(base.r, base.g, base.b, faded), width);
+            }
+        }
+    };
+
+    for index in -GRID_HALF_EXTENT..=GRID_HALF_EXTENT {
+        if index == 0 {
+            continue;
+        }
+        let base = if index % GRID_MAJOR_INTERVAL == 0 {
+            major
+        } else {
+            minor
+        };
+        line(true, index as f32, base, 1.0, GRID_LINE_WIDTH_PX);
+        line(false, index as f32, base, 1.0, GRID_LINE_WIDTH_PX);
+    }
+    // The line along X at z = 0 is the X axis; the line along Z at x = 0 is
+    // the Z axis.
+    line(
+        false,
+        0.0,
+        axis_color(0),
+        FLOOR_AXIS_ALPHA,
+        floor_axis_width,
+    );
+    line(true, 0.0, axis_color(2), FLOOR_AXIS_ALPHA, floor_axis_width);
+}
+
+/// Queues a Y-up editor reference grid on the XZ plane with floor X/Z axes.
+/// Kiss3d debug lines are frame-local, so this must run immediately before each render.
+fn draw_reference_grid_and_axes(window: &mut Window, width_scale: f32) {
+    for_each_reference_grid_segment(width_scale, |start, end, color, width| {
+        window.draw_line(start, end, color, width, false);
+    });
 }
 
 fn draw_bone_edges(window: &mut Window, scene_visible: bool, instances: &[RuntimeInstance]) {
@@ -3052,29 +3145,29 @@ fn draw_bone_joint_gizmo(window: &mut Window, node: &SceneNode3d) {
         window,
         center,
         center + local_x * axis_length,
-        X_AXIS_COLOR,
+        axis_color(0),
         BONE_AXIS_WIDTH,
     );
     draw_bone_line(
         window,
         center,
         center + local_y * axis_length,
-        Y_AXIS_COLOR,
+        axis_color(1),
         BONE_AXIS_WIDTH,
     );
     draw_bone_line(
         window,
         center,
         center + local_z * axis_length,
-        Z_AXIS_COLOR,
+        axis_color(2),
         BONE_AXIS_WIDTH,
     );
 
     // Maya-style joint sphere: three orthogonal great circles, colored by
     // their corresponding local axis.
-    draw_bone_ring(window, center, local_y, local_z, radius, X_AXIS_COLOR);
-    draw_bone_ring(window, center, local_z, local_x, radius, Y_AXIS_COLOR);
-    draw_bone_ring(window, center, local_x, local_y, radius, Z_AXIS_COLOR);
+    draw_bone_ring(window, center, local_y, local_z, radius, axis_color(0));
+    draw_bone_ring(window, center, local_z, local_x, radius, axis_color(1));
+    draw_bone_ring(window, center, local_x, local_y, radius, axis_color(2));
 }
 
 fn draw_bone_pyramid(
@@ -3111,20 +3204,21 @@ fn draw_bone_pyramid(
         base_center + side_a * half_width - side_b * half_width,
     ];
 
+    let bone_color = ds_color(BONE_HEX, BONE_ALPHA);
     for index in 0..corners.len() {
         let next = (index + 1) % corners.len();
         draw_bone_line(
             window,
             corners[index],
             corners[next],
-            BONE_COLOR,
+            bone_color,
             BONE_PYRAMID_WIDTH,
         );
         draw_bone_line(
             window,
             corners[index],
             child_position,
-            BONE_COLOR,
+            bone_color,
             BONE_PYRAMID_WIDTH,
         );
     }
@@ -3759,7 +3853,7 @@ fn rotation_drag_angle_sign(start_vector: Vec2, screen_tangent: Vec2, is_view: b
     } else {
         1.0
     };
-    // The yellow ring rotates around camera forward (away from the viewer),
+    // The view ring rotates around camera forward (away from the viewer),
     // so its right-handed world-space sign is opposite to the apparent
     // clockwise/counter-clockwise motion on screen.
     if is_view {
@@ -5367,12 +5461,104 @@ mod tests {
         }
     }
 
+    /// Reads a `--name: #rrggbb;` token from the web design-system tokens so
+    /// the native viewport palette cannot silently drift from the DOM.
+    fn design_token_hex(tokens: &str, name: &str) -> u32 {
+        let needle = format!("--{name}:");
+        let line = tokens
+            .lines()
+            .find(|line| line.trim_start().starts_with(&needle))
+            .unwrap_or_else(|| panic!("token --{name} missing from tokens.css"));
+        let (_, value) = line
+            .split_once('#')
+            .unwrap_or_else(|| panic!("token --{name} is not a hex colour"));
+        u32::from_str_radix(&value[..6], 16).expect("token hex")
+    }
+
     #[test]
-    fn manipulator_visual_palette_and_cone_density_are_high_contrast() {
-        for color in [X_AXIS_COLOR, Y_AXIS_COLOR, Z_AXIS_COLOR] {
-            assert_eq!(color.a, 1.0);
-            assert!(color.r.max(color.g).max(color.b) >= 0.95);
+    fn viewport_palette_matches_design_tokens() {
+        let tokens = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../src/styles/tokens.css"
+        ))
+        .expect("read src/styles/tokens.css");
+        for (constant, token) in [
+            (VIEWPORT_CLEAR_HEX, "viewport-bg"),
+            (X_AXIS_HEX, "axis-x"),
+            (Y_AXIS_HEX, "axis-y"),
+            (Z_AXIS_HEX, "axis-z"),
+            (MANIPULATOR_HIGHLIGHT_HEX, "mint-bright"),
+            (MANIPULATOR_VIEW_RING_HEX, "ink-2"),
+            (MANIPULATOR_CENTER_HEX, "ink"),
+            (BONE_HEX, "ink-2"),
+        ] {
+            assert_eq!(
+                constant,
+                design_token_hex(&tokens, token),
+                "renderer colour for --{token} drifted from tokens.css"
+            );
         }
+        assert_eq!(viewport_clear_color().a, 0.0);
+        assert_eq!(ds_color(BONE_HEX, BONE_ALPHA).a, 0.9);
+
+        // ds_color must round-trip through the tonemap's pow(c, 1/2.2)
+        // encode back to the token's 8-bit sRGB value.
+        for hex in [
+            VIEWPORT_CLEAR_HEX,
+            GRID_MINOR_HEX,
+            GRID_MAJOR_HEX,
+            X_AXIS_HEX,
+            Y_AXIS_HEX,
+            Z_AXIS_HEX,
+            MANIPULATOR_HIGHLIGHT_HEX,
+            MANIPULATOR_VIEW_RING_HEX,
+            MANIPULATOR_CENTER_HEX,
+            DEFAULT_CUBE_HEX,
+        ] {
+            let color = ds_color(hex, 0.5);
+            assert_eq!(color.a, 0.5);
+            let encode = |linear: f32| (linear.powf(1.0 / 2.2) * 255.0).round() as u32;
+            let encoded = (encode(color.r) << 16) | (encode(color.g) << 8) | encode(color.b);
+            assert_eq!(encoded, hex, "ds_color({hex:06x}) does not round-trip");
+        }
+        // Spot-check the decode itself: sRGB 0x80 is ~0.22 linear.
+        assert!((ds_color(0x808080, 1.0).r - 0.2195).abs() < 0.001);
+    }
+
+    #[test]
+    fn reference_grid_fades_by_segment_and_draws_floor_axes_without_y() {
+        let mut total = 0usize;
+        let mut axis_segments = [0usize; 2];
+        for_each_reference_grid_segment(1.5, |start, end, color, width| {
+            total += 1;
+            assert!((GRID_FADE_MIN_ALPHA..=1.0).contains(&color.a));
+            assert_eq!((start.y, end.y), (0.0, 0.0));
+            assert!((start.distance(end) - 1.0).abs() < 1.0e-6);
+            assert!(((start + end) * 0.5).length() < GRID_HALF_EXTENT as f32);
+            let is_x_axis = start.z == 0.0 && end.z == 0.0;
+            let is_z_axis = start.x == 0.0 && end.x == 0.0;
+            if is_x_axis || is_z_axis {
+                let expected = axis_color(if is_x_axis { 0 } else { 2 });
+                assert_eq!(
+                    (color.r, color.g, color.b),
+                    (expected.r, expected.g, expected.b)
+                );
+                assert!(color.a <= FLOOR_AXIS_ALPHA);
+                assert_eq!(width, FLOOR_AXIS_WIDTH_CSS_PX * 1.5);
+                axis_segments[usize::from(is_z_axis)] += 1;
+            } else {
+                assert_eq!(width, GRID_LINE_WIDTH_PX);
+            }
+        });
+        // 41 lines per direction x 40 one-metre segments = 3,280 before the
+        // fade cull; segments beyond the fade radius are dropped.
+        assert!(total < 2 * 41 * 40);
+        assert_eq!(total, 2_260);
+        assert_eq!(axis_segments[0], axis_segments[1]);
+        assert!(axis_segments[0] >= 30);
+        assert_eq!(reference_grid_fade(0.0), 1.0);
+        assert_eq!(reference_grid_fade(8.0), 1.0);
+        assert_eq!(reference_grid_fade(20.0), 0.0);
     }
 
     #[test]
