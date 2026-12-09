@@ -1,0 +1,28 @@
+/* ---------- Shared control states ---------- */
+
+.app-shell button,
+.app-shell select,
+.app-shell input {
+  font-family: var(--font-sans);
+}
+
+.app-shell button:focus-visible,
+.app-shell select:focus-visible,
+.app-shell input:focus-visible,
+.settings-modal button:focus-visible,
+.settings-modal select:focus-visible,
+.settings-modal input:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.menu-bar__trigger:disabled,
+.menu-bar__renderer-button:disabled,
+.console-drawer__button:disabled,
+.console-drawer__filter-button:disabled,
+.settings-modal__button:disabled,
+.settings-modal__select:disabled,
+.settings-modal__checkbox:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

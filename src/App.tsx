@@ -11,6 +11,14 @@ import {
 } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
 import "./App.css";
+// The former monolithic App.css, split by pure move. Import order IS the
+// cascade order of the original file; keep these contiguous and in sequence.
+import "./panels/MenuBar.css";
+import "./styles/adapters/dockview.css";
+import "./viewport/ViewportHost.css";
+import "./console/ConsoleDrawer.css";
+import "./settings/SettingsModal.css";
+import "./styles/controls-shared.css";
 import {
   actionById,
   findShortcutAction,

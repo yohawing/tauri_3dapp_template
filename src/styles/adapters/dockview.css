@@ -1,0 +1,69 @@
+/* ---------- dockview shell ---------- */
+
+.dockview-shell {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+  background: transparent;
+}
+
+/* Neutralize every opaque layer in the ancestor chain that sits behind panel
+ * content, so the viewport panel's transparency isn't blocked. The chain,
+ * confirmed against node_modules/dockview-react/dist/styles/dockview.css and
+ * the live DOM, is:
+ *
+ *   .dockview-shell (ours, transparent)
+ *     -> .dv-dockview            (root grid element; opaque in every theme)
+ *          -> grid/branch/leaf nodes (no background rule — already fine)
+ *               -> .dv-groupview      (per-tab-group content pane; opaque)
+ *                    -> .dv-content-container (no background rule — already fine)
+ *                         -> .dv-react-part    (dockview-react's fixed
+ *                              per-panel wrapper class, no background rule)
+ *                              -> .dock-panel-content (ours, see below)
+ *     -> .dv-resize-container    (wraps each *floating* group; not used by
+ *                                  our default layout, and no longer reachable
+ *                                  by dragging a panel out — see `disableDnd`
+ *                                  on <DockviewReact> in App.tsx — but still
+ *                                  reachable programmatically via api.addGroup
+ *                                  ({ floating: true }), so this stays
+ *                                  neutralized in case that's ever wired up)
+ *
+ * Each of these three paints `var(--dv-group-view-background-color)`
+ * directly (verified via grep of the stylesheet), so all three are listed
+ * explicitly rather than relying on one to imply the others.
+ *
+ * Deliberately NOT included: .dv-tab / .dv-tab-group-chip,
+ * .dv-tabs-overflow-container, .dv-context-menu, .dv-floating-titlebar. These
+ * are dock chrome rather than the content backdrop, and must stay opaque for
+ * the UI to stay readable if they're ever shown. `.dv-tabs-and-actions-container`
+ * (the tab bar) used to be listed here for the same reason, but every group's
+ * tab bar is now hidden via `group.header.hidden = true` (set in App.tsx's
+ * `onDidAddGroup`, not CSS) — display:none takes it out of the render tree
+ * entirely, so its background color is moot and it isn't listed here anymore. */
+.dockview-shell .dv-dockview,
+.dockview-shell .dv-groupview,
+.dockview-shell .dv-resize-container {
+  background-color: transparent;
+}
+
+/* Opaque wrapper painted around every panel's React content — this is what
+ * actually gives Outliner/Inspector/Timeline their solid panel look now that
+ * `.dv-groupview` above no longer provides one. */
+.dock-panel-content {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.dock-panel-content:not(.dock-panel-content--viewport) {
+  background: var(--panel);
+}
+
+/* The viewport panel's content wrapper must stay fully transparent — this is
+ * the hole the native wgpu surface (or, in canvas mode, the three.js canvas)
+ * renders through. */
+.dock-panel-content--viewport {
+  background: transparent;
+}
+
