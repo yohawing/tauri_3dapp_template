@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Tree, type NodeRendererProps } from "react-arborist";
 import type { SceneNodeSummary } from "../scene/core/projection";
 import { boundSearchQuery, MAX_SEARCH_QUERY_BYTES, normalizeSearchQuery } from "../searchQuery";
@@ -36,16 +36,18 @@ interface SceneNode extends SceneNodeSummary {
 export const MAX_OUTLINER_QUERY_BYTES = MAX_SEARCH_QUERY_BYTES;
 export const normalizeOutlinerQuery = normalizeSearchQuery;
 
+// Kind dots stay distinguishable but never mint: mint is reserved for the
+// selection marker, which recolours the dot (see Outliner.css).
 const kindMeta = {
-  scene: { tag: "ROOT", color: "#d7a448" },
-  light: { tag: "LIGHT", color: "#f5c15d" },
-  mesh: { tag: "MESH", color: "#8c79d8" },
-  bone: { tag: "BONE", color: "#d89252" },
+  scene: { tag: "root", color: "#c9a25a" },
+  light: { tag: "light", color: "#e3c473" },
+  mesh: { tag: "mesh", color: "#9a8ce0" },
+  bone: { tag: "bone", color: "#cf9466" },
 } as const;
 
 // react-arborist positions virtual rows numerically, so this must match the
 // --row-height design token rather than relying on the CSS height alone.
-const OUTLINER_ROW_HEIGHT = 25;
+const OUTLINER_ROW_HEIGHT = 26;
 const OUTLINER_INDENT = 19;
 
 function VisibilityIcon({ hidden }: { hidden: boolean }) {
@@ -136,7 +138,7 @@ function Node({
       ) : (
         <span className="outliner-row__caret" aria-hidden="true" />
       )}
-      <span className="outliner-row__kind" style={{ backgroundColor: meta.color }} />
+      <span className="outliner-row__kind" style={{ "--outliner-kind-color": meta.color } as CSSProperties} />
       <span className="outliner-row__label">{node.data.label}</span>
       <span className="outliner-row__tag">{meta.tag}</span>
       {supportsVisibility ? (

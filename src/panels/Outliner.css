@@ -1,4 +1,7 @@
-/* Outliner chrome mirrors the reference shell's 220px left-dock slice. */
+/* Outliner, design system v2 (OutlinerRow / PanelTabs): panel body, pill
+   tabs, a pill search field, and 26px rows inset from the panel edge. A
+   selected row is a mint-wash band with a 2px mint marker; its label stays
+   ink. */
 
 .outliner-panel {
   width: 100%;
@@ -8,60 +11,66 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  color: #d6d6dc;
-  background: #1c1c21;
-  font-family: var(--font-ui);
-  font-size: var(--font-size-sm);
+  color: var(--ink);
+  background: var(--panel);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-body);
   -webkit-font-smoothing: antialiased;
 }
 
 .outliner-panel__header {
   flex: 0 0 var(--panel-header-height);
   display: flex;
-  align-items: stretch;
+  align-items: center;
+  gap: var(--space-1);
   min-height: 0;
-  padding: 0;
-  background: #131316;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 0 var(--space-3);
+  background: var(--panel);
+  border-bottom: 1px solid var(--hairline);
 }
 
 .outliner-panel__tab {
   appearance: none;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  height: 100%;
-  padding: 0 11px;
+  height: 1.5rem;
+  padding: 0 var(--space-4);
   border: 0;
-  color: #8a8a94;
+  border-radius: var(--radius-pill);
+  color: var(--ink-2);
   background: transparent;
-  font: 400 var(--font-size-sm)/1 var(--font-ui);
+  font: 500 var(--font-size-label)/1 var(--font-sans);
   cursor: default;
 }
 
 .outliner-panel__tab--active {
-  color: #f2f2f5;
-  background: #1c1c21;
-  box-shadow: inset 0 2px 0 #3b6fc4;
-  font-weight: 500;
+  color: var(--ink);
+  background: var(--layer-2);
 }
 
 .outliner-panel__tab:not(:disabled):not(.outliner-panel__tab--active):hover {
-  color: #d6d6dc;
+  color: var(--ink);
+  background: var(--layer-1);
 }
 
 .outliner-panel__tab:disabled {
   opacity: 1;
-  color: #8a8a94;
+  color: var(--ink-3);
+}
+
+.outliner-panel__tab:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .outliner-panel__actions {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--space-3);
   margin-left: auto;
-  padding: 0 8px;
-  color: #8a8a94;
-  font-size: var(--font-size-lg);
+  padding: 0 var(--space-3);
+  color: var(--ink-3);
+  font-size: var(--font-size-body);
   line-height: 1;
 }
 
@@ -70,9 +79,9 @@
   display: flex;
   align-items: center;
   min-height: 0;
-  padding: 0 7px;
-  background: #1c1c21;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 0 var(--space-3);
+  background: var(--panel);
+  border-bottom: 1px solid var(--hairline);
 }
 
 .outliner-panel__search input {
@@ -80,22 +89,29 @@
   width: 100%;
   height: var(--control-height-sm);
   min-width: 0;
-  padding: 0 6px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 3px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
   outline: none;
-  color: #d6d6dc;
-  background: #131316;
-  font: 400 var(--font-size-xs)/1 var(--font-ui);
+  color: var(--ink);
+  background: var(--layer-1);
+  box-shadow: var(--rim);
+  font: 400 var(--font-size-label)/1 var(--font-sans);
+}
+
+.outliner-panel__search input:hover {
+  background: var(--layer-2);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
 }
 
 .outliner-panel__search input::placeholder {
-  color: #6e6e78;
+  color: var(--ink-3);
   opacity: 1;
 }
 
-.outliner-panel__search input:focus {
-  border-color: #5a8fe0;
+.outliner-panel__search input:focus,
+.outliner-panel__search input:focus-visible {
+  box-shadow: var(--focus-ring);
 }
 
 .outliner-panel__search input::-webkit-search-cancel-button {
@@ -105,49 +121,64 @@
 .outliner-panel__body {
   flex: 1;
   min-height: 0;
-  padding: 2px 0;
+  padding: var(--space-2) 0;
   overflow: auto;
-  background: #1c1c21;
+  background: var(--panel);
 }
 
-/* react-arborist supplies row positioning/indentation through the inline style. */
+/* react-arborist positions each row wrapper absolutely at full width and
+   hands this node its indentation through the inline paddingLeft; the
+   horizontal margin insets the row from the panel edge. */
 .outliner-row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-3);
   height: var(--row-height);
   min-width: 0;
-  color: #d6d6dc;
-  font-size: var(--font-size-sm);
+  margin: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-size: var(--font-size-body);
   line-height: 1;
   white-space: nowrap;
   cursor: default;
 }
 
-.outliner-row--selected {
-  color: #f2f2f5;
-  background: #3b6fc4;
+.outliner-row:hover {
+  background: var(--layer-1);
+}
+
+.outliner-row--selected,
+.outliner-row--selected:hover {
+  color: var(--ink);
+  background: var(--mint-wash);
+  box-shadow: inset 2px 0 0 var(--mint);
 }
 
 .outliner-row__caret {
   appearance: none;
-  flex: 0 0 var(--icon-size-md);
+  flex: 0 0 var(--icon-md);
   display: grid;
   place-items: center;
-  width: var(--icon-size-md);
-  height: var(--icon-size-md);
+  width: var(--icon-md);
+  height: var(--icon-md);
   padding: 0;
   border: 0;
-  color: #8a8a94;
+  border-radius: var(--radius-pill);
+  color: var(--ink-3);
   background: transparent;
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-label);
   line-height: 1;
   cursor: pointer;
 }
 
+.outliner-row__caret:hover {
+  color: var(--ink);
+}
+
 .outliner-row__caret:focus-visible {
-  outline: 1px solid #5a8fe0;
-  outline-offset: -1px;
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .outliner-row__kind {
@@ -155,6 +186,7 @@
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 2px;
+  background: var(--outliner-kind-color, var(--ink-3));
 }
 
 .outliner-row__label {
@@ -164,54 +196,58 @@
   text-overflow: ellipsis;
 }
 
-.outliner-row--hidden .outliner-row__label {
-  opacity: 0.45;
-}
-
 .outliner-row__tag {
   flex: 0 0 auto;
-  padding-right: 2px;
-  color: #6e6e78;
+  padding-right: var(--space-1);
+  color: var(--ink-3);
   font-family: var(--font-mono);
-  font-size: var(--font-size-2xs);
+  font-size: var(--font-size-caption);
 }
 
 .outliner-row--selected .outliner-row__tag {
-  color: #c8dcff;
+  color: var(--mint-bright);
+}
+
+.outliner-row--selected .outliner-row__kind {
+  background: var(--mint-bright);
+}
+
+.outliner-row--hidden .outliner-row__label {
+  color: var(--ink-4);
+}
+
+.outliner-row--hidden .outliner-row__kind {
+  background: var(--ink-4);
 }
 
 .outliner-row__visibility {
-  flex: 0 0 var(--icon-size-md);
+  flex: 0 0 1.25rem;
   display: grid;
   place-items: center;
-  width: var(--icon-size-md);
-  height: var(--icon-size-md);
-  margin-right: 4px;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-right: var(--space-1);
   padding: 0;
   border: 0;
-  border-radius: 2px;
+  border-radius: var(--radius-pill);
   outline: none;
-  color: #8a8a94;
+  color: var(--ink-3);
   background: transparent;
   font: inherit;
   line-height: 0;
   cursor: pointer;
 }
 
-.outliner-row--selected .outliner-row__visibility {
-  color: #dbe8ff;
-}
-
 .outliner-row--hidden .outliner-row__visibility {
-  color: #5c5c66;
+  color: var(--ink-4);
 }
 
 .outliner-row__visibility svg {
-  width: 1.125rem;
-  height: 1.125rem;
+  width: var(--icon-md);
+  height: var(--icon-md);
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.1;
+  stroke-width: 1.2;
 }
 
 .outliner-row__visibility circle {
@@ -221,7 +257,12 @@
 
 .outliner-row__visibility:hover,
 .outliner-row__visibility:focus-visible {
-  background: rgba(255, 255, 255, 0.1);
+  color: var(--ink);
+  background: var(--layer-2);
+}
+
+.outliner-row__visibility:focus-visible {
+  box-shadow: var(--focus-ring);
 }
 
 .outliner-row__visibility--placeholder {
