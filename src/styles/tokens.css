@@ -1,52 +1,119 @@
 :root {
-  /* Tauri3D shell design tokens. Keep the viewport hole transparent; these
-     colors are for DOM-owned chrome and panel surfaces only. */
-  --shell-bg: #0e0e11;
-  --surface-0: #131316;
-  --surface-1: #16161a;
-  --surface-2: #1c1c21;
-  --surface-3: #232329;
-  --surface-4: #2b2b32;
-  --divider: rgba(255, 255, 255, 0.09);
-  --divider-strong: rgba(255, 255, 255, 0.14);
-  --text-strong: #f2f2f5;
-  --text: #d6d6dc;
-  --text-muted: #8a8a94;
-  --text-dim: #6e6e78;
-  --accent: #3b6fc4;
-  --accent-strong: #5a8fe0;
-  --accent-soft: rgba(59, 111, 196, 0.22);
-  --warning: #e0a33a;
-  --error: #f0616f;
-  --font-ui: Inter, "Segoe UI", -apple-system, BlinkMacSystemFont, Avenir, Helvetica, Arial, sans-serif;
-  --font-mono: "JetBrains Mono", "SF Mono", Consolas, monospace;
-  /* The shell was originally drawn around an 8px minimum. Keep the same
-     compact hierarchy at a readable 11px baseline (8 -> 11 = 1.375x). */
-  --font-size-2xs: 0.6875rem;
-  --font-size-xs: 0.75rem;
-  --font-size-sm: 0.875rem;
-  --font-size-md: 0.9375rem;
-  --font-size-lg: 1.0625rem;
-  --font-size-xl: 1.125rem;
-  --font-size-2xl: 1.375rem;
-  --font-size-display: 1.875rem;
-  --icon-size-sm: 0.9375rem;
-  --icon-size-md: 1.375rem;
-  --icon-size-lg: 1.5625rem;
-  --radius-sm: 0.25rem;
-  --radius-md: 0.375rem;
-  --panel-header-height: 1.75rem;
-  --toolbar-height: 2.0625rem;
-  --row-height: 1.5625rem;
-  --control-height: 1.5625rem;
+  /* Tauri3D Shell design tokens — v2 "mint signal on a tinted black".
+     Spec: the Design System artifact (tokens.json / README). Keep the viewport
+     hole transparent; these colors are for DOM-owned chrome and panels only. */
+
+  /* Surfaces: a faintly mint-tinted black, stepped by lightness. */
+  --ground: #050807;
+  --panel: #0b100e;
+  --raised: #111715;
+  --popover: #18201d;
+  /* Chrome floating over the viewport. Mostly opaque on purpose: the native
+     renderer sits behind the WebView, so backdrop-filter cannot sample it. */
+  --overlay: rgba(11, 16, 14, 0.86);
+  --layer-1: rgba(255, 255, 255, 0.04);
+  --layer-2: rgba(255, 255, 255, 0.07);
+  --layer-3: rgba(255, 255, 255, 0.11);
+  --hairline: rgba(255, 255, 255, 0.06);
+  --hairline-strong: rgba(255, 255, 255, 0.11);
+
+  /* Text. ink-3 is the dimmest text allowed for information (>= 4.8:1 up to
+     popover); ink-4 is for disabled labels and inert glyphs only. */
+  --ink: #e4e8e5;
+  --ink-2: #a6ada9;
+  --ink-3: #838c88;
+  --ink-4: #4a524e;
+
+  /* The one signal hue: what is live, selected or under the cursor. The
+     primary button is ink, never mint. */
+  --mint: #4fe3c1;
+  --mint-bright: #8af0d8;
+  --mint-wash: rgba(79, 227, 193, 0.12);
+  --mint-line: rgba(79, 227, 193, 0.4);
+  --on-mint: #03140f;
+
+  /* Axes (always paired with their letter) and status. */
+  --axis-x: #ff5f5f;
+  --axis-y: #9bd84a;
+  --axis-z: #4d9bff;
+  --warning: #ffb547;
+  --warning-wash: rgba(255, 181, 71, 0.08);
+  --error: #ff6b81;
+  --error-wash: rgba(255, 107, 129, 0.09);
+  --viewport-bg: #020403;
+
+  /* Type. Geist / Geist Mono are bundled via @fontsource-variable (main.tsx). */
+  --font-sans: "Geist Variable", Geist, "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, "SF Mono", Consolas, monospace;
+  --font-ui: var(--font-sans);
+  --font-size-caption: 0.6875rem; /* 11px: field captions, key names */
+  --font-size-label: 0.75rem;     /* 12px: buttons, segments, mono numbers */
+  --font-size-body: 0.8125rem;    /* 13px: THE default */
+  --font-size-heading: 1rem;
+  --font-size-title: 1.25rem;
+
+  /* Spacing, radius, size (rem so chrome follows the UI-scale setting). */
+  --space-1: 0.125rem;
+  --space-2: 0.25rem;
+  --space-3: 0.375rem;
+  --space-4: 0.5rem;
+  --space-5: 0.75rem;
+  --space-6: 1rem;
+  --space-7: 1.5rem;
+  --space-8: 2rem;
+  --radius-xs: 0.25rem;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-pill: 999px;
+  --toolbar-height: 2.5rem;
+  --panel-header-height: 2rem;
+  --row-height: 1.625rem;
+  --control-height: 1.75rem;
   --control-height-sm: 1.375rem;
-  --control-radius: 0.25rem;
-  --control-bg: #131316;
-  --control-bg-hover: #1c1c21;
-  --control-border: rgba(255, 255, 255, 0.12);
-  --control-border-hover: rgba(255, 255, 255, 0.22);
-  --focus-ring: 0 0 0 1px var(--accent-strong);
-  --slider-track: #3a3a44;
-  --slider-fill: var(--accent);
-  --slider-thumb: #b7cdf5;
+  --icon-sm: 0.875rem;
+  --icon-md: 1rem;
+
+  /* Shadows. */
+  --focus-ring: 0 0 0 1px var(--mint), 0 0 0 4px rgba(79, 227, 193, 0.18);
+  --shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.55);
+  --glow: 0 0 18px rgba(79, 227, 193, 0.45);
+  --rim: inset 0 0 0 1px var(--hairline);
+
+  /* ---- v1 names, kept as aliases while the shell migrates. New CSS must use
+     the v2 names above; remove these once nothing references them. ---- */
+  --shell-bg: var(--ground);
+  --surface-0: var(--panel);
+  --surface-1: var(--panel);
+  --surface-2: var(--panel);
+  --surface-3: var(--raised);
+  --surface-4: var(--popover);
+  --divider: var(--hairline);
+  --divider-strong: var(--hairline-strong);
+  --text-strong: var(--ink);
+  --text: var(--ink);
+  --text-muted: var(--ink-2);
+  --text-dim: var(--ink-3);
+  --accent: var(--mint);
+  --accent-strong: var(--mint-bright);
+  --accent-soft: var(--mint-wash);
+  --font-size-2xs: var(--font-size-caption);
+  --font-size-xs: var(--font-size-label);
+  --font-size-sm: var(--font-size-body);
+  --font-size-md: 0.875rem;
+  --font-size-lg: var(--font-size-heading);
+  --font-size-xl: 1.125rem;
+  --font-size-2xl: var(--font-size-title);
+  --font-size-display: 1.875rem;
+  --icon-size-sm: var(--icon-sm);
+  --icon-size-md: 1.125rem;
+  --icon-size-lg: 1.375rem;
+  --control-radius: var(--radius-pill);
+  --control-bg: var(--layer-1);
+  --control-bg-hover: var(--layer-2);
+  --control-border: var(--hairline);
+  --control-border-hover: var(--hairline-strong);
+  --slider-track: var(--layer-3);
+  --slider-fill: var(--ink-2);
+  --slider-thumb: var(--ink);
 }
