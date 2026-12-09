@@ -1,9 +1,10 @@
 import { useLayoutEffect, useMemo, useState } from "react";
 import type { EditorAction } from "../actions/editorActions";
-import { CheckboxInput, CompactNumberInput, CompactSelect, RangeInput } from "../components/controls/CompactControls";
 import { RangeViewport, type RangeViewportValue } from "../components/controls/RangeViewport";
 import { ScalarBar } from "../components/controls/ScalarBar";
 import { AxisField, ScrubField } from "../components/controls/ScrubField";
+import { Toggle } from "../components/controls/Toggle";
+import { Select } from "../components/primitives";
 import { ConsoleDrawer } from "../console/ConsoleDrawer";
 import { createConsoleStore } from "../console/state";
 import { Inspector } from "../panels/Inspector";
@@ -87,6 +88,8 @@ export function ShellComponentsPage() {
   const [scalarPreview, setScalarPreview] = useState(0.62);
   const [rangePreview, setRangePreview] = useState<RangeViewportValue>({ start: 12, end: 62 });
   const [scrubPreview, setScrubPreview] = useState(0.42);
+  const [checkPreview, setCheckPreview] = useState(true);
+  const [shadingPreview, setShadingPreview] = useState("smooth");
   const [positionPreview, setPositionPreview] = useState<[number, number, number]>([0, 0.982, -0.031]);
   const [rotationPreview, setRotationPreview] = useState<[number, number, number]>([12.5, -90, 0]);
   const [consoleStore] = useState(() => {
@@ -117,14 +120,13 @@ export function ShellComponentsPage() {
           <MenuBar actions={actions} backendLabel="Native wgpu" documentLabel="Built-in Scene" isMac={false} />
         </Story>
 
-        <Story id="controls" title="Compact controls" note="shared production range, checkbox, select, number, scrub and axis fields with state variants" className="component-story--controls">
+        <Story id="controls" title="Compact controls" note="production ScalarBar, RangeViewport, Toggle, Select, ScrubField and AxisField with state variants" className="component-story--controls">
           <div className="controls-preview">
             <div className="controls-preview__item"><span>ScalarBar</span><ScalarBar aria-label="Material preview" value={scalarPreview} onChange={setScalarPreview} /><output>{scalarPreview.toFixed(2)}</output></div>
             <div className="controls-preview__item"><span>RangeViewport</span><RangeViewport aria-label="Zoom range preview" start={rangePreview.start} end={rangePreview.end} onChange={setRangePreview} /><output>{rangePreview.start.toFixed(0)}–{rangePreview.end.toFixed(0)}</output></div>
-            <label className="controls-preview__item"><CheckboxInput defaultChecked /><span>Cast shadows</span></label>
-            <label className="controls-preview__item"><span>Shading</span><CompactSelect defaultValue="Smooth"><option>Smooth</option><option>Flat</option></CompactSelect></label>
-            <label className="controls-preview__item"><span>Range</span><CompactNumberInput value={2} readOnly /><span>–</span><CompactNumberInput value={9.5} readOnly /></label>
-            <div className="controls-preview__item"><span>Regular range</span><RangeInput aria-label="Disabled preview" value={35} disabled readOnly /><CheckboxInput disabled /></div>
+            <div className="controls-preview__item"><Toggle variant="checkbox" checked={checkPreview} onChange={setCheckPreview} label="Cast shadows" /></div>
+            <div className="controls-preview__item"><span>Select</span><Select ariaLabel="Shading" value={shadingPreview} onValueChange={setShadingPreview} options={[{ value: "smooth", label: "Smooth" }, { value: "flat", label: "Flat" }]} /></div>
+            <div className="controls-preview__item"><span>Disabled</span><ScalarBar aria-label="Disabled preview" value={0.35} onChange={() => undefined} disabled /><Toggle variant="checkbox" checked={false} onChange={() => undefined} aria-label="Disabled checkbox" disabled /></div>
             <div className="controls-preview__item"><span>ScrubField</span><ScrubField label="Blend" value={scrubPreview} onChange={setScrubPreview} step={0.01} decimals={2} min={0} max={1} /></div>
             <div className="controls-preview__item"><span>ScrubField</span><ScrubField label="Fov" value={50} onChange={() => undefined} unit="°" decimals={1} disabled /></div>
             <div className="controls-preview__item"><span>ScrubField</span><ScrubField label="Length" value={1.8} onChange={() => undefined} unit="m" decimals={2} selected /></div>

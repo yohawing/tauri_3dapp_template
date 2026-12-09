@@ -16,13 +16,10 @@
   box-shadow: var(--focus-ring);
 }
 
-.menu-bar__trigger:disabled,
 .menu-bar__renderer-button:disabled,
 .console-drawer__button:disabled,
 .console-drawer__filter-button:disabled,
-.settings-modal__button:disabled,
-.settings-modal__select:disabled,
-.settings-modal__checkbox:disabled {
+.settings-modal__select:disabled {
   opacity: 0.4;
   cursor: default;
 }

@@ -54,7 +54,7 @@ export {
 } from "../panels/SceneNodeInspector";
 export type { SceneCommandDispatch, SceneNodeInspectorProps } from "../panels/SceneNodeInspector";
 /** @deprecated Renamed to `SceneNodeInspector` (Tweakpane is gone); removed next cycle. */
-export { TweakpaneInspector } from "../panels/TweakpaneInspector";
+export { SceneNodeInspector as TweakpaneInspector } from "../panels/SceneNodeInspector";
 
 // Property panel over a live three.js `Object3D` (see threeObjectReflector).
 export { ThreeObjectInspector } from "../panels/ThreeObjectInspector";

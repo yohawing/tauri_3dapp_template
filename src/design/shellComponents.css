@@ -209,7 +209,6 @@
   grid-column: span 2;
 }
 
-.controls-preview .ui-range,
 .controls-preview .scalar-bar,
 .controls-preview .scrub-field,
 .controls-preview .axis-field {
@@ -267,11 +266,6 @@
 
 .component-story--modal .component-story__stage {
   height: 420px;
-}
-
-.component-story--modal .settings-modal__backdrop {
-  position: absolute;
-  z-index: 1;
 }
 
 @media (max-width: 1050px) {
