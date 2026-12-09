@@ -142,6 +142,19 @@ describe("reflectThreeObject", () => {
     expect(keys).not.toContain("roughness");
   });
 
+  it("reads a colour back as the same sRGB hex it was written with", () => {
+    // three.js keeps Color channels linear (ColorManagement) and `set(hex)`
+    // decodes sRGB, so the getter must encode back to sRGB for a get -> set
+    // round trip to leave the colour unchanged.
+    const material = new THREE.MeshStandardMaterial();
+    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+    const color = findField(findGroup(reflectThreeObject(mesh).groups, "Material"), "color")!;
+
+    color.set("#123456");
+
+    expect(color.get()).toBe("#123456");
+  });
+
   it("writes back material color/opacity/wireframe/metalness/roughness and notifies", () => {
     const material = new THREE.MeshStandardMaterial({ color: 0xffffff });
     const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);

@@ -1,17 +1,17 @@
 /**
- * Generic three.js `Object3D` -> Tweakpane-binding-descriptor reflector.
+ * Generic three.js `Object3D` -> inspector-binding-descriptor reflector.
  *
  * `threeSceneAdapter.ts` (this directory) turns a live three.js tree into the
  * read-only `SceneNodeSummary[]` the Outliner walks. This module is its
  * Inspector-side counterpart for hosts that select a *real* `THREE.Object3D`
  * directly (no Rust/Tauri IPC round-trip, no `SelectedSceneNode` DTO) — e.g.
  * this template's own Canvas fallback, or an external three.js viewport like
- * yw-retarget-web's. Rather than hand-writing a fixed set of Tweakpane
- * folders per object type (what `TweakpaneInspector.tsx` does for the
- * Native/Tauri `SelectedSceneNode` shape), `reflectThreeObject` inspects the
- * object's actual type/properties at call time and returns a data-only list
- * of bindings a renderer (`ThreeObjectInspector.tsx`) turns into Tweakpane
- * controls. Kept framework-free (no Tweakpane import, no React) so the
+ * yw-retarget-web's. Rather than hand-writing a fixed set of sections per
+ * object type (what `SceneNodeInspector.tsx` does for the Native/Tauri
+ * `SelectedSceneNode` shape), `reflectThreeObject` inspects the object's
+ * actual type/properties at call time and returns a data-only list of
+ * bindings a renderer (`ThreeObjectInspector.tsx`) turns into property-panel
+ * fields. Kept framework-free (no UI import, no React) so the
  * reflection logic itself can be unit-tested without a DOM or a Pane.
  *
  * Every binding writes straight back to the live three.js object — there is
@@ -46,19 +46,15 @@ export interface ReflectedGroup {
 }
 
 export interface ThreeObjectReflection {
-  /** `object.uuid` — stable identity for a renderer to key a Pane session on. */
+  /** `object.uuid` — stable identity for a renderer to key its field state on. */
   objectId: string;
   groups: ReflectedGroup[];
 }
 
-function componentToHex(value: number): string {
-  return Math.round(Math.min(1, Math.max(0, value)) * 255)
-    .toString(16)
-    .padStart(2, "0");
-}
-
+/** sRGB hex: `Color` channels are linear under ColorManagement and
+ * `getHexString` encodes them, mirroring how `color.set(hex)` decodes. */
 function colorToHex(color: THREE.Color): string {
-  return `#${componentToHex(color.r)}${componentToHex(color.g)}${componentToHex(color.b)}`;
+  return `#${color.getHexString()}`;
 }
 
 function isValidHex(value: unknown): value is string {
@@ -315,7 +311,7 @@ function materialGroup(material: THREE.Material, onChange?: () => void): Reflect
 }
 
 /**
- * Builds the Tweakpane binding descriptors for `object`: always includes the
+ * Builds the inspector binding descriptors for `object`: always includes the
  * common `Object`/`Transform` groups, plus a `Light` group when `object` is a
  * `THREE.Light` and a `Material` group when it's a `THREE.Mesh`/
  * `THREE.SkinnedMesh` with a (non-array, non-shader) material exposing any of
