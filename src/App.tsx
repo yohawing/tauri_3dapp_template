@@ -62,6 +62,7 @@ import {
   onRendererStatusChanged,
   type RendererStatus,
 } from "./viewport/rendererStatus";
+import { LIGHTING_SELF_TEST_BACKGROUND } from "./selfTestFixtures";
 import { buildDefaultLayout, dockPanelTitles, type DockPanelId } from "./shell/layout";
 import { dockTheme } from "./shell/dockTheme";
 import { WindowControls } from "./shell/WindowControls";
@@ -1138,7 +1139,7 @@ function App() {
       lightingSelfTestRef.current({ shadowsEnabled: true, shadowResolution: 512, shadowSoftness: 2 });
     }, 4000);
     timers.schedule(() => {
-      lightingSelfTestRef.current({ shadowResolution: 1024, backgroundMode: "solid", backgroundColor: "#172033" });
+      lightingSelfTestRef.current({ shadowResolution: 1024, backgroundMode: "solid", backgroundColor: LIGHTING_SELF_TEST_BACKGROUND });
     }, 6000);
     timers.schedule(() => {
       const finalShadowResolution = requestedTest === "shadow-512"
@@ -1149,7 +1150,7 @@ function App() {
       lightingSelfTestRef.current({
         shadowResolution: finalShadowResolution,
         backgroundMode: requestedTest === "solid" ? "solid" : "transparent",
-        backgroundColor: "#172033",
+        backgroundColor: LIGHTING_SELF_TEST_BACKGROUND,
         tonemap: "aces",
       });
       appendDiagnostic("info", "viewport", "Viewport lighting self-test completed");

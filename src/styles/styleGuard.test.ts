@@ -7,9 +7,8 @@ import { describe, expect, it } from "vitest";
  * Style guard: design-system rules enforced over the source text of every
  * CSS / TS / TSX file under src (test files and this guard excluded).
  *
- * Rules the code does not meet yet are `it.skip` with the phase that fixes
- * them; each skipped body is the real assertion, so enabling a rule is a
- * one-word change (Phase 3 enables them all).
+ * Every rule is enforced (Phase 3 enabled the last skipped ones). Exceptions
+ * are explicit allowlists next to the rule, each entry with its reason.
  */
 
 const SRC = fileURLToPath(new URL("..", import.meta.url));
@@ -72,6 +71,21 @@ const RAW_COLOR = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|col
 const NAMED_COLOR = /(?:^|[\s,(])(?:white|black|red|green|blue|gray|grey|yellow|orange|purple|pink)(?=$|[\s,)])/i;
 const TS_COLOR_LITERAL = /["'`](?:#[0-9a-f]{3,8}|(?:rgba?|hsla?)\([^"'`]*\))["'`]/i;
 
+/** TS/TSX with comments removed (a `//` right after `:` is kept, for URLs). */
+function stripTsComments(text: string): string {
+  return text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+}
+
+/**
+ * Scene data, not UI chrome: these colours are document / renderer values a
+ * user could set, so they cannot be tokens.
+ */
+const TS_COLOR_ALLOWLIST: Record<string, string> = {
+  "settings/model.ts": "default lighting colours stored in the settings envelope as sRGB hex",
+  "timeline/adapters/fixtureDataSource.ts": "track and clip colours of the demo timeline document",
+  "selfTestFixtures.ts": "background colour the dev lighting self-test sends to the renderer",
+};
+
 const MINT_REF = /var\(--mint[\w-]*\)|79,\s*227,\s*193|#4fe3c1|#8af0d8/i;
 const LENGTH = /^-?(?:\d+|\d*\.\d+)(?:px|rem|em)?$/;
 
@@ -130,13 +144,20 @@ describe("style guard", () => {
     expect(found).toEqual([]);
   });
 
-  // Phase 2D (outliner kind swatches become icons), Phase 1E/2E (timeline
-  // track colours move to --timeline-* vars). Settings defaults and scene
-  // self-test values are scene data, not chrome: Phase 3 decides whether they
-  // get an allowlist or move to a constants module.
-  it.skip("has no raw colour literals in TS/TSX — until Phase 2D/2E/3: App.tsx, panels/OutlinerView.tsx, panels/TweakpaneInspector.tsx, settings/model.ts, timeline/adapters/fixtureDataSource.ts, timeline/adapters/gltfProjectionDataSource.ts, viewport/ViewportHost.tsx", () => {
-    const found = offenders(tsFiles, (file) => TS_COLOR_LITERAL.test(file.text));
+  it("has no raw colour literals in TS/TSX outside the scene-data allowlist", () => {
+    const found = offenders(
+      tsFiles.filter((file) => !(file.path in TS_COLOR_ALLOWLIST)),
+      (file) => TS_COLOR_LITERAL.test(stripTsComments(file.text)),
+    );
     expect(found).toEqual([]);
+  });
+
+  it("keeps the colour allowlist honest (every entry exists and still needs it)", () => {
+    for (const path of Object.keys(TS_COLOR_ALLOWLIST)) {
+      const file = tsFiles.find((candidate) => candidate.path === path);
+      expect(file, path).toBeDefined();
+      expect(TS_COLOR_LITERAL.test(stripTsComments(file!.text)), path).toBe(true);
+    }
   });
 
   it("never mentions the retired mint halo token", () => {
@@ -167,8 +188,7 @@ describe("style guard", () => {
     expect(found).toEqual([]);
   });
 
-  // Phase 3: the old theme file becomes an @import shim of the adapter.
-  it.skip("styles .dv- / .dockview- selectors only in styles/adapters/ — until Phase 3: dockview-tabs-outliner-theme.css", () => {
+  it("styles .dv- / .dockview- selectors only in styles/adapters/", () => {
     const found = offenders(
       cssFiles.filter((file) => !file.path.startsWith(ADAPTERS)),
       (file) => cssSelectors(file.text).some((selector) => /\.(?:dv|dockview)-/.test(selector)),
@@ -176,8 +196,7 @@ describe("style guard", () => {
     expect(found).toEqual([]);
   });
 
-  // Phase 2E: Timeline.css overrides move into adapters/timeline-editor.css.
-  it.skip("styles .timeline-editor selectors only in styles/adapters/ — until Phase 2E: panels/Timeline.css", () => {
+  it("styles .timeline-editor selectors only in styles/adapters/", () => {
     const found = offenders(
       cssFiles.filter((file) => !file.path.startsWith(ADAPTERS)),
       (file) => cssSelectors(file.text).some((selector) => /\.timeline-editor/.test(selector)),

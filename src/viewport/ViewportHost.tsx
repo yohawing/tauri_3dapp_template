@@ -385,7 +385,7 @@ export function createLatestSerialSender<T>(
  * instead made ambient and background colours show too bright.
  */
 export function nativeLightingColor(value: string): [number, number, number] {
-  return hexToLinear(/^#[0-9a-fA-F]{6}$/.test(value) ? value : "#000000", "gamma22");
+  return /^#[0-9a-fA-F]{6}$/.test(value) ? hexToLinear(value, "gamma22") : [0, 0, 0];
 }
 
 export function clampFinite(value: number, min: number, max: number, fallback: number): number {
