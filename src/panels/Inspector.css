@@ -489,5 +489,5 @@
   margin: var(--space-4) var(--space-4) 0;
   color: var(--error);
   font-size: var(--font-size-label);
-  line-height: 1.35;
+  line-height: var(--leading-multiline);
 }

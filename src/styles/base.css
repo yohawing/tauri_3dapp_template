@@ -1,0 +1,26 @@
+/*
+ * Japanese typography (document.documentElement.lang = "ja"). Token values
+ * switch in tokens.css; these are the selector-level rules.
+ *
+ * Proportional kana (palt) and a little tracking apply to short UI labels
+ * only: buttons, labels, tabs and menu items. Body text and console rows keep
+ * the default metrics.
+ */
+:root:lang(ja) :where(
+  button,
+  label,
+  [role="tab"],
+  [role="menuitem"],
+  [role="menuitemcheckbox"],
+  [role="menuitemradio"]
+) {
+  font-feature-settings: "palt";
+  letter-spacing: var(--tracking-label);
+}
+
+/* Wrapped Japanese text: strict kinsoku and phrase-aware breaking. Both only
+ * affect CJK runs, so inheriting them everywhere is harmless for Latin. */
+:root:lang(ja) {
+  line-break: strict;
+  word-break: auto-phrase;
+}

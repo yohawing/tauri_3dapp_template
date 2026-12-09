@@ -116,12 +116,13 @@
 }
 
 /* Live tool state (current manipulator, display mode, local orientation,
- * snapping): mint fill with the glow. */
+ * snapping): a pressed layer-3 pill with ink. Mint is reserved for selection
+ * and transient pointer/keyboard feedback, and is never blurred. */
 .viewport-host__tool-button.is-active,
 .viewport-host__tool-button.is-active:hover:not(:disabled) {
-  color: var(--on-mint);
-  background: var(--mint);
-  box-shadow: var(--glow);
+  color: var(--ink);
+  background: var(--layer-3);
+  box-shadow: none;
 }
 
 /* An open popover trigger is pressed, not live. */
@@ -278,7 +279,7 @@
   color: var(--warning);
   border-top: 1px solid var(--hairline);
   font-size: var(--font-size-label);
-  line-height: 1.35;
+  line-height: var(--leading-multiline);
 }
 
 .viewport-host__environment-field input:disabled,

@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
+import "@fontsource-variable/noto-sans-jp";
 import "./index.css";
 
 const ShellComponentsPage = lazy(() =>

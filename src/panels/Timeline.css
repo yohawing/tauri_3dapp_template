@@ -125,7 +125,7 @@
 /* Sentence-case headings: no tracked caps. */
 .timeline-editor__tree-heading,
 .timeline-editor__row--group {
-  letter-spacing: 0;
+  letter-spacing: var(--tracking-label);
 }
 
 .timeline-editor__tree-heading { color: var(--ink-3); font-weight: 500; }
@@ -144,14 +144,14 @@
   box-shadow: inset 2px 0 0 var(--mint);
 }
 
-/* The playhead is live: mint with the glow. */
+/* The playhead is a 1px ink line with an ink cap; no mint, no blur. */
 .timeline-editor__playhead {
-  border-left-color: var(--mint);
-  box-shadow: var(--glow);
+  border-left: 1px solid var(--ink);
+  box-shadow: none;
 }
 
 .timeline-editor__playhead::after {
-  background: var(--mint);
+  background: var(--ink);
 }
 
 .timeline-editor__viewport { scrollbar-color: var(--layer-3) transparent; }

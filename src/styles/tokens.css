@@ -42,15 +42,24 @@
   --error-wash: rgba(255, 107, 129, 0.09);
   --viewport-bg: #020403;
 
-  /* Type. Geist / Geist Mono are bundled via @fontsource-variable (main.tsx). */
-  --font-sans: "Geist Variable", Geist, "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, "SF Mono", Consolas, monospace;
+  /* Type. Geist / Geist Mono / Noto Sans JP are bundled via
+     @fontsource-variable (main.tsx). Latin glyphs come from Geist in both
+     locales; Japanese glyphs fall through to --font-jp. */
+  --font-jp: "Noto Sans JP Variable", "Yu Gothic UI", "Hiragino Sans", Meiryo, sans-serif;
+  --font-sans: "Geist Variable", Geist, var(--font-jp), "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, "SF Mono", Consolas, var(--font-jp), monospace;
   --font-ui: var(--font-sans);
   --font-size-caption: 0.6875rem; /* 11px: field captions, key names */
   --font-size-label: 0.75rem;     /* 12px: buttons, segments, mono numbers */
   --font-size-body: 0.8125rem;    /* 13px: THE default */
   --font-size-heading: 1rem;
   --font-size-title: 1.25rem;
+  /* Tracking: negative only for Latin display text; 0 in Japanese. */
+  --tracking-display: -0.02em;    /* large catalog headings */
+  --tracking-tight: -0.01em;      /* titles, wordmark */
+  --tracking-label: 0;            /* labels, buttons, tabs, menus */
+  /* Leading for text that wraps onto several lines. */
+  --leading-multiline: 1.35;
 
   /* Spacing, radius, size (rem so chrome follows the UI-scale setting). */
   --space-1: 0.125rem;
@@ -74,9 +83,19 @@
   --icon-sm: 0.875rem;
   --icon-md: 1rem;
 
-  /* Shadows. */
-  --focus-ring: 0 0 0 1px var(--mint), 0 0 0 4px rgba(79, 227, 193, 0.18);
+  /* Shadows. Mint is never blurred. */
+  --focus-ring: 0 0 0 1.5px var(--mint);
   --shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.55);
-  --glow: 0 0 18px rgba(79, 227, 193, 0.45);
   --rim: inset 0 0 0 1px var(--hairline);
+}
+
+/* Japanese variant (document.documentElement.lang = "ja"). Token overrides
+   only; the selector-level rules (palt on labels, line breaking) live in
+   base.css. */
+:root:lang(ja) {
+  --font-size-caption: 0.75rem;   /* 12px: kanji need the extra pixel */
+  --tracking-display: 0;
+  --tracking-tight: 0;
+  --tracking-label: 0.02em;       /* paired with font-feature-settings "palt" */
+  --leading-multiline: 1.6;
 }

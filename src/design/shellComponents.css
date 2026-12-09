@@ -36,7 +36,7 @@
   color: var(--ink);
   font-size: var(--font-size-heading);
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: var(--tracking-tight);
 }
 
 .components-page__nav span {
@@ -90,7 +90,7 @@
   color: var(--ink);
   font-size: 1.875rem;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: var(--tracking-display);
 }
 
 .components-page__intro p {
