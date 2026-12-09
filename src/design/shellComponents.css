@@ -265,7 +265,63 @@
 }
 
 .component-story--modal .component-story__stage {
-  height: 420px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 120px;
+}
+
+.components-page__open-button {
+  height: var(--control-height);
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--ink);
+  background: var(--layer-1);
+  box-shadow: var(--rim);
+  font: inherit;
+  font-size: var(--font-size-label);
+  cursor: pointer;
+}
+
+.components-page__open-button:hover {
+  background: var(--layer-2);
+}
+
+/* EN / JA switch: a quiet segmented pair, selected = layer-3 + ink. */
+.components-page__locale {
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--layer-1);
+}
+
+.components-page__locale button {
+  height: var(--control-height-sm);
+  min-width: 2.5rem;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--ink-3);
+  background: transparent;
+  font: 500 var(--font-size-label) var(--font-mono);
+  cursor: pointer;
+}
+
+.components-page__locale button:hover {
+  color: var(--ink);
+}
+
+.components-page__locale button[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--layer-3);
+}
+
+.components-page__locale button:focus-visible,
+.components-page__open-button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 @media (max-width: 1050px) {
