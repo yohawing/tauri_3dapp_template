@@ -68,6 +68,9 @@ export function parseScrubInput(text: string, decimals: number, min?: number, ma
 
 type Axis = "x" | "y" | "z";
 
+/** Design-catalog specimens only: draw a pointer state without a pointer. */
+export type ScrubPreviewState = "hover" | "scrubbing" | "editing";
+
 interface ScrubCellProps {
   value: number;
   onChange: (value: number) => void;
@@ -82,6 +85,7 @@ interface ScrubCellProps {
   selected?: boolean;
   ariaLabel: string;
   className?: string;
+  previewState?: ScrubPreviewState;
 }
 
 interface PointerSession {
@@ -105,6 +109,7 @@ function ScrubCell({
   selected = false,
   ariaLabel,
   className = "",
+  previewState,
 }: ScrubCellProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const sessionRef = useRef<PointerSession | null>(null);
@@ -193,8 +198,8 @@ function ScrubCell({
 
   const classes = [
     "scrub-field",
-    scrubbing ? "is-scrubbing" : "",
-    editing ? "is-editing" : "",
+    scrubbing || previewState === "scrubbing" ? "is-scrubbing" : "",
+    editing || previewState === "editing" ? "is-editing" : "",
     className,
   ].filter(Boolean).join(" ");
 
@@ -203,6 +208,7 @@ function ScrubCell({
       className={classes}
       aria-disabled={disabled || undefined}
       data-selected={selected || undefined}
+      data-preview={previewState}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
@@ -237,6 +243,8 @@ interface ScrubSharedProps {
   max?: number;
   disabled?: boolean;
   className?: string;
+  /** Design-catalog specimens only (AxisField applies it to the X field). */
+  previewState?: ScrubPreviewState;
 }
 
 export interface ScrubFieldProps extends ScrubSharedProps {
@@ -261,6 +269,7 @@ export function ScrubField({
   disabled,
   selected,
   className,
+  previewState,
   "aria-label": ariaLabel,
 }: ScrubFieldProps) {
   return (
@@ -277,6 +286,7 @@ export function ScrubField({
       selected={selected}
       ariaLabel={ariaLabel ?? label ?? "Value"}
       className={className}
+      previewState={previewState}
     />
   );
 }
@@ -308,6 +318,7 @@ export function AxisField({
   disabled,
   selectedAxis,
   className = "",
+  previewState,
   "aria-label": ariaLabel,
 }: AxisFieldProps) {
   const prefix = ariaLabel ?? label;
@@ -331,6 +342,7 @@ export function AxisField({
           disabled={disabled}
           selected={selectedAxis === index}
           ariaLabel={prefix ? `${prefix} ${axis.toUpperCase()}` : axis.toUpperCase()}
+          previewState={index === 0 ? previewState : undefined}
         />
       ))}
     </div>
