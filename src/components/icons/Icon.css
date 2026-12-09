@@ -1,0 +1,23 @@
+/* Icon sizes come from the icon tokens so UI scale reaches them; the numeric
+   size prop still drives absoluteStrokeWidth (stroke stays 1.5 px at 1x). */
+
+.t3-icon {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+}
+
+.t3-icon--16 {
+  width: var(--icon-md);
+  height: var(--icon-md);
+}
+
+.t3-icon--14 {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+
+.t3-icon--12 {
+  width: 0.75rem;
+  height: 0.75rem;
+}

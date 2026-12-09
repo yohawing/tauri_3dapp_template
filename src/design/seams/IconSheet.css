@@ -1,0 +1,61 @@
+/* Icon sheet story: tokens only. Glyphs in ink-2, key labels mono caption in ink-3. */
+
+.icon-sheet {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.icon-sheet__surface {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  color: var(--ink-2);
+}
+
+.icon-sheet__surface--panel {
+  background: var(--panel);
+}
+
+.icon-sheet__surface--raised {
+  background: var(--raised);
+}
+
+.icon-sheet__surface-name {
+  margin: 0;
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-caption);
+  font-weight: 400;
+}
+
+.icon-sheet__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: var(--space-5) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.icon-sheet__cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.icon-sheet__glyphs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: var(--icon-md);
+}
+
+.icon-sheet__key {
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-caption);
+  white-space: nowrap;
+}

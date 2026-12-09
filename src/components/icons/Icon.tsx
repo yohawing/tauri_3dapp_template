@@ -1,0 +1,145 @@
+import type { ComponentType, SVGProps } from "react";
+import {
+  ArrowDownToLine,
+  Axis3d,
+  Bone,
+  Box,
+  Camera,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Diamond,
+  Ellipsis,
+  Eye,
+  EyeOff,
+  Globe,
+  Layers,
+  Lightbulb,
+  Magnet,
+  Minus,
+  Mountain,
+  Move3d,
+  Pause,
+  Play,
+  Plus,
+  Repeat,
+  Rotate3d,
+  RotateCcw,
+  Scale3d,
+  Search,
+  SkipBack,
+  SkipForward,
+  Square,
+  StepBack,
+  StepForward,
+  Trash,
+  Video,
+  X,
+  type LucideProps,
+} from "lucide-react";
+import { ShadedCube } from "./ShadedCube";
+import "./Icon.css";
+
+/*
+ * The one icon set of the shell. Only this directory imports lucide-react
+ * (styleGuard.test.ts enforces it); everything else asks for a glyph by key.
+ * Keys are a fixed contract: other modules code against them.
+ */
+
+type IconComponent = ComponentType<LucideProps>;
+
+export const ICONS = {
+  "move-3d": Move3d,
+  "rotate-3d": Rotate3d,
+  "scale-3d": Scale3d,
+  globe: Globe,
+  "axis-3d": Axis3d,
+  magnet: Magnet,
+  box: Box,
+  "shaded-cube": ShadedCube,
+  camera: Camera,
+  lightbulb: Lightbulb,
+  mountain: Mountain,
+  eye: Eye,
+  "eye-off": EyeOff,
+  "chevron-down": ChevronDown,
+  "chevron-right": ChevronRight,
+  play: Play,
+  pause: Pause,
+  repeat: Repeat,
+  "step-back": StepBack,
+  "step-forward": StepForward,
+  "skip-back": SkipBack,
+  "skip-forward": SkipForward,
+  diamond: Diamond,
+  plus: Plus,
+  ellipsis: Ellipsis,
+  search: Search,
+  layers: Layers,
+  video: Video,
+  bone: Bone,
+  check: Check,
+  minus: Minus,
+  square: Square,
+  copy: Copy,
+  x: X,
+  // lucide-react 1.x renamed trash-2 to trash (same glyph); Trash2 is only an alias.
+  "trash-2": Trash,
+  "arrow-down-to-line": ArrowDownToLine,
+  "rotate-ccw": RotateCcw,
+} satisfies Record<string, IconComponent>;
+
+export type IconName = keyof typeof ICONS;
+
+/** Keys in declaration order, for catalogs and tests. */
+export const ICON_NAMES = Object.keys(ICONS) as IconName[];
+
+/** 16 = rails / transport (--icon-md), 14 = rows / fields / menus (--icon-sm), 12 = chevrons. */
+export type IconSize = 12 | 14 | 16;
+
+export const ICON_STROKE = 1.5;
+/** Window caption buttons (min / max / restore / close): 14 px at 1.25. */
+export const CAPTION_ICON = { size: 14, stroke: 1.25 } as const;
+
+/** Glyphs drawn solid rather than outlined. */
+const FILLED: ReadonlySet<IconName> = new Set<IconName>(["play", "pause"]);
+
+export interface IconProps
+  extends Omit<SVGProps<SVGSVGElement>, "ref" | "stroke" | "strokeWidth" | "children"> {
+  name: IconName;
+  size?: IconSize;
+  /** Stroke width in screen px (absolute, independent of size). */
+  stroke?: number;
+  className?: string;
+  /** Makes the icon meaningful; without it the icon is aria-hidden. */
+  "aria-label"?: string;
+}
+
+export function Icon({
+  name,
+  size = 16,
+  stroke = ICON_STROKE,
+  className,
+  "aria-label": ariaLabel,
+  ...rest
+}: IconProps) {
+  const Glyph: IconComponent = ICONS[name];
+  const classes = ["t3-icon", `t3-icon--${size}`, className].filter(Boolean).join(" ");
+  const a11y = ariaLabel
+    ? { role: "img", "aria-label": ariaLabel }
+    : { "aria-hidden": true };
+  return (
+    <Glyph
+      {...rest}
+      {...a11y}
+      size={size}
+      strokeWidth={stroke}
+      absoluteStrokeWidth
+      color="currentColor"
+      {...(FILLED.has(name) ? { fill: "currentColor" } : null)}
+      className={classes}
+      data-icon={name}
+    />
+  );
+}
