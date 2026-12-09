@@ -18,6 +18,8 @@ const en = {
   goToEnd: "Go to end",
   toggleTimeDisplay: "Toggle time display",
   zoom: "Timeline zoom",
+  /** Visible caption beside the zoom slider; `zoom` is the slider's aria label. */
+  zoomLabel: "Zoom",
   tracks: "Tracks",
   keyframe: "Keyframe",
   selectPlaybackTarget: (label: string) => `Select playback target ${label}`,
@@ -44,6 +46,7 @@ const ja = {
   goToEnd: "末尾へ移動",
   toggleTimeDisplay: "時間表示を切り替え",
   zoom: "タイムラインのズーム",
+  zoomLabel: "ズーム",
   tracks: "トラック",
   keyframe: "キーフレーム",
   selectPlaybackTarget: (label: string) => `再生対象 ${label} を選択`,

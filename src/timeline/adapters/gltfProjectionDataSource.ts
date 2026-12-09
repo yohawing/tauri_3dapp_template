@@ -150,6 +150,22 @@ function lowerBound(values: Float32Array, target: number): number {
   return low;
 }
 
+// Rows and groups carry no colour of their own: the editor falls back to
+// `--timeline-row-color` (ink-3 in the adapter), matching the outliner's
+// neutral kind glyphs. Group colours are not painted by the editor.
+const GROUP_COLOR = "var(--timeline-row-color)";
+
+/**
+ * Clip fill for the Canvas layer, which needs a real colour rather than a
+ * var() reference: the `layer-3` token resolved from the document, or no
+ * fill outside a DOM (the clip outline and label still draw).
+ */
+function clipFillColor(): string {
+  if (typeof document === "undefined" || typeof getComputedStyle !== "function") return "transparent";
+  const value = getComputedStyle(document.documentElement).getPropertyValue("--layer-3").trim();
+  return value || "transparent";
+}
+
 export function createGltfTimelineDataSource(
   projection: GltfTimelineProjection,
 ): TimelineDataSource {
@@ -158,6 +174,7 @@ export function createGltfTimelineDataSource(
   const rows: TimelineRow[] = [];
   const items: TimelineItem[] = [];
   const channelsByRow = new Map<RowId, ChannelRecord[]>();
+  const clipColor = clipFillColor();
   const playbackTargets = new Map<RowId, TimelinePlaybackTarget>();
   let duration = 0;
 
@@ -167,14 +184,13 @@ export function createGltfTimelineDataSource(
     const clipGroupId = timelineId<"group">(`clip-group:${clip.instanceId}:${clip.clipIndex}`);
     const clipRowId = timelineId<"row">(`clip-row:${clip.instanceId}:${clip.clipIndex}`);
     playbackTargets.set(clipRowId, playbackTarget);
-    groups.push({ id: clipGroupId, label: clip.label, color: "#7c8cff" });
+    groups.push({ id: clipGroupId, label: clip.label, color: GROUP_COLOR });
     rows.push({
       id: clipRowId,
       label: clip.label,
       kind: "group",
       depth: 0,
       groupId: clipGroupId,
-      color: "#7c8cff",
       expanded: true,
     });
     items.push({
@@ -183,7 +199,7 @@ export function createGltfTimelineDataSource(
       rowId: clipRowId,
       label: `${clip.label} · ${clip.channels.length} channels`,
       range: { start: 0, end: clip.duration },
-      color: "#6677df",
+      color: clipColor,
     });
 
     const channelsByNode = new Map<number, GltfTimelineChannelProjection[]>();
@@ -198,7 +214,7 @@ export function createGltfTimelineDataSource(
       const groupId = timelineId<"group">(`node-group:${clip.instanceId}:${clip.clipIndex}:${nodeIndex}`);
       const bindingId = timelineId<"binding">(`node-binding:${clip.instanceId}:${nodeIndex}`);
       const nodeRowId = timelineId<"row">(`node-row:${clip.instanceId}:${clip.clipIndex}:${nodeIndex}`);
-      groups.push({ id: groupId, label: nodeLabel, color: "#55a6d9" });
+      groups.push({ id: groupId, label: nodeLabel, color: GROUP_COLOR });
       bindings.push({ id: bindingId, label: nodeLabel, targetKind: "property" });
       rows.push({
         id: nodeRowId,
@@ -207,7 +223,6 @@ export function createGltfTimelineDataSource(
         depth: 0,
         groupId,
         bindingId,
-        color: "#55a6d9",
         expanded: true,
       });
       playbackTargets.set(nodeRowId, playbackTarget);
@@ -222,12 +237,6 @@ export function createGltfTimelineDataSource(
           depth: 1,
           groupId,
           bindingId,
-            color:
-            channel.property === "translation"
-              ? "#62b4ff"
-              : channel.property === "rotation"
-                ? "#bc8cff"
-                : "#62d6a8",
         });
         playbackTargets.set(rowId, playbackTarget);
         const record = { rowId, channelId, times: Float32Array.from(channel.keyTimes) };

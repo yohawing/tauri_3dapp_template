@@ -5,4 +5,216 @@
  * nothing else. No raw colours (tokens only), and `.timeline-editor*`
  * selectors and `--timeline-*` variables are set only here, never in
  * component stylesheets.
+ *
+ * Cascade: the editor stylesheet is imported by the Timeline panel, which
+ * loads before src/index.css, so rules here win at equal specificity. The
+ * variable block still uses `:root .timeline-editor`: the editor declares its
+ * surface, text, divider and accent variables on `.timeline-editor` itself,
+ * and its README asks hosts to override them on a selector matching the root.
  */
+
+/* ---------- Variables ---------- */
+/* Every colour is a token that resolves to a hex or rgba value. The Canvas
+ * layer reads these through getComputedStyle on the editor root and paints
+ * the resolved string; custom properties compute with var() substituted. */
+:root .timeline-editor {
+  /* DOM surfaces, text and lines. */
+  --timeline-surface-0: var(--panel);
+  --timeline-surface-1: var(--panel);
+  --timeline-surface-2: var(--panel);
+  --timeline-surface-3: var(--raised);
+  --timeline-text: var(--ink);
+  --timeline-text-muted: var(--ink-2);
+  --timeline-text-dim: var(--ink-3);
+  --timeline-divider: var(--hairline);
+  /* Every built-in accent use (tab underline, zoom thumb, Loop wash) is
+     overridden below; the accent stays the selection hue for any new use. */
+  --timeline-accent: var(--mint);
+  --timeline-accent-soft: var(--mint-wash);
+  --timeline-font: var(--font-sans);
+  --timeline-mono: var(--font-mono);
+  --timeline-control-height: var(--control-height);
+
+  /* Canvas: track rows are `panel`, group rows `raised`, lines `hairline`. */
+  --timeline-row-even: var(--panel);
+  --timeline-row-odd: var(--panel);
+  --timeline-row-group: var(--raised);
+  --timeline-row-line: var(--hairline);
+  --timeline-grid-major: var(--hairline-strong);
+  --timeline-grid-minor: var(--hairline);
+  /* Keys are ink-2; a selected key or clip is selection, so mint. */
+  --timeline-key: var(--ink-2);
+  --timeline-key-selected: var(--mint);
+  --timeline-key-stroke: var(--ground);
+  --timeline-key-column: var(--ink-2);
+  --timeline-item: var(--hairline-strong);
+  --timeline-item-selected: var(--mint);
+  --timeline-item-text: var(--ink);
+  --timeline-item-label: var(--ink-2);
+
+  /* DOM states. */
+  --timeline-playhead: var(--ink);
+  --timeline-selection: var(--mint-wash);
+  --timeline-selection-edge: var(--mint);
+  --timeline-row-hover: var(--layer-1);
+  --timeline-focus: var(--mint);
+  --timeline-scrollbar: var(--layer-3);
+  --timeline-hover: var(--layer-2);
+  --timeline-hover-text: var(--ink);
+  --timeline-active-text: var(--ink);
+  --timeline-active-border: transparent;
+  --timeline-tab-active-text: var(--ink);
+  --timeline-group-text: var(--ink-2);
+  /* Row swatch when a row carries no colour of its own. */
+  --timeline-row-color: var(--ink-3);
+}
+
+/* ---------- Frame ---------- */
+/* The editor keeps its geometry API stable at 26px rows; shell chrome and
+   typography scale with the host tokens. */
+.timeline-editor {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-rows: calc(var(--panel-header-height) + var(--toolbar-height)) minmax(0, 1fr);
+  font-size: var(--font-size-body);
+}
+
+.timeline-editor--compact {
+  grid-template-rows: calc(var(--panel-header-height) + var(--toolbar-height)) minmax(0, 1fr);
+}
+
+.timeline-editor.timeline-editor--no-tabs {
+  grid-template-rows: var(--toolbar-height) minmax(0, 1fr);
+}
+
+.timeline-editor__body { grid-template-rows: var(--row-height) minmax(0, 1fr); }
+
+/* Tabs: pill tabs on the panel strip, no top line. */
+.timeline-editor__tabs {
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--panel-header-height);
+  flex-basis: var(--panel-header-height);
+  padding: 0 var(--space-3);
+}
+
+.timeline-editor__tab {
+  height: 1.5rem;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+}
+
+.timeline-editor__tab--active {
+  color: var(--ink);
+  background: var(--layer-2);
+  box-shadow: none;
+}
+
+.timeline-editor__toolbar {
+  height: var(--toolbar-height);
+  flex-basis: var(--toolbar-height);
+  padding: 0 var(--space-4);
+}
+
+/* ---------- Transport ---------- */
+/* Buttons are ghost at rest (no fill, no rim). Loop on is pressed: layer-3
+   with ink, never tinted. Play/pause is the one ink-filled circle in the
+   timeline area. */
+.timeline-editor__button,
+.timeline-editor__readout {
+  border: 0;
+  border-radius: var(--radius-pill);
+}
+
+.timeline-editor__button {
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-height);
+}
+
+.timeline-editor__button:hover:not(:disabled),
+.timeline-editor__readout:hover {
+  color: var(--ink);
+  background: var(--layer-2);
+}
+
+.timeline-editor__button.is-active {
+  color: var(--ink);
+  background: var(--layer-3);
+}
+
+.timeline-editor__button--play-toggle,
+.timeline-editor__button--play-toggle:hover:not(:disabled) {
+  color: var(--ground);
+  background: var(--ink);
+}
+
+.timeline-editor__button--play-toggle:active:not(:disabled) {
+  background: var(--ink-2);
+}
+
+.timeline-editor__button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.timeline-editor__button:focus-visible,
+.timeline-editor__readout:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* The readout is a field, so it keeps the rim. */
+.timeline-editor__readout {
+  height: var(--control-height-sm);
+  padding: 0 var(--space-4);
+  background: var(--layer-1);
+  box-shadow: var(--rim);
+  color: var(--ink);
+}
+
+.timeline-editor__zoom input { accent-color: var(--ink-2); }
+
+/* ---------- Type ---------- */
+.timeline-editor__row-disclosure { font-size: var(--font-size-label); }
+
+.timeline-editor__readout,
+.timeline-editor__fps,
+.timeline-editor__tree-heading,
+.timeline-editor__row { font-size: var(--font-size-label); }
+
+.timeline-editor__tick,
+.timeline-editor--compact .timeline-editor__tree-heading,
+.timeline-editor--compact .timeline-editor__row { font-size: var(--font-size-caption); }
+
+/* Sentence-case headings: no tracked caps, no heavy weight at label size. */
+.timeline-editor__tree-heading,
+.timeline-editor__row--group {
+  letter-spacing: var(--tracking-label);
+  font-weight: 500;
+}
+
+/* ---------- Rows ---------- */
+.timeline-editor__row--target:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--timeline-focus);
+}
+
+/* ---------- Playhead ---------- */
+/* A 1px ink line (--timeline-playhead) with an 8px ink cap; no blur. */
+.timeline-editor__playhead { box-shadow: none; }
+
+.timeline-editor__playhead::after {
+  left: -0.25rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 0 0 var(--radius-pill) var(--radius-pill);
+}
+
+/* ---------- Scrollbars ---------- */
+.timeline-editor__viewport::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-4);
+  background-clip: content-box;
+}

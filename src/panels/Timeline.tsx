@@ -6,10 +6,12 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { TimelineEditor } from "@yohawing/timeline-editor";
+import { TimelineEditor, type TimelineEditorLabels } from "@yohawing/timeline-editor";
 import { createLocalPlaybackController } from "@yohawing/timeline-editor/core";
 import "@yohawing/timeline-editor/styles.css";
+import { Icon } from "../components/icons";
 import { boundedDiagnosticText, safeDiagnosticText } from "../console/contracts";
+import { messagesFor, useLocale, useT } from "../i18n";
 import { createSelfTestTimerBag } from "../selfTestTimers";
 import { runtimeTimelineDataSource } from "../timeline/adapters/gltfProjectionDataSource";
 import {
@@ -99,21 +101,50 @@ if (import.meta.hot) {
   });
 }
 
+type TimelineMessages = ReturnType<typeof messagesFor<"timeline">>;
+
 export function formatTimelinePlaybackStatus(
   connection: PlaybackConnectionState,
   isPlaying: boolean,
+  t: TimelineMessages = messagesFor("timeline", "en"),
 ): string {
   switch (connection.kind) {
     case "browser-preview":
-      return isPlaying ? "Timeline preview playing." : "Timeline preview paused.";
+      return isPlaying ? t.previewPlaying : t.previewPaused;
     case "native-loading":
-      return "Connecting to Native playback.";
+      return t.nativeConnecting;
     case "native-unavailable":
-      return "Native playback unavailable.";
+      return t.nativeUnavailable;
     case "native-available":
-      return isPlaying ? "Native playback playing." : "Native playback paused.";
+      return isPlaying ? t.nativePlaying : t.nativePaused;
   }
 }
+
+/** The editor's user-visible strings from the `timeline` namespace. */
+export function timelineEditorLabels(t: TimelineMessages): Partial<TimelineEditorLabels> {
+  return {
+    editor: t.timelineEditor,
+    tab: t.timeline,
+    transport: t.playbackControls,
+    play: t.play,
+    pause: t.pause,
+    loop: t.loop,
+    toggleTimeDisplay: t.toggleTimeDisplay,
+    zoom: t.zoomLabel,
+    zoomSlider: t.zoom,
+    tracks: t.tracks,
+    empty: t.empty,
+    selectTarget: t.selectPlaybackTarget,
+  };
+}
+
+// Transport glyphs at the rail/transport size; play and pause are filled by
+// the icon set. The labels stay on the buttons as aria-labels.
+const TIMELINE_EDITOR_SLOTS = {
+  playIcon: <Icon name="play" size={16} />,
+  pauseIcon: <Icon name="pause" size={16} />,
+  loopIcon: <Icon name="repeat" size={16} />,
+};
 
 export interface TimelineProps {
   dataSource?: TimelineDataSource;
@@ -133,6 +164,9 @@ export function Timeline({
     dataSource.getRevision,
     dataSource.getRevision,
   );
+  const t = useT("timeline");
+  const locale = useLocale();
+  const labels = useMemo(() => timelineEditorLabels(t), [t]);
   const runtime = hasTauriRuntime();
   const [playbackConnection, setPlaybackConnection] = useState<PlaybackConnectionState>(() =>
     createPlaybackConnectionState(runtime),
@@ -374,7 +408,7 @@ export function Timeline({
     playbackController.getSnapshot,
   );
   const nativePlayback = playbackConnection.kind === "native-available" ? playbackConnection.snapshot : null;
-  const playbackStatus = formatTimelinePlaybackStatus(playbackConnection, playbackSnapshot.playing);
+  const playbackStatus = formatTimelinePlaybackStatus(playbackConnection, playbackSnapshot.playing, t);
 
   useEffect(() => {
     if (!import.meta.env.DEV || timelineSelfTestHasRun || !import.meta.env.VITE_TIMELINE_SELF_TEST) return;
@@ -506,7 +540,7 @@ export function Timeline({
   }, []);
 
   return (
-    <section className="timeline-host" aria-label="Timeline playback">
+    <section className="timeline-host" aria-label={t.timelinePlayback}>
       <span className="timeline-host__status" role="status" aria-live="polite" aria-atomic="true">
         {playbackStatus}
       </span>
@@ -518,6 +552,16 @@ export function Timeline({
         variant={variant}
         onDiagnostic={onDiagnostic}
         onPerformanceSummary={onPerformanceSummary}
+        labels={labels}
+        slots={TIMELINE_EDITOR_SLOTS}
+        transportMode="toggle"
+        // Dockview hides every group header (App.tsx onDidAddGroup), so the
+        // editor's own tab strip is the panel's only title. Phase 3 moves the
+        // title to native dock tabs and turns this off.
+        showTabs
+        // Canvas colours and label fonts follow `lang` on <html>, which the
+        // editor observes; the locale key also covers hosts that set it lower.
+        themeKey={locale}
       />
     </section>
   );
