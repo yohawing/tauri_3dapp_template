@@ -14,6 +14,9 @@ import { DEFAULT_SETTINGS, type Settings } from "../settings/model";
 import { SettingsModal } from "../settings/SettingsModal";
 import { fixtureTimelineDataSource } from "../timeline/adapters/fixtureDataSource";
 import { ViewportHost } from "../viewport/ViewportHost";
+import { IconSheet } from "./seams/IconSheet";
+import { PrimitivesSeams } from "./seams/PrimitivesSeams";
+import { PropertySeams } from "./seams/PropertySeams";
 import "./shellComponents.css";
 
 function makeActions(): readonly EditorAction[] {
@@ -66,6 +69,9 @@ const storyLinks = [
   ["timeline", "Timeline"],
   ["console", "ConsoleDrawer"],
   ["settings", "SettingsModal"],
+  ["seams-icons", "Icons"],
+  ["seams-primitives", "Primitives"],
+  ["seams-property", "Property panel"],
 ] as const;
 
 export function ShellComponentsPage() {
@@ -136,6 +142,9 @@ export function ShellComponentsPage() {
         <Story id="timeline" title="Timeline" note="full transport, range, tracks, clips, keys" className="component-story--timeline"><Timeline dataSource={fixtureTimelineDataSource} variant="full" /></Story>
         <Story id="console" title="ConsoleDrawer" note="all levels, filters, search, clipboard, auto-scroll" className="component-story--console"><ConsoleDrawer store={consoleStore} /></Story>
         <Story id="settings" title="SettingsModal" note="dialog, checkbox, select, close action" className="component-story--modal"><SettingsModal open settings={settings} onChange={setSettings} onClose={() => undefined} /></Story>
+        <Story id="seams-icons" title="Icons" note="Lucide set at 16 / 14 / 12 on panel and raised"><IconSheet /></Story>
+        <Story id="seams-primitives" title="Primitives" note="Base UI floating layer: menubar, menu, select, tooltip, popover, dialog"><PrimitivesSeams /></Story>
+        <Story id="seams-property" title="Property panel" note="field kinds and states, sample sections"><PropertySeams /></Story>
       </div>
     </main>
   );
