@@ -62,7 +62,7 @@ import {
   onRendererStatusChanged,
   type RendererStatus,
 } from "./viewport/rendererStatus";
-import { buildDefaultLayout } from "./shell/layout";
+import { buildDefaultLayout, dockPanelTitles, type DockPanelId } from "./shell/layout";
 import { dockTheme } from "./shell/dockTheme";
 import { WindowControls } from "./shell/WindowControls";
 import { useSceneFileController } from "./scene/useSceneFileController";
@@ -333,6 +333,8 @@ function App() {
   // directly rather than through useT (which would see the default, en).
   const menuText = messagesFor("menu", locale);
   const shellText = messagesFor("shell", locale);
+  const localeRef = useRef(locale);
+  localeRef.current = locale;
   // `:root:lang(ja)` in tokens.css switches the Japanese typography, so the
   // document language must follow the resolved locale, not the raw setting.
   useLayoutEffect(() => {
@@ -766,7 +768,7 @@ function App() {
     addGroupSubRef.current = api.onDidAddGroup((group) => {
       group.header.hidden = true;
     });
-    buildDefaultLayout(api, viewportModeRef.current);
+    buildDefaultLayout(api, viewportModeRef.current, localeRef.current);
     api.getPanel("timeline")?.update({
       params: { view: consoleVisibleRef.current ? "console" : "timeline" },
     });
@@ -806,19 +808,29 @@ function App() {
       api.addPanel({
         id: "inspector",
         component: "inspector",
-        title: "Inspector",
+        title: dockPanelTitles(localeRef.current).inspector,
         position: { direction: "right", referencePanel: "viewport" },
         initialWidth: 280,
       });
     }
   }, []);
 
+  // Panels keep the title they were added with; retitle them on a language
+  // change (aria labels and floating-group titles read it).
+  useEffect(() => {
+    const api = apiRef.current;
+    if (!api) return;
+    for (const [id, title] of Object.entries(dockPanelTitles(locale)) as [DockPanelId, string][]) {
+      api.getPanel(id)?.api.setTitle(title);
+    }
+  }, [locale]);
+
   const onResetLayout = useCallback(() => {
     const api = apiRef.current;
     if (!api) {
       return;
     }
-    buildDefaultLayout(api, viewportMode);
+    buildDefaultLayout(api, viewportMode, locale);
     api.getPanel("timeline")?.update({
       params: { view: consoleVisible ? "console" : "timeline" },
     });
@@ -826,7 +838,7 @@ function App() {
       params: viewportPanelParams,
     });
     requestViewportRemeasure();
-  }, [consoleVisible, viewportMode, viewportPanelParams]);
+  }, [consoleVisible, locale, viewportMode, viewportPanelParams]);
 
   const actions = useMemo<readonly EditorAction[]>(
     () => [

@@ -1,4 +1,5 @@
 import type { DockviewApi } from "dockview-react";
+import { messagesFor, type Locale } from "../i18n";
 import type { ViewportMode } from "../viewport/ViewportHost";
 
 /**
@@ -16,8 +17,21 @@ import type { ViewportMode } from "../viewport/ViewportHost";
  * untouched. Reversing the order would nest the split differently and shrink
  * the timeline to the center column's width instead of the full width.
  */
-export function buildDefaultLayout(api: DockviewApi, mode: ViewportMode): void {
+export type DockPanelId = "viewport" | "timeline" | "outliner" | "inspector";
+
+/**
+ * Dock panel titles in `locale`, from the `shell` dictionary. The tab strip
+ * is hidden, but dockview still uses the title for aria labels and floating
+ * groups.
+ */
+export function dockPanelTitles(locale: Locale): Record<DockPanelId, string> {
+  const t = messagesFor("shell", locale);
+  return { viewport: t.viewport, timeline: t.timeline, outliner: t.outliner, inspector: t.inspector };
+}
+
+export function buildDefaultLayout(api: DockviewApi, mode: ViewportMode, locale: Locale = "en"): void {
   api.clear();
+  const titles = dockPanelTitles(locale);
 
   // `title` is still passed on every panel even though dockview's tab bar
   // (the only thing that ever rendered it) is hidden — see the
@@ -27,14 +41,14 @@ export function buildDefaultLayout(api: DockviewApi, mode: ViewportMode): void {
   api.addPanel({
     id: "viewport",
     component: "viewport",
-    title: "Viewport",
+    title: titles.viewport,
     params: { mode },
   });
 
   const timeline = api.addPanel({
     id: "timeline",
     component: "timeline",
-    title: "Timeline",
+    title: titles.timeline,
     position: { direction: "below", referencePanel: "viewport" },
     initialHeight: 112,
     params: { view: "timeline" },
@@ -44,7 +58,7 @@ export function buildDefaultLayout(api: DockviewApi, mode: ViewportMode): void {
   api.addPanel({
     id: "outliner",
     component: "outliner",
-    title: "Outliner",
+    title: titles.outliner,
     position: { direction: "left", referencePanel: "viewport" },
     initialWidth: 220,
   });
@@ -52,7 +66,7 @@ export function buildDefaultLayout(api: DockviewApi, mode: ViewportMode): void {
   api.addPanel({
     id: "inspector",
     component: "inspector",
-    title: "Inspector",
+    title: titles.inspector,
     position: { direction: "right", referencePanel: "viewport" },
     initialWidth: 280,
   });
