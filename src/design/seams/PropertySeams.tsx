@@ -274,6 +274,35 @@ function SamplePanel({ labels }: { labels: SampleLabels }) {
   );
 }
 
+const WORST_POSITION: [number, number, number] = [-12.345, -12.345, -12.345];
+const WORST_ROTATION = eulerToQuaternion([-179.9, -89.9, -179.9]);
+const HALF_SCALE: [number, number, number] = [0.5, 0.5, 0.5];
+
+/**
+ * Transform rows at the real inspector's narrowest supported width (360px,
+ * including `.inspector-properties` padding) with the widest values, the
+ * same fields and decimals SceneNodeInspector uses.
+ */
+function NarrowTransform({ labels }: { labels: SampleLabels }) {
+  return (
+    <div className="prop-seams__narrow">
+      <PropertyPanel aria-label={labels.transform}>
+        <PropertySection title={labels.transform} count={3}>
+          <PropertyRow label={labels.position}>
+            <AxisField value={WORST_POSITION} onChange={noop} unit="m" decimals={3} label={labels.position} />
+          </PropertyRow>
+          <PropertyRow label={labels.rotation}>
+            <EulerField value={WORST_ROTATION} onChange={noop} label={labels.rotation} />
+          </PropertyRow>
+          <PropertyRow label={labels.scale}>
+            <AxisField value={HALF_SCALE} onChange={noop} decimals={3} label={labels.scale} />
+          </PropertyRow>
+        </PropertySection>
+      </PropertyPanel>
+    </div>
+  );
+}
+
 export function PropertySeams() {
   const [pickerColor, setPickerColor] = useState(WARM);
   return (
@@ -305,6 +334,24 @@ export function PropertySeams() {
           <div className="prop-seams__frame" lang="ja">
             <span className="prop-seams__locale">ja</span>
             <SamplePanel labels={JA} />
+          </div>
+        </div>
+      </section>
+
+      <section className="prop-seams__section">
+        <h3 className="prop-seams__title">Inspector at 360px</h3>
+        <p className="prop-seams__note">
+          The narrowest inspector width, with the widest values: -12.345 m in every axis, rotation near -180°, scale 0.500.
+          No value may clip.
+        </p>
+        <div className="prop-seams__samples prop-seams__samples--narrow">
+          <div className="prop-seams__frame">
+            <span className="prop-seams__locale">en · 360px</span>
+            <NarrowTransform labels={EN} />
+          </div>
+          <div className="prop-seams__frame" lang="ja">
+            <span className="prop-seams__locale">ja · 360px</span>
+            <NarrowTransform labels={JA} />
           </div>
         </div>
       </section>

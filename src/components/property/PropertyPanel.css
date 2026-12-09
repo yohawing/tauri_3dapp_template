@@ -2,10 +2,12 @@
    (chevron, sentence-case title, count), then label/value rows. The label
    column is fixed per panel so values line up across sections; its width
    is clamped to fit 位置 / 回転 / スケール / ラフネス and English labels
-   such as "Roughness" or "Cast shadows" without clipping. */
+   such as "Roughness" or "Cast shadows" without clipping (the 4.5rem floor
+   is what guarantees that). 26% leaves a 360px inspector enough value width
+   for three "-12.345" axis fields. */
 
 .property-panel {
-  --property-label-width: clamp(4.5rem, 32%, 7.5rem);
+  --property-label-width: clamp(4.5rem, 26%, 7.5rem);
 
   display: flex;
   flex-direction: column;

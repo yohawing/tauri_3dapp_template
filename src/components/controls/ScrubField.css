@@ -3,6 +3,8 @@
    is a raised face with the focus ring. */
 
 .axis-field {
+  /* Its three fields restyle by the width the row gives the whole group. */
+  container: axis-field / inline-size;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
@@ -95,6 +97,21 @@
 .scrub-field[aria-disabled="true"] {
   opacity: 0.4;
   pointer-events: none;
+}
+
+/* Below 18rem a field is under ~6rem, too narrow for "-12.345 m" with the
+   unit and full padding: tighten the chip and drop the unit suffix (it is
+   aria-hidden decoration; the row label names the quantity). The number
+   itself never clips down to a 360px inspector. */
+@container axis-field (max-width: 18rem) {
+  .scrub-field {
+    gap: var(--space-2);
+    padding: 0 var(--space-3) 0 var(--space-2);
+  }
+
+  .scrub-field__unit {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

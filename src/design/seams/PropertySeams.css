@@ -107,6 +107,20 @@
   font: var(--font-size-caption) var(--font-mono);
 }
 
+.prop-seams__samples--narrow {
+  grid-template-columns: repeat(auto-fill, 360px);
+}
+
+/* Same box as the real inspector body: 360px wide, .inspector-properties
+   padding, on the panel surface. */
+.prop-seams__narrow {
+  box-sizing: border-box;
+  width: 360px;
+  padding: var(--space-3);
+  background: var(--panel);
+  box-shadow: var(--rim);
+}
+
 .prop-seams__sample {
   display: flex;
   flex-direction: column;
