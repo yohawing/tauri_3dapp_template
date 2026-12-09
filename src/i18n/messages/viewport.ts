@@ -62,6 +62,24 @@ const en = {
   grid: "Grid",
   bones: "Bones",
   canvasFallback: "Canvas fallback",
+  transformTools: "Transform tools",
+  viewTools: "View tools",
+  /** Tooltip caption of the display-mode button, e.g. "Display: Lit". */
+  display: "Display",
+  reinhard: "Reinhard",
+  aces: "ACES",
+  colorArea: "Saturation and brightness",
+  colorHue: "Hue",
+  colorHex: "Hex",
+  debugOverlay: "Debug overlay",
+  /** Backend names stay untranslated (proper nouns of the renderer). */
+  backendNative: "native",
+  backendCanvas: "canvas",
+  /** HUD chip, e.g. "native · 838×586 @1.5x". */
+  hud: (backend: string, size: string | null) => (size ? `${backend} · ${size}` : backend),
+  hudSize: (width: number, height: number, scaleFactor: string) => `${width}×${height} @${scaleFactor}x`,
+  browserPreview: "native wgpu surface (transparent DOM hole)",
+  canvasPreview: "Canvas viewport preview",
 };
 
 const ja = {
@@ -124,6 +142,21 @@ const ja = {
   grid: "グリッド",
   bones: "ボーン",
   canvasFallback: "Canvas フォールバック",
+  transformTools: "トランスフォームツール",
+  viewTools: "ビューツール",
+  display: "表示",
+  reinhard: "Reinhard",
+  aces: "ACES",
+  colorArea: "彩度と明度",
+  colorHue: "色相",
+  colorHex: "16 進",
+  debugOverlay: "デバッグオーバーレイ",
+  backendNative: "native",
+  backendCanvas: "canvas",
+  hud: (backend: string, size: string | null) => (size ? `${backend} · ${size}` : backend),
+  hudSize: (width: number, height: number, scaleFactor: string) => `${width}×${height} @${scaleFactor}x`,
+  browserPreview: "native wgpu サーフェス (透過 DOM ホール)",
+  canvasPreview: "Canvas ビューポートのプレビュー",
 } satisfies typeof en;
 
 export const viewportMessages = { en, ja };

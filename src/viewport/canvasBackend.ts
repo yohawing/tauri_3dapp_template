@@ -88,19 +88,91 @@ function cameraFromEye(eye: THREE.Vector3, target: THREE.Vector3): CameraState {
   };
 }
 
-// Same clear color as the native wgpu renderer (renderer.rs render()).
-const CLEAR_COLOR = new THREE.Color(0.07, 0.07, 0.09);
+// Viewport palette, mirrored from the native renderer's constants in
+// src-tauri/src/renderer.rs (display sRGB hex, the same values as
+// src/styles/tokens.css). three.js converts sRGB hex to its linear working
+// space and the renderer encodes sRGB on output, so these land on screen as
+// written, like the native `ds_color` + tonemap pair.
+const VIEWPORT_CLEAR_HEX = 0x020403; // --viewport-bg
+const GRID_HALF_EXTENT = 20;
+const GRID_MAJOR_INTERVAL = 5;
+const GRID_MINOR_HEX = 0x141a17;
+const GRID_MAJOR_HEX = 0x232b27;
+const GRID_FADE_START_FRACTION = 0.4;
+const GRID_FADE_MIN_ALPHA = 0.02;
+const FLOOR_AXIS_ALPHA = 0.55;
+const X_AXIS_HEX = 0xff5f5f; // --axis-x
+const Y_AXIS_HEX = 0x9bd84a; // --axis-y
+const Z_AXIS_HEX = 0x4d9bff; // --axis-z
+const DEFAULT_CUBE_HEX = 0xb9c2bd; // clay
+const DEFAULT_CUBE_METALLIC = 0;
+const DEFAULT_CUBE_ROUGHNESS = 0.5;
+const LIGHT_HEX = 0xffffff;
 
-// Face colors lifted directly from the VERTICES table in renderer.rs, in
-// BoxGeometry face-material order: [+X, -X, +Y, -Y, +Z, -Z].
-const FACE_COLORS: [number, number, number][] = [
-  [1.0, 0.2, 0.2], // +X red
-  [0.2, 1.0, 1.0], // -X cyan
-  [0.2, 1.0, 0.2], // +Y green
-  [1.0, 0.2, 1.0], // -Y magenta
-  [0.3, 0.4, 1.0], // +Z blue
-  [1.0, 1.0, 0.2], // -Z yellow
-];
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+/** Distance fade of the reference grid, measured from the world origin. */
+export function referenceGridFade(distance: number): number {
+  return 1 - smoothstep(GRID_FADE_START_FRACTION * GRID_HALF_EXTENT, GRID_HALF_EXTENT, distance);
+}
+
+export interface ReferenceGridSegment {
+  start: [number, number, number];
+  end: [number, number, number];
+  /** Display sRGB hex. */
+  hex: number;
+  alpha: number;
+}
+
+/**
+ * The reference grid on the XZ plane as 1m segments carrying their own
+ * distance-fade alpha; the same walk as `for_each_reference_grid_segment` in
+ * renderer.rs. The lines through the origin come last in the X/Z axis
+ * colours; there is no upward Y line.
+ */
+export function referenceGridSegments(): ReferenceGridSegment[] {
+  const segments: ReferenceGridSegment[] = [];
+  const point = (alongZ: boolean, coordinate: number, t: number): [number, number, number] =>
+    alongZ ? [coordinate, 0, t] : [t, 0, coordinate];
+  const line = (alongZ: boolean, coordinate: number, hex: number, alpha: number) => {
+    for (let step = -GRID_HALF_EXTENT; step < GRID_HALF_EXTENT; step += 1) {
+      const start = point(alongZ, coordinate, step);
+      const end = point(alongZ, coordinate, step + 1);
+      const mid = Math.hypot((start[0] + end[0]) / 2, (start[2] + end[2]) / 2);
+      const faded = alpha * referenceGridFade(mid);
+      if (faded >= GRID_FADE_MIN_ALPHA) segments.push({ start, end, hex, alpha: faded });
+    }
+  };
+  for (let index = -GRID_HALF_EXTENT; index <= GRID_HALF_EXTENT; index += 1) {
+    if (index === 0) continue;
+    const hex = index % GRID_MAJOR_INTERVAL === 0 ? GRID_MAJOR_HEX : GRID_MINOR_HEX;
+    line(true, index, hex, 1);
+    line(false, index, hex, 1);
+  }
+  line(false, 0, X_AXIS_HEX, FLOOR_AXIS_ALPHA);
+  line(true, 0, Z_AXIS_HEX, FLOOR_AXIS_ALPHA);
+  return segments;
+}
+
+function createReferenceGrid(): THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial> {
+  const segments = referenceGridSegments();
+  const positions = new Float32Array(segments.length * 6);
+  const colors = new Float32Array(segments.length * 8);
+  const color = new THREE.Color();
+  segments.forEach((segment, index) => {
+    positions.set([...segment.start, ...segment.end], index * 6);
+    color.setHex(segment.hex);
+    colors.set([color.r, color.g, color.b, segment.alpha, color.r, color.g, color.b, segment.alpha], index * 8);
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 4));
+  const material = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false });
+  return new THREE.LineSegments(geometry, material);
+}
 
 export interface CanvasBackendHandle {
   /** Disposes the renderer/scene and returns the final camera state, for
@@ -195,17 +267,18 @@ export function createCanvasRenderScheduler({
 }
 
 /**
- * Mounts a three.js canvas filling `host`, rendering the same colored cube as
- * the native wgpu renderer, seeded from `initialCamera`. OrbitControls owns
+ * Mounts a three.js canvas filling `host`, rendering the same clay cube and
+ * reference grid as the native wgpu renderer, seeded from `initialCamera`. OrbitControls owns
  * all input directly (no IPC) while this backend is active.
  */
 export function mountCanvasBackend(
   host: HTMLElement,
   initialCamera: CameraState,
   initialSettings: CanvasViewportSettings,
+  ariaLabel = "Canvas viewport preview",
 ): CanvasBackendHandle {
   const scene = new THREE.Scene();
-  scene.background = CLEAR_COLOR;
+  scene.background = new THREE.Color(VIEWPORT_CLEAR_HEX);
 
   const width = Math.max(host.clientWidth, 1);
   const height = Math.max(host.clientHeight, 1);
@@ -221,12 +294,9 @@ export function mountCanvasBackend(
   orthographicCamera.lookAt(target);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  // The wgpu surface picks a non-sRGB format specifically to avoid an extra
-  // gamma pass (see renderer.rs), so the 0..1 clear/vertex colors land on
-  // screen unmodified. three.js defaults to sRGB output encoding, which would
-  // otherwise make identical RGB triples look visibly different here — turn
-  // it off so the "same numbers" are actually the same pixels.
-  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+  // The native renderer encodes its linear HDR target with pow(c, 1/2.2), so
+  // three.js keeps its default sRGB output: palette hex lands as written.
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
   const performanceTarget = parsePerformanceTarget(import.meta.env.VITE_PERF_TARGET);
   if (performanceTarget) {
     camera.aspect = performanceTarget[0] / performanceTarget[1];
@@ -247,16 +317,24 @@ export function mountCanvasBackend(
   renderer.domElement.style.height = "100%";
   renderer.domElement.style.display = "block";
   renderer.domElement.style.zIndex = "0";
-  renderer.domElement.setAttribute("aria-label", "Canvas viewport preview");
+  renderer.domElement.setAttribute("aria-label", ariaLabel);
   host.appendChild(renderer.domElement);
 
-  const materials = FACE_COLORS.map(
-    ([r, g, b]) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) }),
-  );
-  const cube = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), materials);
-  const grid = new THREE.GridHelper(20, 20, 0x474f5e, 0x292e38);
+  const material = new THREE.MeshStandardMaterial({
+    color: DEFAULT_CUBE_HEX,
+    metalness: DEFAULT_CUBE_METALLIC,
+    roughness: DEFAULT_CUBE_ROUGHNESS,
+  });
+  const cube = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
+  const grid = createReferenceGrid();
   const axes = new THREE.AxesHelper(2.5);
-  scene.add(grid, axes, cube);
+  axes.setColors(new THREE.Color(X_AXIS_HEX), new THREE.Color(Y_AXIS_HEX), new THREE.Color(Z_AXIS_HEX));
+  // Stand-ins for the native defaults: a low white ambient plus a key light
+  // (three.js light units are physical, hence the factor of pi).
+  const ambientLight = new THREE.AmbientLight(LIGHT_HEX, 0.2 * Math.PI);
+  const keyLight = new THREE.DirectionalLight(LIGHT_HEX, Math.PI);
+  keyLight.position.set(3, 5, 4);
+  scene.add(grid, axes, cube, ambientLight, keyLight);
 
   const controls = new OrbitControls<THREE.Camera>(camera, renderer.domElement);
   applyCanvasOrbitBounds(controls);
@@ -337,9 +415,7 @@ export function mountCanvasBackend(
   function updateSettings(settings: CanvasViewportSettings) {
     grid.visible = settings.showGrid;
     axes.visible = settings.showBones;
-    materials.forEach((material) => {
-      material.wireframe = settings.displayMode === "wireframe";
-    });
+    material.wireframe = settings.displayMode === "wireframe";
     transformControls.setMode(settings.manipulatorMode);
     transformControls.setSpace(settings.manipulatorOrientation);
     transformControls.setTranslationSnap(settings.snapEnabled ? 1 : null);
@@ -387,14 +463,10 @@ export function mountCanvasBackend(
     transformControls.dispose();
     scene.remove(transformHelper);
     controls.dispose();
-    materials.forEach((m) => m.dispose());
+    material.dispose();
     cube.geometry.dispose();
     grid.geometry.dispose();
-    if (Array.isArray(grid.material)) {
-      grid.material.forEach((material) => material.dispose());
-    } else {
-      grid.material.dispose();
-    }
+    grid.material.dispose();
     axes.geometry.dispose();
     if (Array.isArray(axes.material)) {
       axes.material.forEach((material) => material.dispose());
