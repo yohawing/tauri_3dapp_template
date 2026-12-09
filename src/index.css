@@ -32,9 +32,9 @@ body {
 }
 
 body {
-  font-family: var(--font-ui);
-  font-size: var(--font-size-sm);
-  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-body);
+  color: var(--ink);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -50,7 +50,7 @@ select {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #3a3a44 transparent;
+  scrollbar-color: var(--layer-3) transparent;
 }
 
 *::-webkit-scrollbar {
@@ -64,13 +64,13 @@ select {
 }
 
 *::-webkit-scrollbar-thumb {
-  background: #3a3a44;
+  background: var(--layer-3);
   border: 2px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--radius-pill);
   background-clip: content-box;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background: #4e4e5a;
+  background: var(--ink-4);
   background-clip: content-box;
 }

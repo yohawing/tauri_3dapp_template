@@ -100,7 +100,7 @@ export function ShellComponentsPage() {
       </aside>
       <div className="components-page__content">
         <header className="components-page__intro">
-          <div><span className="components-page__eyebrow">ACTUAL COMPONENTS</span><h1>Shell component catalog</h1><p>本番コードを直接マウント。比較専用の複製コンポーネントは使用していません。</p></div>
+          <div><span className="components-page__eyebrow">Actual components</span><h1>Shell component catalog</h1><p>本番コードを直接マウント。比較専用の複製コンポーネントは使用していません。</p></div>
         </header>
 
         <Story id="menu-bar" title="MenuBar" note="menus, renderer segmented control, disabled command" className="component-story--menubar">
