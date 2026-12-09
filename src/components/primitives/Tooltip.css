@@ -1,0 +1,19 @@
+.prim-tooltip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: 1.5rem;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--popover);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong), var(--shadow-popover);
+  color: var(--ink);
+  font-size: var(--font-size-label);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.prim-tooltip__kbd {
+  margin-left: 0;
+  padding-left: 0;
+}

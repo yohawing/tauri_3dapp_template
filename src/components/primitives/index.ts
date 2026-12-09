@@ -1,0 +1,23 @@
+/*
+ * Floating primitives on Base UI. Only this directory imports
+ * `@base-ui/react`; everything else uses these wrappers. All visible and
+ * aria text comes in through props.
+ */
+export { Popover, type PopoverProps } from "./Popover";
+export { Select, type SelectOption, type SelectProps } from "./Select";
+export { Tooltip, type TooltipProps } from "./Tooltip";
+export { Dialog, type DialogProps } from "./Dialog";
+export {
+  ContextMenu,
+  Menu,
+  Menubar,
+  type ContextMenuProps,
+  type MenuActionItem,
+  type MenubarMenu,
+  type MenubarProps,
+  type MenuEntry,
+  type MenuProps,
+  type MenuSeparatorItem,
+  type MenuSubmenuItem,
+} from "./Menu";
+export type { FloatingAlign, FloatingSide } from "./shared";

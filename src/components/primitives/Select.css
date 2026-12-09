@@ -1,0 +1,65 @@
+/* Select trigger: a pill on layer-1 with a rim and a 12px ink-3 chevron. */
+
+.prim-select {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--layer-1);
+  box-shadow: var(--rim);
+  color: var(--ink);
+  font-size: var(--font-size-label);
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+}
+
+.prim-select--sm {
+  height: var(--control-height-sm);
+}
+
+.prim-select--md {
+  height: var(--control-height);
+  padding-left: var(--space-5);
+}
+
+.prim-select:hover {
+  background: var(--layer-2);
+}
+
+.prim-select[data-popup-open],
+.prim-select:active {
+  background: var(--layer-3);
+}
+
+.prim-select:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.prim-select[data-disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.prim-select__value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prim-select__chevron {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  color: var(--ink-3);
+}
+
+.prim-select__list {
+  min-width: max(var(--anchor-width, 0px), 8rem);
+}
