@@ -1,6 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Tree, type NodeRendererProps } from "react-arborist";
-import type { SceneNodeSummary } from "../scene/core/projection";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Tree,
+  type CursorProps,
+  type DragPreviewProps,
+  type NodeRendererProps,
+  type RowRendererProps,
+} from "react-arborist";
+import { Icon, type IconName } from "../components/icons";
+import { Tooltip } from "../components/primitives";
+import { useT } from "../i18n";
+import type { SceneNodeKind, SceneNodeSummary } from "../scene/core/projection";
 import { boundSearchQuery, MAX_SEARCH_QUERY_BYTES, normalizeSearchQuery } from "../searchQuery";
 import "./Outliner.css";
 
@@ -36,32 +45,20 @@ interface SceneNode extends SceneNodeSummary {
 export const MAX_OUTLINER_QUERY_BYTES = MAX_SEARCH_QUERY_BYTES;
 export const normalizeOutlinerQuery = normalizeSearchQuery;
 
-// Kind dots stay distinguishable but never mint: mint is reserved for the
-// selection marker, which recolours the dot (see Outliner.css).
-const kindMeta = {
-  scene: { tag: "root", color: "#c9a25a" },
-  light: { tag: "light", color: "#e3c473" },
-  mesh: { tag: "mesh", color: "#9a8ce0" },
-  bone: { tag: "bone", color: "#cf9466" },
-} as const;
+// Kind icons are ink-3 by default; a host can recolour them through
+// --outliner-kind-color (see Outliner.css). Kind tags are raw identifiers and
+// stay untranslated.
+const kindMeta: Record<SceneNodeKind, { tag: string; icon: IconName }> = {
+  scene: { tag: "root", icon: "layers" },
+  light: { tag: "light", icon: "lightbulb" },
+  mesh: { tag: "mesh", icon: "box" },
+  bone: { tag: "bone", icon: "bone" },
+};
 
 // react-arborist positions virtual rows numerically, so this must match the
 // --row-height design token rather than relying on the CSS height alone.
 const OUTLINER_ROW_HEIGHT = 26;
 const OUTLINER_INDENT = 19;
-
-function VisibilityIcon({ hidden }: { hidden: boolean }) {
-  return hidden ? (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path d="m3 3 10 10M6.4 5.1A4.8 4.8 0 0 1 8 4.8c3.2 0 5.3 3.2 5.3 3.2a9 9 0 0 1-1.6 1.8M9.8 10.8A4.9 4.9 0 0 1 8 11.2C4.8 11.2 2.7 8 2.7 8a9 9 0 0 1 1.5-1.7" />
-    </svg>
-  ) : (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M2.7 8S4.8 4.8 8 4.8 13.3 8 13.3 8 11.2 11.2 8 11.2 2.7 8 2.7 8Z" />
-      <circle cx="8" cy="8" r="1.55" />
-    </svg>
-  );
-}
 
 function toTree(
   nodes: SceneNodeSummary[],
@@ -109,6 +106,7 @@ function Node({
   dragHandle,
   onSelect,
 }: NodeRendererProps<SceneNode> & { onSelect: (nodeId: string) => void }) {
+  const t = useT("outliner");
   const hidden = node.data.uiHidden === true;
   const meta = kindMeta[node.data.kind];
   const supportsVisibility = node.data.kind !== "bone";
@@ -125,38 +123,96 @@ function Node({
       {node.isInternal ? (
         <button
           type="button"
-          className="outliner-row__caret"
-          aria-label={`${node.isOpen ? "Collapse" : "Expand"} ${node.data.label}`}
+          className={`outliner-row__caret${node.isOpen ? " outliner-row__caret--open" : ""}`}
+          aria-label={node.isOpen ? t.collapse(node.data.label) : t.expand(node.data.label)}
           aria-expanded={node.isOpen}
           onClick={(event) => {
             event.stopPropagation();
             node.toggle();
           }}
         >
-          {node.isOpen ? "▾" : "▸"}
+          <Icon name="chevron-right" size={12} />
         </button>
       ) : (
         <span className="outliner-row__caret" aria-hidden="true" />
       )}
-      <span className="outliner-row__kind" style={{ "--outliner-kind-color": meta.color } as CSSProperties} />
+      <Icon name={meta.icon} size={14} className="outliner-row__kind" />
       <span className="outliner-row__label">{node.data.label}</span>
       <span className="outliner-row__tag">{meta.tag}</span>
       {supportsVisibility ? (
-        <button
-          type="button"
-          className="outliner-row__visibility"
-          aria-label={`${hidden ? "Show" : "Hide"} ${node.data.label}`}
-          title="Toggle visibility"
-          onClick={(event) => {
-            event.stopPropagation();
-            node.data.toggleVisibility?.(node.data);
-          }}
-        >
-          <VisibilityIcon hidden={hidden} />
-        </button>
+        <Tooltip content={t.toggleVisibility}>
+          <button
+            type="button"
+            className="outliner-row__visibility"
+            aria-label={hidden ? t.show(node.data.label) : t.hide(node.data.label)}
+            onClick={(event) => {
+              event.stopPropagation();
+              node.data.toggleVisibility?.(node.data);
+            }}
+          >
+            <Icon name={hidden ? "eye-off" : "eye"} size={14} />
+          </button>
+        </Tooltip>
       ) : (
         <span className="outliner-row__visibility outliner-row__visibility--placeholder" aria-hidden="true" />
       )}
+    </div>
+  );
+}
+
+/* react-arborist render hooks. Their structural look (focus ring, drop
+ * target, cursor, drag preview) lives in styles/adapters/arborist.css. */
+
+function Row({ node, attrs, innerRef, children }: RowRendererProps<SceneNode>) {
+  const className = [
+    "t3-arborist-row",
+    node.willReceiveDrop ? "t3-arborist-row--drop-target" : "",
+    node.isDragging ? "t3-arborist-row--dragging" : "",
+  ].filter(Boolean).join(" ");
+  return (
+    <div
+      {...attrs}
+      ref={innerRef}
+      className={className}
+      onFocus={(event) => event.stopPropagation()}
+      onClick={node.handleClick}
+    >
+      {children}
+    </div>
+  );
+}
+
+function Cursor({ top, left, indent }: CursorProps) {
+  return (
+    <div
+      className="t3-arborist-cursor"
+      aria-hidden="true"
+      style={{ top: top - 1, left, right: indent }}
+    />
+  );
+}
+
+/** Lets the drag preview (rendered by react-arborist outside any row) look up
+ * the dragged node's label and kind. */
+const OutlinerNodeLookup = createContext<(id: string) => SceneNodeSummary | undefined>(() => undefined);
+
+function DragPreview({ offset, id, dragIds, isDragging }: DragPreviewProps) {
+  const lookup = useContext(OutlinerNodeLookup);
+  if (!isDragging || !offset || id === null) return null;
+  const node = lookup(id);
+  if (!node) return null;
+  return (
+    <div className="t3-arborist-drag-layer" aria-hidden="true">
+      <div
+        className="t3-arborist-drag-preview"
+        style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
+      >
+        <Icon name={kindMeta[node.kind].icon} size={14} />
+        <span className="t3-arborist-drag-preview__label">{node.label}</span>
+        {dragIds.length > 1 && (
+          <span className="t3-arborist-drag-preview__count">{dragIds.length}</span>
+        )}
+      </div>
     </div>
   );
 }
@@ -227,6 +283,10 @@ export interface OutlinerViewProps {
    * map, so a caller can persist it (see `openState` above). Fires whether
    * or not `openState` is controlled. */
   onOpenStateChange?: (openState: OutlinerOpenState) => void;
+  /** Enables drag-and-drop reordering and receives the drop. Omit (the app's
+   * default) to keep the tree drag-free; the component catalog passes one
+   * to show the drag preview, drop cursor and drop-target states. */
+  onMove?: (args: { dragIds: string[]; parentId: string | null; index: number }) => void;
 }
 
 /**
@@ -246,7 +306,9 @@ export function OutlinerView({
   openState,
   defaultOpen = false,
   onOpenStateChange,
+  onMove,
 }: OutlinerViewProps) {
+  const t = useT("outliner");
   const { ref: bodyRef, size } = useElementSize<HTMLDivElement>();
   const tree = useMemo(
     () => toTree(nodes, onToggleVisibility, query),
@@ -270,43 +332,66 @@ export function OutlinerView({
     [effectiveOpenState, defaultOpen, isControlled, onOpenStateChange],
   );
 
+  const nodeLookup = useMemo(() => {
+    const byId = new Map(nodes.map((node) => [node.id, node]));
+    return (id: string) => byId.get(id);
+  }, [nodes]);
+  const trimmedQuery = query.trim();
+  const emptyMessage = tree.length > 0
+    ? null
+    : normalizeOutlinerQuery(query).length > 0 ? t.noMatches(trimmedQuery) : t.empty;
+
   return (
     <div className="outliner-panel">
       {showTabStrip && (
         <div className="outliner-panel__header">
-          <button type="button" className="outliner-panel__tab outliner-panel__tab--active">Outliner</button>
-          <button type="button" className="outliner-panel__tab" disabled>Assets</button>
-          <span className="outliner-panel__actions" aria-hidden="true">＋ ⋯</span>
+          <button type="button" className="outliner-panel__tab outliner-panel__tab--active">{t.outliner}</button>
+          <button type="button" className="outliner-panel__tab" disabled>{t.assets}</button>
+          <span className="outliner-panel__actions" aria-hidden="true">
+            <Icon name="plus" size={14} />
+            <Icon name="ellipsis" size={14} />
+          </span>
         </div>
       )}
       <label className="outliner-panel__search">
-        <span className="sr-only">Search scene nodes</span>
+        <span className="sr-only">{t.searchSceneNodes}</span>
+        <Icon name="search" size={14} className="outliner-panel__search-icon" />
         <input
           type="search"
           value={query}
-          placeholder="Search…"
-          aria-label="Search scene nodes"
+          placeholder={t.search}
+          aria-label={t.searchSceneNodes}
           onChange={(event) => onQueryChange(boundSearchQuery(event.currentTarget.value))}
         />
       </label>
       <div className="outliner-panel__body" ref={bodyRef}>
-        {size && size.width > 0 && size.height > 0 && (
-          <Tree<SceneNode>
-            data={tree}
-            aria-label="Scene nodes"
-            width={size.width}
-            height={size.height}
-            rowHeight={OUTLINER_ROW_HEIGHT * uiScale}
-            indent={OUTLINER_INDENT * uiScale}
-            openByDefault={defaultOpen}
-            initialOpenState={effectiveOpenState}
-            onToggle={handleToggle}
-            disableEdit
-            disableDrag
-            selection={selectedNodeId ?? undefined}
-          >
-            {(props) => <Node {...props} onSelect={onSelect} />}
-          </Tree>
+        {emptyMessage !== null ? (
+          <p className="outliner-panel__empty">{emptyMessage}</p>
+        ) : size && size.width > 0 && size.height > 0 && (
+          <OutlinerNodeLookup.Provider value={nodeLookup}>
+            <Tree<SceneNode>
+              data={tree}
+              aria-label={t.sceneNodes}
+              className="t3-arborist"
+              width={size.width}
+              height={size.height}
+              rowHeight={OUTLINER_ROW_HEIGHT * uiScale}
+              indent={OUTLINER_INDENT * uiScale}
+              openByDefault={defaultOpen}
+              initialOpenState={effectiveOpenState}
+              onToggle={handleToggle}
+              disableEdit
+              disableDrag={!onMove}
+              disableDrop={!onMove}
+              onMove={onMove}
+              renderRow={Row}
+              renderCursor={Cursor}
+              renderDragPreview={DragPreview}
+              selection={selectedNodeId ?? undefined}
+            >
+              {(props) => <Node {...props} onSelect={onSelect} />}
+            </Tree>
+          </OutlinerNodeLookup.Provider>
         )}
       </div>
     </div>
