@@ -1,0 +1,7 @@
+/*
+ * Adapter: react-arborist.
+ *
+ * Adapter rule: this file maps design tokens onto react-arborist and nothing
+ * else. No raw colours (tokens only), and react-arborist's own class names or
+ * DOM hooks are styled only here, never in component stylesheets.
+ */

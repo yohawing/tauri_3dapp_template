@@ -1,0 +1,8 @@
+/*
+ * Adapter: @yohawing/timeline-editor.
+ *
+ * Adapter rule: this file maps design tokens onto the timeline editor and
+ * nothing else. No raw colours (tokens only), and `.timeline-editor*`
+ * selectors and `--timeline-*` variables are set only here, never in
+ * component stylesheets.
+ */

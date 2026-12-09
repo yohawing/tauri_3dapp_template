@@ -1,0 +1,225 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+/*
+ * Style guard: design-system rules enforced over the source text of every
+ * CSS / TS / TSX file under src (test files and this guard excluded).
+ *
+ * Rules the code does not meet yet are `it.skip` with the phase that fixes
+ * them; each skipped body is the real assertion, so enabling a rule is a
+ * one-word change (Phase 3 enables them all).
+ */
+
+const SRC = fileURLToPath(new URL("..", import.meta.url));
+
+interface SourceFile {
+  /** Path relative to src, with forward slashes. */
+  path: string;
+  text: string;
+}
+
+function walk(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = join(dir, entry.name);
+    return entry.isDirectory() ? walk(full) : [full];
+  });
+}
+
+const files: SourceFile[] = walk(SRC)
+  .map((full) => relative(SRC, full).split(sep).join("/"))
+  .filter((path) => /\.(css|ts|tsx)$/.test(path))
+  .filter((path) => !/\.test\.tsx?$/.test(path))
+  .map((path) => ({ path, text: readFileSync(join(SRC, path), "utf8") }));
+
+const cssFiles = files.filter((file) => file.path.endsWith(".css"));
+const tsFiles = files.filter((file) => !file.path.endsWith(".css"));
+
+const TOKENS = "styles/tokens.css";
+const ADAPTERS = "styles/adapters/";
+
+function stripCssComments(css: string): string {
+  return css.replace(/\/\*[\s\S]*?\*\//g, "");
+}
+
+/** Selector text of every rule (the part before each `{`), comments removed. */
+function cssSelectors(css: string): string[] {
+  const selectors: string[] = [];
+  const pattern = /([^{};]+)\{/g;
+  for (const match of stripCssComments(css).matchAll(pattern)) {
+    const selector = match[1].trim();
+    if (!selector.startsWith("@")) selectors.push(selector);
+  }
+  return selectors;
+}
+
+/** `property: value` declarations, comments removed. */
+function cssDeclarations(css: string): { property: string; value: string }[] {
+  const declarations: { property: string; value: string }[] = [];
+  const pattern = /([-\w]+)\s*:\s*([^;{}]+)(?=[;}])/g;
+  for (const match of stripCssComments(css).matchAll(pattern)) {
+    declarations.push({ property: match[1].toLowerCase(), value: match[2].trim() });
+  }
+  return declarations;
+}
+
+function offenders(list: SourceFile[], test: (file: SourceFile) => boolean): string[] {
+  return list.filter(test).map((file) => file.path).sort();
+}
+
+const RAW_COLOR = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i;
+const NAMED_COLOR = /(?:^|[\s,(])(?:white|black|red|green|blue|gray|grey|yellow|orange|purple|pink)(?=$|[\s,)])/i;
+const TS_COLOR_LITERAL = /["'`](?:#[0-9a-f]{3,8}|(?:rgba?|hsla?)\([^"'`]*\))["'`]/i;
+
+const MINT_REF = /var\(--mint[\w-]*\)|79,\s*227,\s*193|#4fe3c1|#8af0d8/i;
+const LENGTH = /^-?(?:\d+|\d*\.\d+)(?:px|rem|em)?$/;
+
+function splitTopLevelCommas(value: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < value.length; i += 1) {
+    const char = value[i];
+    if (char === "(") depth += 1;
+    else if (char === ")") depth -= 1;
+    else if (char === "," && depth === 0) {
+      parts.push(value.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(value.slice(start));
+  return parts;
+}
+
+/** True when a shadow list has a layer that uses mint with a non-zero blur. */
+function hasBlurredMintShadow(value: string): boolean {
+  return splitTopLevelCommas(value).some((layer) => {
+    if (!MINT_REF.test(layer)) return false;
+    const lengths = layer
+      .replace(/[\w-]*\([^()]*(?:\([^()]*\))*[^()]*\)/g, " ")
+      .split(/\s+/)
+      .filter((token) => LENGTH.test(token));
+    return lengths.length >= 3 && Number.parseFloat(lengths[2]) !== 0;
+  });
+}
+
+function importsModule(text: string, module: string): boolean {
+  const escaped = module.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  const pattern = new RegExp(
+    `(?:from\\s*|import\\s*|import\\s*\\(\\s*|require\\s*\\(\\s*)["']${escaped}(?:/[^"']*)?["']`,
+  );
+  return pattern.test(text);
+}
+
+describe("style guard", () => {
+  it("scans the source tree", () => {
+    expect(cssFiles.map((file) => file.path)).toContain(TOKENS);
+    expect(tsFiles.length).toBeGreaterThan(0);
+  });
+
+  it("has no raw colours in CSS outside tokens.css", () => {
+    const found = offenders(
+      cssFiles.filter((file) => file.path !== TOKENS),
+      (file) => cssDeclarations(file.text).some(
+        ({ property, value }) => !property.startsWith("--")
+          ? RAW_COLOR.test(value) || NAMED_COLOR.test(value)
+          : RAW_COLOR.test(value),
+      ),
+    );
+    expect(found).toEqual([]);
+  });
+
+  // Phase 2D (outliner kind swatches become icons), Phase 1E/2E (timeline
+  // track colours move to --timeline-* vars). Settings defaults and scene
+  // self-test values are scene data, not chrome: Phase 3 decides whether they
+  // get an allowlist or move to a constants module.
+  it.skip("has no raw colour literals in TS/TSX — until Phase 2D/2E/3: App.tsx, panels/OutlinerView.tsx, panels/TweakpaneInspector.tsx, settings/model.ts, timeline/adapters/fixtureDataSource.ts, timeline/adapters/gltfProjectionDataSource.ts, viewport/ViewportHost.tsx", () => {
+    const found = offenders(tsFiles, (file) => TS_COLOR_LITERAL.test(file.text));
+    expect(found).toEqual([]);
+  });
+
+  it("never mentions the retired mint halo token", () => {
+    // Spelled as a pattern so this file stays out of a plain-text grep.
+    const retired = new RegExp(["g", "l", "o", "w"].join(""), "i");
+    expect(offenders(files, (file) => retired.test(file.text))).toEqual([]);
+  });
+
+  it("has no blurred mint shadows", () => {
+    const found = offenders(cssFiles, (file) => cssDeclarations(file.text).some(
+      ({ property, value }) => (property === "box-shadow" || property === "text-shadow" || property.startsWith("--"))
+        && hasBlurredMintShadow(value),
+    ) || /drop-shadow\([^)]*(?:--mint|79,\s*227,\s*193)/i.test(stripCssComments(file.text)));
+    expect(found).toEqual([]);
+  });
+
+  it("has no backdrop-filter", () => {
+    const found = offenders(files, (file) => file.path.endsWith(".css")
+      ? cssDeclarations(file.text).some(({ property }) => property === "backdrop-filter" || property === "-webkit-backdrop-filter")
+      : /\b(?:Webkit)?[bB]ackdropFilter\s*:/.test(file.text));
+    expect(found).toEqual([]);
+  });
+
+  it("has no text-transform: uppercase", () => {
+    const found = offenders(files, (file) => file.path.endsWith(".css")
+      ? cssDeclarations(file.text).some(({ property, value }) => property === "text-transform" && /uppercase/i.test(value))
+      : /textTransform\s*:\s*["'`]uppercase/.test(file.text));
+    expect(found).toEqual([]);
+  });
+
+  // Phase 3: the old theme file becomes an @import shim of the adapter.
+  it.skip("styles .dv- / .dockview- selectors only in styles/adapters/ — until Phase 3: dockview-tabs-outliner-theme.css", () => {
+    const found = offenders(
+      cssFiles.filter((file) => !file.path.startsWith(ADAPTERS)),
+      (file) => cssSelectors(file.text).some((selector) => /\.(?:dv|dockview)-/.test(selector)),
+    );
+    expect(found).toEqual([]);
+  });
+
+  // Phase 2E: Timeline.css overrides move into adapters/timeline-editor.css.
+  it.skip("styles .timeline-editor selectors only in styles/adapters/ — until Phase 2E: panels/Timeline.css", () => {
+    const found = offenders(
+      cssFiles.filter((file) => !file.path.startsWith(ADAPTERS)),
+      (file) => cssSelectors(file.text).some((selector) => /\.timeline-editor/.test(selector)),
+    );
+    expect(found).toEqual([]);
+  });
+
+  it("imports lucide-react only under components/icons/", () => {
+    const found = offenders(
+      tsFiles.filter((file) => !file.path.startsWith("components/icons/")),
+      (file) => importsModule(file.text, "lucide-react"),
+    );
+    expect(found).toEqual([]);
+  });
+
+  it("imports @base-ui/react only under components/primitives/", () => {
+    const found = offenders(
+      tsFiles.filter((file) => !file.path.startsWith("components/primitives/")),
+      (file) => importsModule(file.text, "@base-ui/react"),
+    );
+    expect(found).toEqual([]);
+  });
+});
+
+describe("style guard helpers", () => {
+  it("detects blurred mint shadows and ignores crisp rings", () => {
+    expect(hasBlurredMintShadow("0 0 18px rgba(79, 227, 193, 0.45)")).toBe(true);
+    expect(hasBlurredMintShadow("0 0 0 1px var(--mint), 0 0 6px var(--mint-line)")).toBe(true);
+    expect(hasBlurredMintShadow("0 0 0 1.5px var(--mint)")).toBe(false);
+    expect(hasBlurredMintShadow("inset 2px 0 0 var(--mint)")).toBe(false);
+    expect(hasBlurredMintShadow("0 16px 40px rgba(0, 0, 0, 0.55)")).toBe(false);
+  });
+
+  it("matches library imports and their subpaths only", () => {
+    expect(importsModule('import { Box } from "lucide-react";', "lucide-react")).toBe(true);
+    expect(importsModule('import { Menu } from "@base-ui/react/menu";', "@base-ui/react")).toBe(true);
+    expect(importsModule('const m = await import("@base-ui/react");', "@base-ui/react")).toBe(true);
+    expect(importsModule('import x from "lucide-react-native";', "lucide-react")).toBe(false);
+  });
+
+  it("finds library selectors but not class names in values", () => {
+    expect(cssSelectors(".a .dv-tab, .b { color: var(--ink); }")).toEqual([".a .dv-tab, .b"]);
+    expect(cssSelectors("@media (max-width: 900px) { .x { top: 0; } }")).toEqual([".x"]);
+  });
+});

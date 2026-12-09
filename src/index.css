@@ -1,77 +1,15 @@
+/*
+ * Global stylesheet entry. The import order is fixed and is the cascade:
+ *   1. tokens   - design tokens (the only place raw colours may appear)
+ *   2. base     - reset, document defaults, Japanese typography
+ *   3. seams    - WebView/native defaults (focus, selection, native inputs)
+ *   4. adapters - token mappings onto third-party libraries, one file each;
+ *                 library class selectors live only there
+ * Component stylesheets are imported by their components.
+ */
 @import "./styles/tokens.css";
 @import "./styles/base.css";
-
-/*
- * Global reset for the transparent-WebView PoC.
- *
- * html, body, and #root must fill the window and stay fully transparent so
- * the native wgpu renderer (drawn behind the WebView by the Rust side) is
- * visible wherever the React UI doesn't paint an opaque panel background.
- */
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-html,
-body {
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  height: 100%;
-  background: transparent;
-  overflow: hidden;
-}
-
-#root {
-  width: 100%;
-  height: 100%;
-  background: transparent;
-  overflow: hidden;
-}
-
-body {
-  font-family: var(--font-sans);
-  font-size: var(--font-size-body);
-  color: var(--ink);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-text-size-adjust: 100%;
-}
-
-button,
-input,
-select {
-  font: inherit;
-}
-
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--layer-3) transparent;
-}
-
-*::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-*::-webkit-scrollbar-track,
-*::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
-*::-webkit-scrollbar-thumb {
-  background: var(--layer-3);
-  border: 2px solid transparent;
-  border-radius: var(--radius-pill);
-  background-clip: content-box;
-}
-
-*::-webkit-scrollbar-thumb:hover {
-  background: var(--ink-4);
-  background-clip: content-box;
-}
+@import "./styles/seams.css";
+@import "./styles/adapters/dockview.css";
+@import "./styles/adapters/arborist.css";
+@import "./styles/adapters/timeline-editor.css";

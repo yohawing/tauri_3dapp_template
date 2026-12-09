@@ -13,8 +13,9 @@ import "dockview-react/dist/styles/dockview.css";
 import "./App.css";
 // The former monolithic App.css, split by pure move. Import order IS the
 // cascade order of the original file; keep these contiguous and in sequence.
+// (Its dockview section now lives in styles/adapters/dockview.css, imported
+// from index.css with the other adapters.)
 import "./panels/MenuBar.css";
-import "./styles/adapters/dockview.css";
 import "./viewport/ViewportHost.css";
 import "./console/ConsoleDrawer.css";
 import "./settings/SettingsModal.css";
