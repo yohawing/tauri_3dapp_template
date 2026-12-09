@@ -257,6 +257,10 @@
 }
 
 /* ---------- ViewportHost ---------- */
+/* Design system v2: the host and panel content stay transparent (the native
+ * surface renders through them). Chrome floating over the viewport uses the
+ * `overlay` plane: the toolbar is a horizontal ToolRail pill, its popovers are
+ * popover planes, and the debug readouts are HUD chips. */
 
 .viewport-host {
   width: 100%;
@@ -270,21 +274,21 @@
 .viewport-host__toolbar {
   position: absolute;
   z-index: 5;
-  top: 8px;
-  right: 8px;
+  top: var(--space-4);
+  right: var(--space-4);
   display: flex;
-  max-width: calc(100% - 16px);
+  max-width: calc(100% - var(--space-6));
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
-  padding: 3px;
-  color: #d7d7dc;
-  background: rgb(27 27 33 / 88%);
-  border: 1px solid rgb(255 255 255 / 12%);
-  border-radius: 4px;
-  box-shadow: 0 4px 14px rgb(0 0 0 / 24%);
-  font-size: var(--font-size-md);
+  gap: var(--space-1);
+  padding: var(--space-2);
+  color: var(--ink-2);
+  background: var(--overlay);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--rim), var(--shadow-popover);
+  font-size: var(--font-size-label);
+  cursor: default;
 }
 
 .viewport-host__mode-group,
@@ -299,41 +303,53 @@
 .viewport-host__mode-group {
   min-width: 0;
   flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* ToolRail separator after each tool group. */
+.viewport-host__mode-group::after {
+  content: "";
+  width: 1px;
+  height: 0.875rem;
+  margin: 0 var(--space-2);
+  background: var(--hairline-strong);
 }
 
 .viewport-host__tool-button {
-  min-height: 22px;
-  padding: 2px 8px;
-  color: #c7c7cd;
+  min-height: var(--control-height);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--ink-2);
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 3px;
   font: inherit;
   cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 .viewport-host__tool-button--icon {
   display: inline-flex;
-  width: 2.3125rem;
-  min-width: 2.3125rem;
-  min-height: var(--toolbar-height);
+  width: var(--control-height);
+  min-width: var(--control-height);
+  height: var(--control-height);
   align-items: center;
   justify-content: center;
   padding: 0;
 }
 
 .viewport-host__tool-button--menu {
-  width: 2.8125rem;
+  width: 2.75rem;
   gap: 1px;
 }
 
 .viewport-host__tool-icon {
   display: block;
-  width: var(--icon-size-md);
-  height: var(--icon-size-md);
+  width: var(--icon-md);
+  height: var(--icon-md);
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.65;
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
@@ -353,89 +369,86 @@
 
 .viewport-host__tool-button:hover:not(:disabled),
 .viewport-host__tool-button:focus-visible:not(:disabled) {
-  color: #f2f2f4;
-  background: rgb(255 255 255 / 8%);
+  color: var(--ink);
+  background: var(--layer-2);
 }
 
-.viewport-host__tool-button.is-active {
-  color: #fff;
-  background: rgb(70 112 190 / 74%);
-  border-color: rgb(138 177 242 / 65%);
+/* Live tool state (current manipulator, display mode, local orientation,
+ * snapping): mint fill with the glow. */
+.viewport-host__tool-button.is-active,
+.viewport-host__tool-button.is-active:hover:not(:disabled) {
+  color: var(--on-mint);
+  background: var(--mint);
+  box-shadow: var(--glow);
+}
+
+/* An open popover trigger is pressed, not live. */
+.viewport-host__tool-button--menu.is-active,
+.viewport-host__tool-button--menu.is-active:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--layer-3);
+  box-shadow: none;
+}
+
+.viewport-host__tool-button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .viewport-host__tool-button:disabled {
-  color: #777781;
   cursor: not-allowed;
-  opacity: 0.6;
+  opacity: 0.4;
+}
+
+.viewport-host__show-popover,
+.viewport-host__camera-popover,
+.viewport-host__environment-popover,
+.viewport-host__lighting-popover {
+  position: absolute;
+  top: calc(100% + var(--space-4));
+  right: 0;
+  padding: var(--space-4);
+  color: var(--ink);
+  background: var(--popover);
+  border-radius: var(--radius-lg);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong), var(--shadow-popover);
+  font-size: var(--font-size-body);
 }
 
 .viewport-host__show-popover {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  min-width: 128px;
-  padding: 4px;
-  background: #202026;
-  border: 1px solid rgb(255 255 255 / 14%);
-  border-radius: 4px;
-  box-shadow: 0 8px 20px rgb(0 0 0 / 36%);
+  min-width: 140px;
+  padding: var(--space-2);
 }
 
 .viewport-host__camera-popover {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  min-width: 232px;
-  padding: 7px;
-  color: #d8d8de;
-  background: #202026;
-  border: 1px solid rgb(255 255 255 / 14%);
-  border-radius: 4px;
-  box-shadow: 0 8px 20px rgb(0 0 0 / 36%);
+  min-width: 240px;
 }
 
 .viewport-host__environment-popover {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
   width: 280px;
-  padding: 7px;
-  color: #d8d8de;
-  background: #202026;
-  border: 1px solid rgb(255 255 255 / 14%);
-  border-radius: 4px;
-  box-shadow: 0 8px 20px rgb(0 0 0 / 36%);
 }
 
 .viewport-host__lighting-popover {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
   width: 300px;
   max-height: min(70vh, 480px);
   overflow: auto;
-  padding: 7px;
-  color: #d8d8de;
-  background: #202026;
-  border: 1px solid rgb(255 255 255 / 14%);
-  border-radius: 4px;
-  box-shadow: 0 8px 20px rgb(0 0 0 / 36%);
 }
 
 .viewport-host__environment-actions {
   display: flex;
-  gap: 4px;
+  gap: var(--space-2);
 }
 
 .viewport-host__environment-path {
   overflow: hidden;
-  margin: 6px 0;
-  padding: 5px 6px;
-  color: #aeb0b8;
-  background: rgb(0 0 0 / 20%);
-  border-radius: 3px;
-  font-family: "SF Mono", Consolas, monospace;
-  font-size: var(--font-size-sm);
+  margin: var(--space-3) 0;
+  padding: 0 var(--space-4);
+  line-height: var(--control-height-sm);
+  color: var(--ink-2);
+  background: var(--layer-1);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -444,220 +457,322 @@
   display: grid;
   grid-template-columns: 1fr 82px auto;
   align-items: center;
-  gap: 5px;
-  min-height: 29px;
-  color: #cfd0d6;
+  gap: var(--space-3);
+  min-height: var(--control-height);
+  color: var(--ink-2);
+  font-size: var(--font-size-label);
 }
 
-.viewport-host__environment-field input {
-  width: 100%;
-  min-width: 0;
-  padding: 3px 5px;
-  color: #eeeef1;
-  background: #151519;
-  border: 1px solid rgb(255 255 255 / 14%);
-  border-radius: 3px;
-  font: inherit;
-}
-
+.viewport-host__environment-field input,
 .viewport-host__environment-field select {
   width: 100%;
   min-width: 0;
-  padding: 3px 5px;
-  color: #eeeef1;
-  background: #151519;
-  border: 1px solid rgb(255 255 255 / 14%);
-  border-radius: 3px;
-  font: inherit;
+  height: var(--control-height-sm);
+  padding: 0 var(--space-4);
+  color: var(--ink);
+  background-color: var(--layer-1);
+  border: 0;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--rim);
+  font: var(--font-size-label) var(--font-sans);
+}
+
+.viewport-host__environment-field input[type="number"] {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.viewport-host__environment-field select {
+  appearance: none;
+  padding-right: 1.625rem;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--ink-3) 50%),
+    linear-gradient(135deg, var(--ink-3) 50%, transparent 50%);
+  background-position:
+    calc(100% - 0.875rem) 52%,
+    calc(100% - 0.625rem) 52%;
+  background-size: 0.25rem 0.25rem;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+.viewport-host__environment-field select option {
+  background: var(--popover);
+  color: var(--ink);
+}
+
+.viewport-host__environment-field input:hover:not(:disabled),
+.viewport-host__environment-field select:hover:not(:disabled) {
+  background-color: var(--layer-2);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+.viewport-host__environment-field input:focus-visible,
+.viewport-host__environment-field select:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .viewport-host__lighting-popover input[type="color"] {
-  width: 34px;
-  min-width: 34px;
-  height: 23px;
-  padding: 1px;
+  width: 2.125rem;
+  min-width: 2.125rem;
+  padding: 2px;
+  cursor: pointer;
+}
+
+.viewport-host__lighting-popover input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.viewport-host__lighting-popover input[type="color"]::-webkit-color-swatch {
+  border: 0;
+  border-radius: var(--radius-pill);
 }
 
 .viewport-host__environment-note {
-  margin-top: 7px;
-  padding-top: 6px;
-  color: #e7c77b;
-  border-top: 1px solid rgb(255 255 255 / 10%);
-  font-size: var(--font-size-sm);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  color: var(--warning);
+  border-top: 1px solid var(--hairline);
+  font-size: var(--font-size-label);
   line-height: 1.35;
 }
 
-.viewport-host__environment-field input:disabled {
-  color: #777781;
-  opacity: 0.65;
+.viewport-host__environment-field input:disabled,
+.viewport-host__environment-field select:disabled {
+  cursor: default;
+  opacity: 0.4;
 }
 
 .viewport-host__camera-section + .viewport-host__camera-section {
-  margin-top: 7px;
-  padding-top: 7px;
-  border-top: 1px solid rgb(255 255 255 / 10%);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--hairline);
 }
 
 .viewport-host__camera-heading {
   display: block;
-  margin-bottom: 4px;
-  color: #a1a1aa;
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  margin-bottom: var(--space-3);
+  color: var(--ink-3);
+  font-size: var(--font-size-caption);
+  font-weight: 500;
 }
 
+/* Quiet SegmentedControl: the chosen option is a pressed layer-3 pill. */
 .viewport-host__camera-options {
-  display: flex;
-  gap: 3px;
+  display: inline-flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--layer-1);
+  box-shadow: var(--rim);
 }
 
 .viewport-host__camera-option {
-  min-height: 24px;
-  padding: 2px 7px;
-  color: #d8d8de;
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-height-sm);
+  padding: 0 var(--space-4);
+  color: var(--ink-2);
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 3px;
+  border: 0;
+  border-radius: var(--radius-pill);
   font: inherit;
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-label);
+  font-weight: 500;
   cursor: pointer;
 }
 
 .viewport-host__camera-option:hover:not(:disabled),
 .viewport-host__camera-option:focus-visible:not(:disabled) {
   outline: none;
-  background: rgb(255 255 255 / 8%);
+  color: var(--ink);
+  background: var(--layer-2);
 }
 
-.viewport-host__camera-option.is-active {
-  color: #fff;
-  background: rgb(70 112 190 / 74%);
-  border-color: rgb(138 177 242 / 65%);
+.viewport-host__camera-option:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.viewport-host__camera-option.is-active,
+.viewport-host__camera-option.is-active:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--layer-3);
 }
 
 .viewport-host__camera-option:disabled {
-  color: #777781;
   cursor: not-allowed;
-  opacity: 0.6;
+  opacity: 0.4;
 }
 
 .viewport-host__camera-options--views {
   flex-wrap: wrap;
+  border-radius: var(--radius-md);
+}
+
+/* Outside a segmented group (environment Load/Clear) the option reads as a
+ * secondary button. */
+.viewport-host__environment-actions .viewport-host__camera-option {
+  background: var(--layer-1);
+  box-shadow: var(--rim);
+  color: var(--ink);
+}
+
+.viewport-host__environment-actions .viewport-host__camera-option:active:not(:disabled) {
+  background: var(--layer-3);
 }
 
 .viewport-host__show-item {
   display: flex;
   align-items: center;
-  gap: 7px;
-  min-height: 24px;
-  padding: 2px 6px;
-  color: #d8d8de;
-  border-radius: 3px;
+  gap: var(--space-4);
+  min-height: var(--row-height);
+  padding: 0 var(--space-4);
+  color: var(--ink);
+  border-radius: var(--radius-sm);
   white-space: nowrap;
 }
 
 .viewport-host__show-item:hover:not(.is-disabled) {
-  background: rgb(255 255 255 / 8%);
+  background: var(--layer-2);
 }
 
 .viewport-host__show-item.is-disabled {
-  color: #777781;
+  color: var(--ink-4);
 }
 
-.viewport-host__show-item input {
-  accent-color: #6e9ee8;
+/* Same checkbox as CompactControls' .ui-checkbox. */
+.viewport-host__show-item input[type="checkbox"] {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 0.875rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: var(--layer-1);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+  cursor: pointer;
 }
 
+.viewport-host__show-item input[type="checkbox"]::after {
+  content: "";
+  width: 0.4375rem;
+  height: 0.25rem;
+  margin-top: -0.125rem;
+  border: solid var(--on-mint);
+  border-width: 0 0 1.5px 1.5px;
+  transform: rotate(-45deg);
+  opacity: 0;
+}
+
+.viewport-host__show-item input[type="checkbox"]:checked {
+  background: var(--mint);
+  box-shadow: none;
+}
+
+.viewport-host__show-item input[type="checkbox"]:checked::after {
+  opacity: 1;
+}
+
+.viewport-host__show-item input[type="checkbox"]:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.viewport-host__show-item input[type="checkbox"]:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+/* Debug readouts: a column of HUD chips. */
 .viewport-host__overlay {
   position: absolute;
   z-index: 1;
-  top: 8px;
-  left: 8px;
-  padding: 6px 10px;
-  background: rgba(24, 24, 28, 0.75);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 4px;
-  font-size: var(--font-size-md);
-  line-height: 1.5;
-  color: #e4e4e7;
-  font-family: "SF Mono", Consolas, monospace;
+  top: var(--space-4);
+  left: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
   pointer-events: none;
 }
 
-.viewport-host__label {
-  font-family:
-    Inter,
-    "Segoe UI",
-    -apple-system,
-    BlinkMacSystemFont,
-    Avenir,
-    Helvetica,
-    Arial,
-    sans-serif;
-  font-weight: 600;
-  margin-bottom: 2px;
-}
-
-.viewport-host__rect {
-  color: #a1a1aa;
-  white-space: nowrap;
-}
-
+.viewport-host__label,
+.viewport-host__rect,
 .viewport-host__hint {
-  margin-top: 4px;
-  color: #a1a1aa;
+  display: inline-flex;
+  align-items: center;
+  height: 1.5rem;
+  padding: 0 var(--space-4);
+  color: var(--ink-2);
+  background: var(--overlay);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--rim);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-caption);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
+.viewport-host__label {
+  color: var(--ink);
+}
+
+/* Browser-only stand-in for the native surface (no native renderer behind
+ * the WebView), so this one may paint the viewport backdrop. */
 .viewport-host--browser-preview {
   display: grid;
   place-items: center;
-  background-color: #09090c;
-  background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.025) 0 8px, transparent 8px 16px);
+  background-color: var(--viewport-bg);
+  background-image: radial-gradient(circle, var(--layer-2) 1px, transparent 1.5px);
+  background-size: 24px 24px;
+  background-position: 12px 12px;
 }
 
 .viewport-host__preview-label {
-  color: #303038;
+  color: var(--ink-4);
   font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
-  letter-spacing: 0.08em;
+  font-size: var(--font-size-caption);
 }
 
 .viewport-host__fallback {
   position: absolute;
   z-index: 4;
-  top: 12px;
+  top: var(--space-5);
   left: 50%;
   display: grid;
+  gap: var(--space-1);
   max-width: min(680px, calc(100% - 32px));
-  padding: 9px 14px;
-  color: #f3d9ad;
-  background: rgb(48 34 19 / 92%);
-  border: 1px solid rgb(216 148 58 / 72%);
-  border-radius: 4px;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 30%);
+  padding: var(--space-4) var(--space-6);
+  color: var(--ink);
+  background: var(--overlay);
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong), inset 2px 0 0 var(--warning), var(--shadow-popover);
   pointer-events: none;
   transform: translateX(-50%);
 }
 
 .viewport-host__fallback strong {
-  color: #ffbf66;
-  font-size: var(--font-size-lg);
+  color: var(--warning);
+  font-size: var(--font-size-body);
+  font-weight: 600;
 }
 
 .viewport-host__fallback span,
 .viewport-host__fallback small {
   overflow: hidden;
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-label);
   line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .viewport-host__fallback small {
-  color: #cbbfae;
+  color: var(--ink-3);
 }
 
 /* ---------- Console drawer ---------- */
@@ -775,28 +890,6 @@
 
 .console-drawer__entry--error {
   background: rgba(244, 63, 94, 0.1);
-}
-
-.viewport-host__overlay {
-  top: 8px;
-  left: 8px;
-  padding: 5px 8px;
-  border-color: var(--divider);
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  background: rgba(14, 14, 17, 0.72);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
-}
-
-.viewport-host__label {
-  font-family: var(--font-ui);
-  color: var(--text-strong);
-}
-
-.viewport-host__rect,
-.viewport-host__hint {
-  color: var(--text-muted);
 }
 
 .console-drawer__entry--warn .console-drawer__level { color: #fbbf24; }
