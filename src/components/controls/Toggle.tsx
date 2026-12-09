@@ -1,0 +1,52 @@
+import type { ReactNode } from "react";
+import "./Toggle.css";
+
+export type ToggleVariant = "switch" | "checkbox";
+
+export interface ToggleProps {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  /** Text right of the control; the whole label is the hit area. */
+  label?: ReactNode;
+  /** Required when there is no visible `label`. */
+  "aria-label"?: string;
+  /** `switch` (28x16 pill) takes effect immediately; `checkbox` (14px) collects a choice. */
+  variant?: ToggleVariant;
+  disabled?: boolean;
+  className?: string;
+  /** Design-catalog specimens only: draw a pointer state without a pointer. */
+  previewState?: "hover";
+}
+
+/**
+ * On/off as a switch or a checkbox over a native checkbox input (keyboard and
+ * focus ring come from the input). On is an `ink` fill with a `ground` knob or
+ * tick, never mint: static mint is reserved for selection.
+ */
+export function Toggle({
+  checked,
+  onChange,
+  label,
+  "aria-label": ariaLabel,
+  variant = "switch",
+  disabled = false,
+  className = "",
+  previewState,
+}: ToggleProps) {
+  const classes = ["toggle", `toggle--${variant}`, className].filter(Boolean).join(" ");
+  return (
+    <label className={classes} data-preview={previewState}>
+      <input
+        className="toggle__input"
+        type="checkbox"
+        role={variant === "switch" ? "switch" : undefined}
+        checked={checked}
+        disabled={disabled}
+        aria-label={ariaLabel}
+        onChange={(event) => onChange(event.currentTarget.checked)}
+      />
+      <span className="toggle__control" aria-hidden="true" />
+      {label !== undefined && <span className="toggle__label">{label}</span>}
+    </label>
+  );
+}
