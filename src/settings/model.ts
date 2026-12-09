@@ -1,12 +1,15 @@
+import type { LocaleSetting } from "../i18n";
 import { isBoundedUtf8String, isFiniteF32 } from "../wireValidation";
 
 export const SETTINGS_STORAGE_KEY = "tauri3d.settings";
-export const SETTINGS_VERSION = 5;
+export const SETTINGS_VERSION = 6;
 const MAX_SETTINGS_STORAGE_BYTES = 256 * 1024;
-const LEGACY_SETTINGS_VERSIONS = [1, 2, 3, 4] as const;
+const LEGACY_SETTINGS_VERSIONS = [1, 2, 3, 4, 5] as const;
 
 export const UI_SCALES = [0.8, 1, 1.25, 1.5] as const;
 export type UiScale = (typeof UI_SCALES)[number];
+
+export const LANGUAGE_SETTINGS = ["system", "en", "ja"] as const satisfies readonly LocaleSetting[];
 
 export const CONSOLE_LEVELS = ["info", "warn", "error"] as const;
 export type ConsoleLevel = (typeof CONSOLE_LEVELS)[number];
@@ -62,6 +65,7 @@ export interface ViewportLightingSettings {
 export interface Settings {
   ui: {
     scale: UiScale;
+    language: LocaleSetting;
   };
   viewport: {
     debugOverlay: boolean;
@@ -87,6 +91,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   ui: {
     scale: 1,
+    language: "system",
   },
   viewport: {
     debugOverlay: false,
@@ -188,6 +193,9 @@ export function normalizeSettings(value: unknown): Settings {
   if (isUiScale(ui?.scale)) {
     defaults.ui.scale = ui.scale;
   }
+  if ((LANGUAGE_SETTINGS as readonly unknown[]).includes(ui?.language)) {
+    defaults.ui.language = ui?.language as LocaleSetting;
+  }
 
   if (typeof viewport?.debugOverlay === "boolean") {
     defaults.viewport.debugOverlay = viewport.debugOverlay;
@@ -280,7 +288,7 @@ function resolveStorage(storage: SettingsStorage | null | undefined): SettingsSt
 }
 
 /**
- * Load and validate the versioned frontend settings. Versions 1 through 4 remain
+ * Load and validate the versioned frontend settings. Versions 1 through 5 remain
  * accepted so later additions do not discard existing editor
  * preferences; fields absent from an older payload use their defaults.
  */
