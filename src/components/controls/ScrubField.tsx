@@ -1,0 +1,338 @@
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
+import "./ScrubField.css";
+
+/** Pixels the pointer must travel before a press becomes a scrub. */
+export const SCRUB_THRESHOLD_PX = 3;
+
+const MAX_DECIMALS = 10;
+
+function normalizeDecimals(decimals: number): number {
+  if (!Number.isFinite(decimals)) return 0;
+  return Math.min(MAX_DECIMALS, Math.max(0, Math.round(decimals)));
+}
+
+/** Shift scrubs ×10, Alt ×0.1, otherwise ×1 (Shift wins if both are held). */
+export function scrubModifier(keys: { shiftKey: boolean; altKey: boolean }): number {
+  if (keys.shiftKey) return 10;
+  if (keys.altKey) return 0.1;
+  return 1;
+}
+
+/** Clamps to the optional bounds; a non-finite value fails closed to 0. */
+export function clampScrubValue(value: number, min?: number, max?: number): number {
+  let next = Number.isFinite(value) ? value : 0;
+  if (min !== undefined && Number.isFinite(min)) next = Math.max(min, next);
+  if (max !== undefined && Number.isFinite(max)) next = Math.min(max, next);
+  return next;
+}
+
+/** Rounds to the fixed number of decimals so emitted values carry no float noise. */
+export function roundScrubValue(value: number, decimals: number): number {
+  const rounded = Number(value.toFixed(normalizeDecimals(decimals)));
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+
+/** The value after dragging `dx` pixels from `start`: start + dx * step * modifier, clamped and rounded. */
+export function scrubValue(
+  start: number,
+  dx: number,
+  step: number,
+  modifier: number,
+  decimals: number,
+  min?: number,
+  max?: number,
+): number {
+  const base = Number.isFinite(start) ? start : 0;
+  const delta = [dx, step, modifier].every(Number.isFinite) ? dx * step * modifier : 0;
+  return roundScrubValue(clampScrubValue(base + delta, min, max), decimals);
+}
+
+/** Fixed-decimal text so columns do not jitter; never shows "-0.000". */
+export function formatScrubValue(value: number, decimals: number): string {
+  const places = normalizeDecimals(decimals);
+  const text = (Number.isFinite(value) ? value : 0).toFixed(places);
+  return Number(text) === 0 ? (0).toFixed(places) : text;
+}
+
+/** Parses typed text; anything that is not a number commits as 0, then clamps and rounds. */
+export function parseScrubInput(text: string, decimals: number, min?: number, max?: number): number {
+  const parsed = Number.parseFloat(text);
+  return roundScrubValue(clampScrubValue(Number.isNaN(parsed) ? 0 : parsed, min, max), decimals);
+}
+
+type Axis = "x" | "y" | "z";
+
+interface ScrubCellProps {
+  value: number;
+  onChange: (value: number) => void;
+  step: number;
+  decimals: number;
+  unit?: string;
+  label?: string;
+  axis?: Axis;
+  min?: number;
+  max?: number;
+  disabled?: boolean;
+  selected?: boolean;
+  ariaLabel: string;
+  className?: string;
+}
+
+interface PointerSession {
+  pointerId: number;
+  startX: number;
+  startValue: number;
+  moved: boolean;
+}
+
+function ScrubCell({
+  value,
+  onChange,
+  step,
+  decimals,
+  unit,
+  label,
+  axis,
+  min,
+  max,
+  disabled = false,
+  selected = false,
+  ariaLabel,
+  className = "",
+}: ScrubCellProps) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const sessionRef = useRef<PointerSession | null>(null);
+  const [scrubbing, setScrubbing] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+
+  useLayoutEffect(() => {
+    if (!editing) return;
+    const input = inputRef.current;
+    input?.focus();
+    input?.select();
+  }, [editing]);
+
+  const startEditing = () => {
+    if (disabled) return;
+    setDraft(formatScrubValue(value, decimals));
+    setEditing(true);
+  };
+
+  const endSession = (element: HTMLElement, pointerId: number) => {
+    sessionRef.current = null;
+    setScrubbing(false);
+    if (element.hasPointerCapture(pointerId)) element.releasePointerCapture(pointerId);
+  };
+
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (disabled || editing || event.button !== 0) return;
+    event.preventDefault();
+    sessionRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startValue: value,
+      moved: false,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const session = sessionRef.current;
+    if (!session || session.pointerId !== event.pointerId) return;
+    const dx = event.clientX - session.startX;
+    if (!session.moved && Math.abs(dx) < SCRUB_THRESHOLD_PX) return;
+    if (!session.moved) {
+      session.moved = true;
+      setScrubbing(true);
+    }
+    const next = scrubValue(session.startValue, dx, step, scrubModifier(event), decimals, min, max);
+    if (next !== value) onChange(next);
+  };
+
+  const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    const session = sessionRef.current;
+    if (!session || session.pointerId !== event.pointerId) return;
+    endSession(event.currentTarget, event.pointerId);
+    if (!session.moved) startEditing();
+  };
+
+  const handlePointerCancel = (event: PointerEvent<HTMLDivElement>) => {
+    const session = sessionRef.current;
+    if (!session || session.pointerId !== event.pointerId) return;
+    endSession(event.currentTarget, event.pointerId);
+  };
+
+  const commit = () => {
+    if (!editing) return;
+    setEditing(false);
+    const next = parseScrubInput(draft, decimals, min, max);
+    if (next !== value) onChange(next);
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (editing) {
+      if (event.key === "Enter" || event.key === "Escape") {
+        event.preventDefault();
+        event.currentTarget.blur();
+      }
+      return;
+    }
+    // Keyboard route into typing, since dragging needs a pointer.
+    if (event.key === "Enter" || event.key === "F2") {
+      event.preventDefault();
+      startEditing();
+    }
+  };
+
+  const classes = [
+    "scrub-field",
+    scrubbing ? "is-scrubbing" : "",
+    editing ? "is-editing" : "",
+    className,
+  ].filter(Boolean).join(" ");
+
+  return (
+    <div
+      className={classes}
+      aria-disabled={disabled || undefined}
+      data-selected={selected || undefined}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
+      onLostPointerCapture={handlePointerCancel}
+    >
+      {axis && <span className={`scrub-field__key scrub-field__key--${axis}`} aria-hidden="true">{axis.toUpperCase()}</span>}
+      {label && <span className="scrub-field__label" aria-hidden="true">{label}</span>}
+      <input
+        ref={inputRef}
+        className="scrub-field__input"
+        type="text"
+        inputMode="decimal"
+        aria-label={ariaLabel}
+        readOnly={!editing}
+        disabled={disabled}
+        value={editing ? draft : formatScrubValue(value, decimals)}
+        onChange={(event) => setDraft(event.currentTarget.value)}
+        onBlur={commit}
+        onKeyDown={handleKeyDown}
+      />
+      {unit && <span className="scrub-field__unit" aria-hidden="true">{unit}</span>}
+    </div>
+  );
+}
+
+interface ScrubSharedProps {
+  step?: number;
+  decimals?: number;
+  unit?: string;
+  min?: number;
+  max?: number;
+  disabled?: boolean;
+  className?: string;
+}
+
+export interface ScrubFieldProps extends ScrubSharedProps {
+  value: number;
+  onChange: (value: number) => void;
+  /** Caption drawn inside the pill, left of the value. */
+  label?: string;
+  "aria-label"?: string;
+  selected?: boolean;
+}
+
+/** One number, caption inside the pill: drag sideways to scrub, click to type. */
+export function ScrubField({
+  value,
+  onChange,
+  step = 0.01,
+  decimals = 3,
+  unit,
+  label,
+  min,
+  max,
+  disabled,
+  selected,
+  className,
+  "aria-label": ariaLabel,
+}: ScrubFieldProps) {
+  return (
+    <ScrubCell
+      value={value}
+      onChange={onChange}
+      step={step}
+      decimals={decimals}
+      unit={unit}
+      label={label}
+      min={min}
+      max={max}
+      disabled={disabled}
+      selected={selected}
+      ariaLabel={ariaLabel ?? label ?? "Value"}
+      className={className}
+    />
+  );
+}
+
+export type AxisFieldValue = readonly [number, number, number];
+
+export interface AxisFieldProps extends ScrubSharedProps {
+  value: AxisFieldValue;
+  onChange: (value: [number, number, number]) => void;
+  /** Prefix for each field's accessible name ("Position" → "Position X"). */
+  label?: string;
+  "aria-label"?: string;
+  /** Axis that is the current target (e.g. the channel in the curve editor). */
+  selectedAxis?: 0 | 1 | 2;
+}
+
+const AXES: readonly Axis[] = ["x", "y", "z"];
+
+/** An XYZ vector as three scrub fields, each led by its axis letter. */
+export function AxisField({
+  value,
+  onChange,
+  step = 0.01,
+  decimals = 3,
+  unit,
+  label,
+  min,
+  max,
+  disabled,
+  selectedAxis,
+  className = "",
+  "aria-label": ariaLabel,
+}: AxisFieldProps) {
+  const prefix = ariaLabel ?? label;
+  return (
+    <div className={`axis-field ${className}`.trim()} role="group" aria-label={prefix}>
+      {AXES.map((axis, index) => (
+        <ScrubCell
+          key={axis}
+          value={value[index]}
+          onChange={(next) => {
+            const updated: [number, number, number] = [value[0], value[1], value[2]];
+            updated[index] = next;
+            onChange(updated);
+          }}
+          step={step}
+          decimals={decimals}
+          unit={unit}
+          axis={axis}
+          min={min}
+          max={max}
+          disabled={disabled}
+          selected={selectedAxis === index}
+          ariaLabel={prefix ? `${prefix} ${axis.toUpperCase()}` : axis.toUpperCase()}
+        />
+      ))}
+    </div>
+  );
+}

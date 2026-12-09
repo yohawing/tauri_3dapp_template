@@ -1,0 +1,101 @@
+/* ScrubField / AxisField, design system v2: drag-to-scrub number pills. Rest
+   on layer-1 with a rim; scrubbing is mint-wash with a mint-line rim; typing
+   is a raised face with the focus ring. */
+
+.axis-field {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.scrub-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--control-height-sm);
+  min-width: 0;
+  padding: 0 var(--space-4) 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--layer-1);
+  box-shadow: var(--rim);
+  cursor: ew-resize;
+  user-select: none;
+  touch-action: none;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.scrub-field:hover {
+  background: var(--layer-2);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+.scrub-field:has(.scrub-field__input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+
+.scrub-field__key {
+  flex: none;
+  min-width: 0.625rem;
+  color: var(--ink-3);
+  font: 500 var(--font-size-caption) var(--font-mono);
+  text-align: center;
+}
+
+.scrub-field__key--x { color: var(--axis-x); }
+.scrub-field__key--y { color: var(--axis-y); }
+.scrub-field__key--z { color: var(--axis-z); }
+
+.scrub-field__label {
+  flex: none;
+  color: var(--ink-3);
+  font-size: var(--font-size-caption);
+}
+
+.scrub-field__input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: var(--ink);
+  background: transparent;
+  font: var(--font-size-label) var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  cursor: inherit;
+}
+
+.scrub-field__unit {
+  flex: none;
+  color: var(--ink-3);
+  font: var(--font-size-caption) var(--font-mono);
+}
+
+.scrub-field.is-scrubbing,
+.scrub-field[data-selected] {
+  background: var(--mint-wash);
+  box-shadow: inset 0 0 0 1px var(--mint-line);
+}
+
+.scrub-field.is-editing,
+.scrub-field.is-editing:hover {
+  cursor: text;
+  background: var(--raised);
+  box-shadow: var(--focus-ring);
+}
+
+.scrub-field.is-editing .scrub-field__input {
+  cursor: text;
+  user-select: text;
+}
+
+.scrub-field[aria-disabled="true"] {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scrub-field { transition: none; }
+}
