@@ -3,10 +3,7 @@
  * primitive. This file only lays out the sections: sentence-case ink
  * headings, label-left / control-right rows, hairline between sections. */
 
-/* Same layer as floating primitives, so a Select list opened from inside the
- * dialog (portalled later in the DOM) stacks above the plane. */
 .prim-dialog.settings-modal {
-  z-index: 1000;
   width: min(27.5rem, calc(100vw - var(--space-8)));
   user-select: text;
 }

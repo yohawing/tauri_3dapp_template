@@ -142,6 +142,32 @@ describe("Select", () => {
     expect(onValueChange).toHaveBeenCalledWith("agx");
     expect(trigger.textContent).toContain("AgX");
   });
+
+  it("marks its list data-viewport-ui only when viewportUi is set", async () => {
+    const options = [
+      { value: "a", label: "A" },
+      { value: "b", label: "B" },
+    ];
+    await render(
+      <>
+        <Select ariaLabel="Plain" value="a" onValueChange={() => undefined} options={options} />
+        <Select ariaLabel="Viewport" value="a" onValueChange={() => undefined} options={options} viewportUi />
+      </>,
+    );
+
+    await click(document.querySelector<HTMLElement>('[aria-label="Plain"]')!);
+    const plainList = document.querySelector('[role="listbox"][aria-label="Plain"]');
+    expect(plainList).not.toBeNull();
+    expect(plainList!.hasAttribute("data-viewport-ui")).toBe(false);
+    await key(plainList!, "Escape");
+
+    await click(document.querySelector<HTMLElement>('[aria-label="Viewport"]')!);
+    const viewportList = document.querySelector('[role="listbox"][aria-label="Viewport"]');
+    expect(viewportList).not.toBeNull();
+    expect(viewportList!.hasAttribute("data-viewport-ui")).toBe(true);
+    // Portalled: the attribute is what lets the viewport treat it as its own UI.
+    expect(host.contains(viewportList)).toBe(false);
+  });
 });
 
 describe("Dialog", () => {

@@ -18,6 +18,8 @@ export interface SelectProps {
   size?: "sm" | "md";
   disabled?: boolean;
   className?: string;
+  /** Marks the list popup `data-viewport-ui` (viewport outside-click handling). */
+  viewportUi?: boolean;
 }
 
 /**
@@ -32,6 +34,7 @@ export function Select({
   size = "sm",
   disabled = false,
   className,
+  viewportUi = false,
 }: SelectProps) {
   return (
     <BaseSelect.Root<string>
@@ -59,7 +62,11 @@ export function Select({
           sideOffset={4}
           alignItemWithTrigger={false}
         >
-          <BaseSelect.Popup className="prim-plane prim-list prim-select__list" aria-label={ariaLabel}>
+          <BaseSelect.Popup
+            className="prim-plane prim-list prim-select__list"
+            aria-label={ariaLabel}
+            data-viewport-ui={viewportUi ? "" : undefined}
+          >
             {options.map((option) => (
               <BaseSelect.Item
                 key={option.value}

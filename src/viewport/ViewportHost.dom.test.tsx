@@ -147,6 +147,8 @@ describe("ViewportHost chrome", () => {
     expect([...popup!.querySelectorAll("button")].some((button) => button.textContent === "Default")).toBe(true);
 
     await click(byLabel("Resolution"));
+    const list = document.querySelector('[role="listbox"][aria-label="Resolution"]');
+    expect(list?.hasAttribute("data-viewport-ui")).toBe(true);
     const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
       (element) => element.textContent?.trim() === "1024",
     );

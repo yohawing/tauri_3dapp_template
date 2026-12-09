@@ -656,7 +656,8 @@ export function ViewportHost({
 
     // Capture outside clicks before the viewport rails' stopPropagation so a
     // click on another panel or the viewport itself always clears focus.
-    // Popover dismissal itself is Base UI's.
+    // Popover dismissal itself is Base UI's; every portalled viewport popup
+    // (Popover, ColorField picker, Select list) carries data-viewport-ui.
     document.addEventListener("pointerdown", blurViewportControlOnOutsidePointer, true);
     return () => document.removeEventListener("pointerdown", blurViewportControlOnOutsidePointer, true);
   }, []);
@@ -1065,6 +1066,7 @@ export function ViewportHost({
               <span className="viewport-host__field-label">{t.resolution}</span>
               <Select
                 ariaLabel={t.resolution}
+                viewportUi
                 value={String(lighting.shadowResolution)}
                 options={SHADOW_RESOLUTIONS.map((value) => ({ value: String(value), label: String(value) }))}
                 disabled={nativeOnly || !lighting.shadowsEnabled}

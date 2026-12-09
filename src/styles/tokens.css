@@ -87,6 +87,13 @@
   --focus-ring: 0 0 0 1.5px var(--mint);
   --shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.55);
   --rim: inset 0 0 0 1px var(--hairline);
+
+  /* Layers for portalled primitives, all above in-flow chrome (menu bar
+     1000, console drawer 1100). A Select, Popover, Menu or Tooltip opened
+     from inside a Dialog must stack above it: backdrop < dialog < floating. */
+  --z-dialog-backdrop: 2000;
+  --z-dialog: 2010;
+  --z-floating: 2020;
 }
 
 /* Japanese variant (document.documentElement.lang = "ja"). Token overrides

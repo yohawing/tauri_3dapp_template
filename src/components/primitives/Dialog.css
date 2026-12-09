@@ -1,7 +1,7 @@
 .prim-dialog-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  z-index: var(--z-dialog-backdrop);
   background: color-mix(in srgb, var(--ground) 72%, transparent);
 }
 
@@ -9,7 +9,7 @@
   position: fixed;
   top: 50%;
   left: 50%;
-  z-index: 1001;
+  z-index: var(--z-dialog);
   display: flex;
   flex-direction: column;
   width: min(32rem, calc(100vw - var(--space-8)));

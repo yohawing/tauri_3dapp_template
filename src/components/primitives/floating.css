@@ -5,8 +5,10 @@
  * rest; mint appears only as the keyboard focus ring.
  */
 
+/* Above --z-dialog, so a list or popover opened inside a Dialog is not
+   drawn under it. */
 .prim-positioner {
-  z-index: 1000;
+  z-index: var(--z-floating);
   outline: none;
 }
 
