@@ -19,7 +19,14 @@ describe("PropertySeams", () => {
     await act(async () => root.render(<PropertySeams />));
 
     const titles = [...host.querySelectorAll("h3")].map((h) => h.textContent);
-    expect(titles).toEqual(["Field states", "Colour picker", "Sample sections"]);
+    expect(titles).toEqual(["Field states", "Colour picker", "Sample sections", "Inspector at 360px"]);
+    // The 360px story: en and ja, worst-case values in every axis.
+    const narrow = [...host.querySelectorAll(".prop-seams__narrow")];
+    expect(narrow).toHaveLength(2);
+    for (const panel of narrow) {
+      const values = [...panel.querySelectorAll<HTMLInputElement>(".scrub-field__input")].map((input) => input.value);
+      expect(values.filter((value) => value === "-12.345")).toHaveLength(3);
+    }
     // Header row + one row per field kind.
     expect(host.querySelectorAll(".prop-seams__matrix-row")).toHaveLength(10);
     expect(host.querySelectorAll(".scrub-field.is-scrubbing").length).toBeGreaterThan(0);
