@@ -2,7 +2,8 @@
  * DCC-style shell layout:
  *
  *   ┌────────────────────────────────────────────┐
- *   │ Menu Bar (plain DOM, fixed height)         │
+ *   │ Menu Bar = title bar (40px; drag region,   │
+ *   │ caption buttons on Windows)                │
  *   ├──────────────────────────────────────────────┤
  *   │ dockview (fills the rest — Outliner/         │
  *   │ Viewport/Inspector/Timeline are dock panels, │
@@ -12,11 +13,10 @@
  *
  * dockview's own stylesheet (dockview/dist/styles/dockview.css) paints an
  * opaque background on every group (`.dv-groupview`), which would hide the
- * native wgpu render behind the viewport panel. We neutralize that globally
- * within `.dockview-shell` and instead paint the opaque background ourselves
- * on each non-viewport panel's content wrapper (`.dock-panel-content`) — see
- * the ViewportHost section below for why the viewport panel is left
- * transparent instead.
+ * native wgpu render behind the viewport panel. styles/adapters/dockview.css
+ * neutralizes that (and holds every other dockview rule) and paints the
+ * opaque background on each non-viewport panel's content wrapper
+ * (`.dock-panel-content`) instead, leaving the viewport panel transparent.
  */
 
 .app-shell {

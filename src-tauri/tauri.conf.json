@@ -13,10 +13,12 @@
     "macOSPrivateApi": true,
     "windows": [
       {
-        "title": "tauri3d PoC",
+        "title": "Tauri3D",
         "width": 1280,
         "height": 800,
-        "transparent": true
+        "transparent": true,
+        "decorations": false,
+        "shadow": true
       }
     ],
     "security": {

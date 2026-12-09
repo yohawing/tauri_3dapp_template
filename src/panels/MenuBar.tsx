@@ -1,43 +1,49 @@
-import { useEffect, useRef, useState } from "react";
+import { useMemo, type ReactNode } from "react";
 import {
   actionById,
   shortcutLabel,
   type EditorAction,
   type EditorActionId,
+  type ShortcutSpec,
 } from "../actions/editorActions";
+import { Menubar, type MenubarMenu } from "../components/primitives";
 import { boundedDiagnosticText } from "../console/contracts";
+import { useT } from "../i18n";
 
 interface MenuBarProps {
+  /**
+   * The editor actions the menus are built from. Their `label`s are shown as
+   * given, so a host translates them where it builds the actions (App.tsx
+   * does, from the `menu` dictionary).
+   */
   actions: readonly EditorAction[];
   backendLabel: string;
+  /** The open document's name, shown right of the drag spacer. */
   documentLabel: string;
   isMac: boolean;
   /**
    * The app-name text drawn in the bar itself (left of the File/View
-   * triggers). Defaults to `"Tauri3D"` (unchanged behavior) — this was a
-   * hardcoded literal until this prop existed, so a host whose own name
-   * isn't "Tauri3D" (e.g. yw-retarget-web) had no way to show its own brand
-   * here; `documentLabel` doesn't cover this, it's only ever used as the
-   * element's hover `title`.
+   * triggers). Defaults to `"Tauri3D"` — a host whose own name isn't
+   * "Tauri3D" (e.g. yw-retarget-web) passes its own brand here.
    */
   brand?: string;
   /**
    * Whether to draw the "Renderer" menu, its always-visible Native/Canvas
-   * toggle, and the `backendLabel` sr-only text. Defaults to `true`
-   * (unchanged behavior): this template's own host has a real native wgpu
-   * backend alongside the Canvas/three.js fallback, so the toggle is a live
-   * control there (see `App.tsx`'s `backendLabel` prop, which reflects
-   * `viewportMode`/`rendererStatus`). Pass `false` for a host that only ever
-   * renders one way (e.g. yw-retarget-web, which is Canvas/three.js-only —
-   * no native backend exists to switch to, so a disabled "Native (n/a)" /
-   * permanently-checked "Canvas" pair reads as dead chrome rather than a
-   * control, and `actions` doesn't need `renderer.native`/`renderer.canvas`
-   * entries at all when this is `false`).
+   * toggle, and the `backendLabel` sr-only text. Defaults to `true`: this
+   * template's own host has a real native wgpu backend alongside the
+   * Canvas/three.js fallback. Pass `false` for a host that only ever renders
+   * one way (e.g. yw-retarget-web, which is Canvas/three.js-only); `actions`
+   * then needs no `renderer.native`/`renderer.canvas` entries.
    */
   showRendererMenu?: boolean;
+  /**
+   * Window caption buttons drawn flush right (the Windows title bar). The
+   * bar itself stays free of Tauri: the host passes `<WindowControls />`
+   * from `src/shell`, or nothing (macOS keeps native decorations; a browser
+   * host has no window to control).
+   */
+  windowControls?: ReactNode;
 }
-
-type OpenMenu = "file" | "view" | "renderer" | null;
 
 const FILE_ACTIONS: readonly EditorActionId[] = [
   "file.new",
@@ -55,7 +61,7 @@ const VIEW_ACTIONS: readonly EditorActionId[] = [
 ];
 const RENDERER_ACTIONS: readonly EditorActionId[] = ["renderer.native", "renderer.canvas"];
 
-function reportMenuActionError(actionId: EditorActionId, error: unknown): void {
+function reportMenuActionError(actionId: string, error: unknown): void {
   const message = `Menu action ${actionId} failed: ${boundedDiagnosticText(error)}`;
   try {
     console.error(`[MenuBar] ${message}`);
@@ -83,6 +89,13 @@ export function runEditorActionSafely(action: EditorAction): Promise<void> {
   }
 }
 
+/**
+ * The 40px title bar: wordmark · menus · drag spacer · document name ·
+ * Native/Canvas · window controls. Every non-interactive part carries
+ * `data-tauri-drag-region`, so dragging (and double-click maximize) works on
+ * an undecorated window; buttons never do. Menu keyboard handling (arrows,
+ * Home/End, Esc back to the trigger) comes from the `Menubar` primitive.
+ */
 export function MenuBar({
   actions,
   backendLabel,
@@ -90,171 +103,49 @@ export function MenuBar({
   isMac,
   brand = "Tauri3D",
   showRendererMenu = true,
+  windowControls,
 }: MenuBarProps) {
-  const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
-  const rootRef = useRef<HTMLElement>(null);
-  const triggerRefs = useRef<Record<Exclude<OpenMenu, null>, HTMLButtonElement | null>>({
-    file: null,
-    view: null,
-    renderer: null,
-  });
-  const itemRefs = useRef<Record<Exclude<OpenMenu, null>, Array<HTMLButtonElement | null>>>({
-    file: [],
-    view: [],
-    renderer: [],
-  });
-  const initialFocusRef = useRef<Record<Exclude<OpenMenu, null>, number>>({
-    file: 0,
-    view: 0,
-    renderer: 0,
-  });
+  const t = useT("menu");
 
-  const focusTrigger = (menu: Exclude<OpenMenu, null>) => {
-    triggerRefs.current[menu]?.focus();
-  };
-
-  const focusMenuItem = (menu: Exclude<OpenMenu, null>, index: number) => {
-    const items = itemRefs.current[menu];
-    if (items.length === 0) return;
-    for (let offset = 0; offset < items.length; offset += 1) {
-      const next = (index + offset + items.length) % items.length;
-      const item = items[next];
-      if (item) {
-        item.focus();
-        return;
-      }
-    }
-  };
-
-  useEffect(() => {
-    if (!import.meta.env.VITE_FILE_MENU_SELF_TEST) return;
-    const timer = window.setTimeout(() => setOpenMenu("file"), 1200);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    if (!openMenu) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpenMenu(null);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        focusTrigger(openMenu);
-        setOpenMenu(null);
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [openMenu]);
-
-  useEffect(() => {
-    if (openMenu) focusMenuItem(openMenu, initialFocusRef.current[openMenu]);
-  }, [openMenu]);
-
-  const renderMenu = (menu: Exclude<OpenMenu, null>, ids: readonly EditorActionId[]) => (
-    <div className="menu-bar__menu">
-      <button
-        id={`menu-trigger-${menu}`}
-        ref={(element) => {
-          triggerRefs.current[menu] = element;
-        }}
-        type="button"
-        className={`menu-bar__trigger${openMenu === menu ? " menu-bar__trigger--open" : ""}`}
-        aria-haspopup="menu"
-        aria-expanded={openMenu === menu}
-        aria-controls={`menu-popup-${menu}`}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-            event.preventDefault();
-            initialFocusRef.current[menu] = event.key === "ArrowUp" ? -1 : 0;
-            setOpenMenu(menu);
-          }
-        }}
-        onClick={() => {
-          initialFocusRef.current[menu] = 0;
-          setOpenMenu((current) => (current === menu ? null : menu));
-        }}
-      >
-        {menu === "file" ? "File" : menu === "view" ? "View" : "Renderer"}
-      </button>
-      {openMenu === menu && (
-        <div
-          id={`menu-popup-${menu}`}
-          className="menu-popup"
-          role="menu"
-          aria-labelledby={`menu-trigger-${menu}`}
-        >
-          {ids.map((id, index) => {
-            const action = actionById(actions, id);
-            return (
-              <button
-                key={id}
-                ref={(element) => {
-                  itemRefs.current[menu][index] = action.enabled ? element : null;
-                }}
-                type="button"
-                role="menuitem"
-                className="menu-popup__item"
-                disabled={!action.enabled}
-                onKeyDown={(event) => {
-                  if (event.key === "ArrowDown") {
-                    event.preventDefault();
-                    focusMenuItem(menu, index + 1);
-                  } else if (event.key === "ArrowUp") {
-                    event.preventDefault();
-                    focusMenuItem(menu, index - 1);
-                  } else if (event.key === "Home") {
-                    event.preventDefault();
-                    focusMenuItem(menu, 0);
-                  } else if (event.key === "End") {
-                    event.preventDefault();
-                    focusMenuItem(menu, ids.length - 1);
-                  } else if (event.key === "Escape") {
-                    event.preventDefault();
-                    focusTrigger(menu);
-                    setOpenMenu(null);
-                  }
-                }}
-                onClick={() => {
-                  void runEditorActionSafely(action);
-                  // The menu item is removed immediately below. Restore
-                  // focus for both keyboard and pointer activation so a
-                  // pointer click cannot leave focus on a detached node.
-                  focusTrigger(menu);
-                  setOpenMenu(null);
-                }}
-              >
-                <span className="menu-popup__check" aria-hidden="true">
-                  {action.checked ? "●" : ""}
-                </span>
-                <span>{action.label}</span>
-                <span className="menu-popup__shortcut">
-                  {action.shortcut ? shortcutLabel(action.shortcut, isMac) : ""}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
+  const menus = useMemo<MenubarMenu<ShortcutSpec>[]>(() => {
+    const items = (ids: readonly EditorActionId[]) => ids.map((id) => {
+      const action = actionById(actions, id);
+      return {
+        id,
+        label: action.label,
+        shortcut: action.shortcut,
+        enabled: action.enabled,
+        checked: action.checked,
+        run: action.run,
+      };
+    });
+    const list: MenubarMenu<ShortcutSpec>[] = [
+      { id: "file", label: t.file, items: items(FILE_ACTIONS) },
+      { id: "view", label: t.view, items: items(VIEW_ACTIONS) },
+    ];
+    if (showRendererMenu) list.push({ id: "renderer", label: t.renderer, items: items(RENDERER_ACTIONS) });
+    return list;
+  }, [actions, showRendererMenu, t]);
 
   return (
-    <nav ref={rootRef} className="menu-bar" aria-label="Application menu">
-      <span className="menu-bar__title" title={documentLabel}>{brand}</span>
-      {renderMenu("file", FILE_ACTIONS)}
-      {renderMenu("view", VIEW_ACTIONS)}
-      {showRendererMenu && renderMenu("renderer", RENDERER_ACTIONS)}
+    <header
+      className={`menu-bar${windowControls ? " menu-bar--with-window-controls" : ""}`}
+      data-tauri-drag-region
+    >
+      <span className="menu-bar__title" data-tauri-drag-region>{brand}</span>
+      <Menubar
+        className="menu-bar__menus"
+        ariaLabel={t.applicationMenu}
+        menus={menus}
+        formatShortcut={(shortcut) => shortcutLabel(shortcut, isMac)}
+        onActionError={reportMenuActionError}
+      />
+      <div className="menu-bar__spacer" data-tauri-drag-region />
+      <span className="menu-bar__document" data-tauri-drag-region>{documentLabel}</span>
       {showRendererMenu && (
-        <div className="menu-bar__renderer-toggle" role="group" aria-label="Renderer backend">
+        <div className="menu-bar__renderer-toggle" role="group" aria-label={t.rendererBackend}>
           {RENDERER_ACTIONS.map((id) => {
             const action = actionById(actions, id);
-            const label = id === "renderer.native" ? "Native" : "Canvas";
             return (
               <button
                 key={id}
@@ -264,13 +155,14 @@ export function MenuBar({
                 disabled={!action.enabled}
                 onClick={() => { void runEditorActionSafely(action); }}
               >
-                {label}
+                {id === "renderer.native" ? t.native : t.canvas}
               </button>
             );
           })}
         </div>
       )}
-      {showRendererMenu && <span className="sr-only">Backend: {backendLabel}</span>}
-    </nav>
+      {showRendererMenu && <span className="sr-only">{t.backend(backendLabel)}</span>}
+      {windowControls}
+    </header>
   );
 }

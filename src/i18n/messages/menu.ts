@@ -3,7 +3,7 @@ const en = {
   file: "File",
   view: "View",
   renderer: "Renderer",
-  newScene: "New",
+  newScene: "New Scene",
   open: "Open…",
   importAsset: "Import Asset…",
   save: "Save",

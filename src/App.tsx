@@ -3,7 +3,6 @@ import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
   DockviewReact,
-  themeAbyss,
   type DockviewApi,
   type DockviewIDisposable,
   type DockviewReadyEvent,
@@ -64,11 +63,13 @@ import {
   type RendererStatus,
 } from "./viewport/rendererStatus";
 import { buildDefaultLayout } from "./shell/layout";
+import { dockTheme } from "./shell/dockTheme";
+import { WindowControls } from "./shell/WindowControls";
 import { useSceneFileController } from "./scene/useSceneFileController";
 import { createSelfTestTimerBag, type SelfTestTimerBag } from "./selfTestTimers";
 import { focusLazyPanelHost, LazyPanelBoundary } from "./components/LazyPanelBoundary";
 import { redoSceneTransform, undoSceneTransform } from "./scene/adapters/sceneProjectionDataSource";
-import { I18nProvider, resolveLocale } from "./i18n";
+import { I18nProvider, messagesFor, resolveLocale } from "./i18n";
 
 let backendSelfTestHasRun = false;
 let dockSelfTestHasRun = false;
@@ -259,7 +260,7 @@ const DOCK_COMPONENTS: Record<string, React.FunctionComponent<IDockviewPanelProp
     <div className="dock-panel-content dock-panel-content--viewport">
       <ViewportHost
         mode={(props.params.mode as ViewportMode) ?? "native"}
-        showDebugOverlay={(props.params.showDebugOverlay as boolean | undefined) ?? true}
+        showDebugOverlay={(props.params.showDebugOverlay as boolean | undefined) ?? false}
         fallbackReason={(props.params.fallbackReason as string | null | undefined) ?? null}
         recoveryHint={(props.params.recoveryHint as string | null | undefined) ?? null}
         displayMode={(props.params.displayMode as "lit" | "wireframe" | undefined) ?? "lit"}
@@ -328,6 +329,10 @@ function App() {
     requestViewportRemeasure();
   }, [settings.ui.scale]);
   const locale = resolveLocale(settings.ui.language);
+  // App renders the I18nProvider itself, so it reads its own dictionaries
+  // directly rather than through useT (which would see the default, en).
+  const menuText = messagesFor("menu", locale);
+  const shellText = messagesFor("shell", locale);
   // `:root:lang(ja)` in tokens.css switches the Japanese typography, so the
   // document language must follow the resolved locale, not the raw setting.
   useLayoutEffect(() => {
@@ -827,55 +832,55 @@ function App() {
     () => [
       {
         id: "file.new",
-        label: "New",
+        label: menuText.newScene,
         shortcut: { code: "KeyN", primary: true },
         enabled: !sceneFileBusy,
         run: onNewScene,
       },
       {
         id: "file.open",
-        label: "Open…",
+        label: menuText.open,
         shortcut: { code: "KeyO", primary: true },
         enabled: !sceneFileBusy,
         run: onOpenScene,
       },
       {
         id: "file.import",
-        label: "Import Asset…",
+        label: menuText.importAsset,
         enabled: !sceneFileBusy,
         run: onImportAsset,
       },
       {
         id: "file.save",
-        label: "Save",
+        label: menuText.save,
         shortcut: { code: "KeyS", primary: true },
         enabled: !sceneFileBusy && sceneFileStatus.canSave,
         run: onSaveScene,
       },
       {
         id: "file.saveAs",
-        label: "Save As…",
+        label: menuText.saveAs,
         shortcut: { code: "KeyS", primary: true, shift: true },
         enabled: !sceneFileBusy && sceneFileStatus.hasDocument,
         run: onSaveSceneAs,
       },
       {
         id: "edit.undoTransform",
-        label: "Undo Transform",
+        label: menuText.undoTransform,
         shortcut: { code: "KeyZ", primary: true },
         enabled: viewportMode === "native",
         run: undoSceneTransform,
       },
       {
         id: "edit.redoTransform",
-        label: "Redo Transform",
+        label: menuText.redoTransform,
         shortcut: { code: "KeyY", primary: true },
         enabled: viewportMode === "native",
         run: redoSceneTransform,
       },
       {
         id: "renderer.native",
-        label: "Native",
+        label: menuText.native,
         shortcut: { code: "Digit1", primary: true },
         enabled: rendererStatus.nativeAvailable,
         checked: viewportMode === "native",
@@ -883,7 +888,7 @@ function App() {
       },
       {
         id: "renderer.canvas",
-        label: "Canvas",
+        label: menuText.canvas,
         shortcut: { code: "Digit2", primary: true },
         enabled: true,
         checked: viewportMode === "canvas",
@@ -891,7 +896,7 @@ function App() {
       },
       {
         id: "view.inspector.toggle",
-        label: inspectorVisible ? "Hide Inspector" : "Show Inspector",
+        label: inspectorVisible ? menuText.hideInspector : menuText.showInspector,
         shortcut: { code: "KeyI", primary: true },
         enabled: true,
         checked: inspectorVisible,
@@ -899,20 +904,20 @@ function App() {
       },
       {
         id: "view.console.toggle",
-        label: `${consoleVisible ? "Hide" : "Show"} Console${consoleErrorCount > 0 ? ` • ${consoleErrorCount}` : ""}`,
+        label: menuText.toggleConsole(consoleVisible, consoleErrorCount),
         enabled: true,
         checked: consoleVisible,
         run: () => setConsoleVisible((visible) => !visible),
       },
       {
         id: "view.settings.open",
-        label: "Settings…",
+        label: menuText.settings,
         enabled: true,
         run: () => setSettingsOpen(true),
       },
       {
         id: "view.layout.reset",
-        label: "Reset Layout",
+        label: menuText.resetLayout,
         shortcut: { code: "Digit0", primary: true, shift: true },
         enabled: true,
         run: onResetLayout,
@@ -922,6 +927,7 @@ function App() {
       inspectorVisible,
       consoleVisible,
       consoleErrorCount,
+      menuText,
       onNewScene,
       onOpenScene,
       onImportAsset,
@@ -1291,28 +1297,24 @@ function App() {
         actions={actions}
         backendLabel={
           viewportMode === "native"
-            ? "Native wgpu"
+            ? shellText.nativeBackend
             : rendererStatus.nativeAvailable
-              ? "Canvas (three.js)"
-              : "Canvas fallback"
+              ? shellText.canvasBackend
+              : shellText.canvasFallback
         }
         documentLabel={sceneFileStatus.displayName}
         isMac={isMac}
+        // macOS keeps its native traffic lights (tauri.macos.conf.json).
+        windowControls={isMac ? undefined : <WindowControls />}
       />
       <ConsoleStoreContext.Provider value={consoleStore}>
       <div className="dockview-shell">
-        {/* themeAbyss is kept deliberately even though App.css nulls out its
-            headline feature (`--dv-group-view-background-color`, painted on
-            .dv-dockview/.dv-groupview/.dv-resize-container) to preserve the
-            viewport hole. It still supplies every other themed value dockview
-            reads — sash/splitter color, context menu, watermark — so the dock
-            chrome that remains (now just sashes, since the tab bar is hidden
-            and dnd is off, below) stays readable and matches the rest of the
-            (dark) app UI. Swapping to a plainer base theme would only save
-            deleting one CSS custom property we already override; it wouldn't
-            remove any risk, so themeAbyss stays. */}
+        {/* dockTheme (dockview-theme-t3) maps every --dv-* variable to design
+            tokens in styles/adapters/dockview.css: transparent group content
+            for the viewport hole, hairline separators, mint only on a dragged
+            sash or a drop target. */}
         <DockviewReact
-          theme={themeAbyss}
+          theme={dockTheme}
           components={DOCK_COMPONENTS}
           onReady={onReady}
           // No tab bar means no drag handle, but stray drop-target overlays /
