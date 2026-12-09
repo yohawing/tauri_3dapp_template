@@ -1,0 +1,113 @@
+.prim-seams {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  padding: var(--space-6);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.prim-seams__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.prim-seams__title {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+}
+
+.prim-seams__note,
+.prim-seams__copy {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--font-size-caption);
+  line-height: var(--leading-multiline);
+}
+
+.prim-seams__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.prim-seams__bar {
+  display: flex;
+  align-items: center;
+  height: var(--toolbar-height);
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--ground);
+}
+
+/* Story-only stand-in for the in-house Button (not in this workstream). */
+.prim-seams__button {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-height);
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--layer-1);
+  box-shadow: var(--rim);
+  color: var(--ink);
+  font-size: var(--font-size-label);
+  cursor: pointer;
+  outline: none;
+}
+
+.prim-seams__button:hover {
+  background: var(--layer-2);
+}
+
+.prim-seams__button:active,
+.prim-seams__button[data-popup-open] {
+  background: var(--layer-3);
+}
+
+.prim-seams__button:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.prim-seams__context {
+  display: grid;
+  place-items: center;
+  width: 12rem;
+  height: 4rem;
+  border-radius: var(--radius-md);
+  background: var(--raised);
+  box-shadow: var(--rim);
+  color: var(--ink-3);
+  font-size: var(--font-size-caption);
+}
+
+.prim-seams__boundary {
+  position: relative;
+  height: 10rem;
+  border-radius: var(--radius-md);
+  background: var(--viewport-bg);
+  box-shadow: var(--rim);
+  overflow: hidden;
+}
+
+.prim-seams__edge {
+  position: absolute;
+  right: var(--space-4);
+  bottom: var(--space-4);
+}
+
+.prim-seams__form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+
+.prim-seams__label {
+  color: var(--ink-3);
+  font-size: var(--font-size-caption);
+}
