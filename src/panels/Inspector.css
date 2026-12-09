@@ -389,16 +389,21 @@
   padding-left: 1.125rem;
 }
 
-/* Four components (quaternions) share the row with one more cell: tighten
-   the padding and step the digits down so "0.000" still fits a 320px pane. */
-.inspector-pane .tp-pndtxtv:has(> .tp-pndtxtv_a:nth-child(4)) .tp-txtv_i {
-  padding-right: var(--space-2);
-  padding-left: 0.875rem;
-  font-size: var(--font-size-caption);
+/* Four components (quaternions) do not fit one row of a narrow dock pane,
+   so they wrap to a 2x2 grid: X Y / Z W, each cell as wide as a Vector3 pair. */
+.inspector-pane .tp-pndtxtv:has(> .tp-pndtxtv_a:nth-child(4)) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
 }
 
-.inspector-pane .tp-pndtxtv:has(> .tp-pndtxtv_a:nth-child(4)) .tp-pndtxtv_a::before {
-  left: var(--space-2);
+.inspector-pane .tp-pndtxtv:has(> .tp-pndtxtv_a:nth-child(4)) .tp-pndtxtv_a {
+  margin: 0;
+}
+
+.inspector-pane .tp-lblv:has(.tp-pndtxtv_a:nth-child(4)) {
+  height: auto;
+  padding-block: var(--space-1);
 }
 
 .inspector-pane .tp-pndtxtv .tp-txtv_k::before {
