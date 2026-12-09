@@ -1368,9 +1368,7 @@ impl Renderer {
                 let base = match handle.kind {
                     ManipulatorHandleKind::ViewRotate => ds_color(MANIPULATOR_VIEW_RING_HEX, 1.0),
                     ManipulatorHandleKind::Plane(first, second) => {
-                        let a = colors[first.min(2)];
-                        let b = colors[second.min(2)];
-                        Color::new((a.r + b.r) * 0.5, (a.g + b.g) * 0.5, (a.b + b.b) * 0.5, 1.0)
+                        plane_handle_color(first, second)
                     }
                     ManipulatorHandleKind::Center | ManipulatorHandleKind::UniformScale => {
                         ds_color(MANIPULATOR_CENTER_HEX, 1.0)
@@ -2995,6 +2993,14 @@ fn axis_color(axis: usize) -> Color {
         _ => Z_AXIS_HEX,
     };
     ds_color(hex, 1.0)
+}
+
+/// A translate plane handle takes the colour of the axis normal to its plane
+/// (XY = Z blue, YZ = X red, ZX = Y green), the convention of Blender, Maya
+/// and Unity, so the square reads as "move along everything but this axis".
+/// Opaque, like the axis handles.
+fn plane_handle_color(first: usize, second: usize) -> Color {
+    axis_color(3 - first.min(2) - second.min(2))
 }
 
 fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
@@ -5523,6 +5529,22 @@ mod tests {
         }
         // Spot-check the decode itself: sRGB 0x80 is ~0.22 linear.
         assert!((ds_color(0x808080, 1.0).r - 0.2195).abs() < 0.001);
+
+        // Plane handles use the normal axis's token colour, either order.
+        for ((first, second), normal_hex) in [
+            ((0, 1), Z_AXIS_HEX),
+            ((1, 2), X_AXIS_HEX),
+            ((2, 0), Y_AXIS_HEX),
+            ((1, 0), Z_AXIS_HEX),
+        ] {
+            let color = plane_handle_color(first, second);
+            let expected = ds_color(normal_hex, 1.0);
+            assert_eq!(
+                (color.r, color.g, color.b, color.a),
+                (expected.r, expected.g, expected.b, expected.a),
+                "plane ({first}, {second})"
+            );
+        }
     }
 
     #[test]
