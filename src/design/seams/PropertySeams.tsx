@@ -1,0 +1,313 @@
+import { useState, type ReactNode } from "react";
+import { AxisField, ScrubField, type ScrubPreviewState } from "../../components/controls/ScrubField";
+import { Toggle } from "../../components/controls/Toggle";
+import { Select } from "../../components/primitives";
+import {
+  ColorField,
+  ColorPicker,
+  EulerField,
+  PropertyPanel,
+  PropertyRow,
+  PropertySection,
+  ScalarField,
+  SchemaPropertyPanel,
+  TextValue,
+  eulerToQuaternion,
+  rgbToHex,
+  type PropertyGroup,
+} from "../../components/property";
+import "./PropertySeams.css";
+
+/*
+ * Property panel sheet (Seams catalog): every field kind in its rest / hover /
+ * scrubbing / editing / disabled / error states, the colour picker body, and
+ * sample Transform and Material sections (EN and JA). Fixed fixtures; pointer
+ * states are drawn with `previewState`. Not wired into the page until Phase 3
+ * adds the Seams section to ShellComponentsPage.
+ */
+
+type StateColumn = "rest" | "hover" | "scrubbing" | "editing" | "disabled" | "error";
+
+const COLUMNS: StateColumn[] = ["rest", "hover", "scrubbing", "editing", "disabled", "error"];
+
+interface CellOptions {
+  preview?: ScrubPreviewState;
+  disabled: boolean;
+}
+
+interface FieldSpecimen {
+  name: string;
+  /** Columns this kind has no look for render a dash. */
+  supports: StateColumn[];
+  render: (options: CellOptions) => ReactNode;
+}
+
+const noop = () => {};
+// Scene data, not chrome: built from channels so no colour literal is needed.
+const CLAY = rgbToHex([185 / 255, 194 / 255, 189 / 255]);
+const WARM = rgbToHex([1, 0.72, 0.42]);
+const ROTATION = eulerToQuaternion([15, -30, 90]);
+const ALL: StateColumn[] = COLUMNS;
+const NO_POINTER: StateColumn[] = ["rest", "hover", "disabled", "error"];
+const STATIC: StateColumn[] = ["rest", "disabled", "error"];
+
+const LIGHT_TYPES = [
+  { value: "directional", label: "Directional" },
+  { value: "point", label: "Point" },
+  { value: "spot", label: "Spot" },
+];
+
+const SPECIMENS: FieldSpecimen[] = [
+  {
+    name: "Vector3",
+    supports: ALL,
+    render: ({ preview, disabled }) => (
+      <AxisField value={[1.25, 0, -3.5]} onChange={noop} unit="m" label="Position" disabled={disabled} previewState={preview} />
+    ),
+  },
+  {
+    name: "Euler",
+    supports: ALL,
+    render: ({ preview, disabled }) => (
+      <EulerField value={ROTATION} onChange={noop} label="Rotation" disabled={disabled} previewState={preview} />
+    ),
+  },
+  {
+    name: "Number",
+    supports: ALL,
+    render: ({ preview, disabled }) => (
+      <ScrubField value={45} onChange={noop} unit="°" decimals={1} aria-label="FOV" disabled={disabled} previewState={preview} />
+    ),
+  },
+  {
+    name: "Scalar",
+    supports: ALL,
+    render: ({ preview, disabled }) => (
+      <ScalarField value={0.5} onChange={noop} min={0} max={1} aria-label="Roughness" disabled={disabled} previewState={preview} />
+    ),
+  },
+  {
+    name: "Color",
+    supports: ["rest", "hover", "editing", "disabled", "error"],
+    render: ({ preview, disabled }) => (
+      <ColorField value={CLAY} onChange={noop} aria-label="Color" disabled={disabled} previewState={preview} />
+    ),
+  },
+  {
+    name: "Switch",
+    supports: NO_POINTER,
+    render: ({ preview, disabled }) => (
+      <span className="prop-seams__pair">
+        <Toggle checked onChange={noop} aria-label="Enabled" disabled={disabled} previewState={preview === "hover" ? "hover" : undefined} />
+        <Toggle checked={false} onChange={noop} aria-label="Disabled" disabled={disabled} previewState={preview === "hover" ? "hover" : undefined} />
+      </span>
+    ),
+  },
+  {
+    name: "Checkbox",
+    supports: NO_POINTER,
+    render: ({ preview, disabled }) => (
+      <span className="prop-seams__pair">
+        <Toggle variant="checkbox" checked onChange={noop} aria-label="On" disabled={disabled} previewState={preview === "hover" ? "hover" : undefined} />
+        <Toggle variant="checkbox" checked={false} onChange={noop} aria-label="Off" disabled={disabled} previewState={preview === "hover" ? "hover" : undefined} />
+      </span>
+    ),
+  },
+  {
+    name: "Select",
+    supports: STATIC,
+    render: ({ disabled }) => (
+      <Select value="directional" onValueChange={noop} options={LIGHT_TYPES} ariaLabel="Type" size="sm" disabled={disabled} />
+    ),
+  },
+  {
+    name: "Text",
+    supports: STATIC,
+    render: () => <TextValue mono>node-0042</TextValue>,
+  },
+];
+
+function StateCell({ specimen, column }: { specimen: FieldSpecimen; column: StateColumn }) {
+  if (!specimen.supports.includes(column)) {
+    return <span className="prop-seams__na" aria-hidden="true">—</span>;
+  }
+  const preview = column === "hover" || column === "scrubbing" || column === "editing" ? column : undefined;
+  const field = specimen.render({ preview, disabled: column === "disabled" });
+  if (column !== "error") return <>{field}</>;
+  return (
+    <PropertyPanel className="prop-seams__error-panel">
+      <PropertyRow label={specimen.name} error="Value rejected by the host">{field}</PropertyRow>
+    </PropertyPanel>
+  );
+}
+
+function StateMatrix() {
+  return (
+    <div className="prop-seams__matrix" role="table" aria-label="Field states">
+      <div className="prop-seams__matrix-row" role="row">
+        <span role="columnheader" className="prop-seams__head">kind</span>
+        {COLUMNS.map((column) => (
+          <span key={column} role="columnheader" className="prop-seams__head">{column}</span>
+        ))}
+      </div>
+      {SPECIMENS.map((specimen) => (
+        <div key={specimen.name} className="prop-seams__matrix-row" role="row">
+          <span role="rowheader" className="prop-seams__kind">{specimen.name}</span>
+          {COLUMNS.map((column) => (
+            <span key={column} role="cell" className="prop-seams__cell">
+              <StateCell specimen={specimen} column={column} />
+            </span>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+interface SampleLabels {
+  transform: string;
+  position: string;
+  rotation: string;
+  scale: string;
+  material: string;
+  color: string;
+  metallic: string;
+  roughness: string;
+  light: string;
+  type: string;
+  intensity: string;
+  enabled: string;
+  castShadows: string;
+  id: string;
+}
+
+const EN: SampleLabels = {
+  transform: "Transform",
+  position: "Position",
+  rotation: "Rotation",
+  scale: "Scale",
+  material: "Material",
+  color: "Color",
+  metallic: "Metallic",
+  roughness: "Roughness",
+  light: "Light",
+  type: "Type",
+  intensity: "Intensity",
+  enabled: "Enabled",
+  castShadows: "Cast shadows",
+  id: "Node id",
+};
+
+const JA: SampleLabels = {
+  transform: "トランスフォーム",
+  position: "位置",
+  rotation: "回転",
+  scale: "スケール",
+  material: "マテリアル",
+  color: "カラー",
+  metallic: "メタリック",
+  roughness: "ラフネス",
+  light: "ライト",
+  type: "種類",
+  intensity: "強度",
+  enabled: "有効",
+  castShadows: "影を落とす",
+  id: "ノード ID",
+};
+
+/** Transform via the composition layer, Material and Light via the schema layer, all live. */
+function SamplePanel({ labels }: { labels: SampleLabels }) {
+  const [position, setPosition] = useState<[number, number, number]>([0, 1.2, 0]);
+  const [rotation, setRotation] = useState<[number, number, number, number]>(ROTATION);
+  const [scale, setScale] = useState<[number, number, number]>([1, 1, 1]);
+  const [color, setColor] = useState(CLAY);
+  const [metallic, setMetallic] = useState(0);
+  const [roughness, setRoughness] = useState(0.5);
+  const [lightType, setLightType] = useState("directional");
+  const [lightColor, setLightColor] = useState(WARM);
+  const [intensity, setIntensity] = useState(3);
+  const [enabled, setEnabled] = useState(true);
+  const [shadows, setShadows] = useState(false);
+
+  const groups: PropertyGroup[] = [
+    {
+      id: "material",
+      title: labels.material,
+      fields: [
+        { kind: "color", key: "color", label: labels.color, value: color, onChange: setColor },
+        { kind: "scalar", key: "metallic", label: labels.metallic, value: metallic, min: 0, max: 1, onChange: setMetallic },
+        { kind: "scalar", key: "roughness", label: labels.roughness, value: roughness, min: 0, max: 1, onChange: setRoughness },
+      ],
+    },
+    {
+      id: "light",
+      title: labels.light,
+      defaultOpen: false,
+      fields: [
+        { kind: "select", key: "type", label: labels.type, value: lightType, options: LIGHT_TYPES, onChange: setLightType },
+        { kind: "color", key: "color", label: labels.color, value: lightColor, onChange: setLightColor },
+        { kind: "number", key: "intensity", label: labels.intensity, value: intensity, min: 0, step: 0.05, decimals: 2, onChange: setIntensity },
+        { kind: "boolean", key: "enabled", label: labels.enabled, value: enabled, onChange: setEnabled },
+        { kind: "boolean", key: "shadows", label: labels.castShadows, value: shadows, onChange: setShadows },
+        { kind: "text", key: "id", label: labels.id, value: "node-0042" },
+      ],
+    },
+  ];
+
+  return (
+    <div className="prop-seams__sample">
+      <PropertyPanel aria-label={labels.transform}>
+        <PropertySection title={labels.transform} count={3}>
+          <PropertyRow label={labels.position}>
+            <AxisField value={position} onChange={setPosition} unit="m" label={labels.position} />
+          </PropertyRow>
+          <PropertyRow label={labels.rotation}>
+            <EulerField value={rotation} onChange={setRotation} label={labels.rotation} />
+          </PropertyRow>
+          <PropertyRow label={labels.scale}>
+            <AxisField value={scale} onChange={setScale} label={labels.scale} />
+          </PropertyRow>
+        </PropertySection>
+      </PropertyPanel>
+      <SchemaPropertyPanel groups={groups} />
+    </div>
+  );
+}
+
+export function PropertySeams() {
+  const [pickerColor, setPickerColor] = useState(WARM);
+  return (
+    <div className="prop-seams">
+      <section className="prop-seams__section">
+        <h3 className="prop-seams__title">Field states</h3>
+        <p className="prop-seams__note">
+          Pointer states are drawn with previewState. Mint appears only while a field is live (scrubbing) or focused;
+          a switch or checkbox that is on is an ink fill.
+        </p>
+        <StateMatrix />
+      </section>
+
+      <section className="prop-seams__section">
+        <h3 className="prop-seams__title">Colour picker</h3>
+        <p className="prop-seams__note">The body of ColorField's popover, shown inline. Hex is display sRGB.</p>
+        <div className="prop-seams__picker">
+          <ColorPicker value={pickerColor} onChange={setPickerColor} />
+        </div>
+      </section>
+
+      <section className="prop-seams__section">
+        <h3 className="prop-seams__title">Sample sections</h3>
+        <div className="prop-seams__samples">
+          <div className="prop-seams__frame">
+            <span className="prop-seams__locale">en</span>
+            <SamplePanel labels={EN} />
+          </div>
+          <div className="prop-seams__frame" lang="ja">
+            <span className="prop-seams__locale">ja</span>
+            <SamplePanel labels={JA} />
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

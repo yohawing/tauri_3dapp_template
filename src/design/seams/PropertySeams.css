@@ -1,0 +1,114 @@
+/* Property panel sheet story: tokens only. */
+
+.prop-seams {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  padding: var(--space-6);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.prop-seams__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.prop-seams__title {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+}
+
+.prop-seams__note {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--font-size-caption);
+  line-height: var(--leading-multiline);
+}
+
+.prop-seams__matrix {
+  display: grid;
+  gap: var(--space-3);
+  overflow-x: auto;
+}
+
+.prop-seams__matrix-row {
+  display: grid;
+  grid-template-columns: 5.5rem repeat(6, minmax(12rem, 1fr));
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.prop-seams__head,
+.prop-seams__kind {
+  color: var(--ink-3);
+  font: var(--font-size-caption) var(--font-mono);
+}
+
+.prop-seams__kind {
+  color: var(--ink-2);
+}
+
+.prop-seams__cell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.prop-seams__cell > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.prop-seams__cell > .prop-seams__pair,
+.prop-seams__cell > .prop-seams__na {
+  flex: 0 1 auto;
+}
+
+.prop-seams__pair {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.prop-seams__na {
+  color: var(--ink-4);
+  font: var(--font-size-caption) var(--font-mono);
+}
+
+.prop-seams__error-panel {
+  --property-label-width: 4.5rem;
+}
+
+.prop-seams__picker {
+  align-self: flex-start;
+  border-radius: var(--radius-md);
+  background: var(--popover);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+.prop-seams__samples {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 22rem));
+  gap: var(--space-6);
+}
+
+.prop-seams__frame {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.prop-seams__locale {
+  color: var(--ink-3);
+  font: var(--font-size-caption) var(--font-mono);
+}
+
+.prop-seams__sample {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
