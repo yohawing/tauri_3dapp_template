@@ -1,13 +1,20 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import devtoolsJson from "vite-plugin-devtools-json";
 import { configDefaults } from "vitest/config";
 
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
 export default defineConfig(async () => ({
-  plugins: [react()],
+  // devtoolsJson serves /.well-known/appspecific/com.chrome.devtools.json so
+  // Chrome DevTools Workspaces can map served CSS back to the repo and save
+  // Elements-panel edits into the source files (dev server only).
+  plugins: [react(), devtoolsJson()],
+  css: {
+    devSourcemap: true,
+  },
   test: {
     exclude: [...configDefaults.exclude, "vendor/**"],
   },
