@@ -1,190 +1,51 @@
 /* ---------- Settings modal ---------- */
-/* A popover plane (radius-lg) over a dimmed ground; section titles are ink
- * sentence-case headings and Close is the primary ink button. */
+/* The frame (popover plane, backdrop, title, close button) is the Dialog
+ * primitive. This file only lays out the sections: sentence-case ink
+ * headings, label-left / control-right rows, hairline between sections. */
 
-.settings-modal__backdrop {
-  position: fixed;
-  z-index: 3000;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: color-mix(in srgb, var(--ground) 72%, transparent);
-}
-
-.settings-modal {
-  width: min(440px, calc(100vw - 32px));
-  color: var(--ink);
-  background: var(--popover);
-  border-radius: var(--radius-lg);
-  box-shadow: inset 0 0 0 1px var(--hairline-strong), var(--shadow-popover);
-  font-family: var(--font-sans);
+/* Same layer as floating primitives, so a Select list opened from inside the
+ * dialog (portalled later in the DOM) stacks above the plane. */
+.prim-dialog.settings-modal {
+  z-index: 1000;
+  width: min(27.5rem, calc(100vw - var(--space-8)));
   user-select: text;
 }
 
-.settings-modal__header,
-.settings-modal__footer {
-  display: flex;
-  align-items: center;
-  padding: var(--space-5) var(--space-6);
-}
-
-.settings-modal__header {
-  justify-content: space-between;
-  border-bottom: 1px solid var(--hairline);
-}
-
-.settings-modal__title,
-.settings-modal__section-title {
-  margin: 0;
-  color: var(--ink);
-}
-
-.settings-modal__title {
-  font-size: var(--font-size-heading);
-  font-weight: 600;
-}
-
-.settings-modal__section-title {
-  font-size: var(--font-size-body);
-  font-weight: 600;
-}
-
-.settings-modal__close {
-  display: grid;
-  place-items: center;
-  width: var(--control-height);
-  height: var(--control-height);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-pill);
-  color: var(--ink-2);
-  background: transparent;
-  font-size: var(--font-size-title);
-  line-height: 1;
-  cursor: pointer;
-}
-
-.settings-modal__close:hover {
-  color: var(--ink);
-  background: var(--layer-2);
-}
-
-.settings-modal__body { padding: var(--space-2) var(--space-6) var(--space-4); }
 .settings-modal__section { padding: var(--space-5) 0; }
+.settings-modal__section:first-child { padding-top: 0; }
+.settings-modal__section:last-child { padding-bottom: 0; }
 .settings-modal__section + .settings-modal__section { border-top: 1px solid var(--hairline); }
 
-.settings-modal__field,
-.settings-modal__checkbox-row {
+.settings-modal__section-title {
+  margin: 0 0 var(--space-2);
+  color: var(--ink);
+  font-size: var(--font-size-body);
+  font-weight: 500;
+}
+
+.settings-modal__field {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-6);
-  margin-top: var(--space-5);
+  min-height: var(--control-height);
+  margin-top: var(--space-3);
+}
+
+.settings-modal__label {
+  min-width: 0;
   color: var(--ink-2);
   font-size: var(--font-size-body);
 }
 
-.settings-modal__checkbox-row {
-  justify-content: flex-start;
-  gap: var(--space-4);
+.settings-modal .settings-modal__select {
+  flex: none;
+  min-width: 8.125rem;
 }
 
-/* Select pill. */
-.settings-modal__select {
-  appearance: none;
-  min-width: 130px;
-  height: var(--control-height-sm);
-  padding: 0 1.625rem 0 var(--space-4);
-  border: 0;
-  border-radius: var(--radius-pill);
-  outline: none;
-  color: var(--ink);
-  background-color: var(--layer-1);
-  background-image:
-    linear-gradient(45deg, transparent 50%, var(--ink-3) 50%),
-    linear-gradient(135deg, var(--ink-3) 50%, transparent 50%);
-  background-position:
-    calc(100% - 0.875rem) 52%,
-    calc(100% - 0.625rem) 52%;
-  background-size: 0.25rem 0.25rem;
-  background-repeat: no-repeat;
-  box-shadow: var(--rim);
-  font-size: var(--font-size-label);
-  cursor: pointer;
+.settings-modal .settings-modal__toggle {
+  display: flex;
+  min-height: var(--control-height);
+  margin-top: var(--space-3);
+  color: var(--ink-2);
 }
-
-.settings-modal__select:hover {
-  background-color: var(--layer-2);
-  box-shadow: inset 0 0 0 1px var(--hairline-strong);
-}
-
-.settings-modal__select option {
-  background: var(--popover);
-  color: var(--ink);
-}
-
-/* Design-system checkbox: 14px, mint with an on-mint tick when checked. */
-.settings-modal__checkbox {
-  appearance: none;
-  display: inline-grid;
-  place-items: center;
-  flex: 0 0 0.875rem;
-  width: 0.875rem;
-  height: 0.875rem;
-  margin: 0;
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: var(--layer-1);
-  box-shadow: inset 0 0 0 1px var(--hairline-strong);
-  cursor: pointer;
-}
-
-.settings-modal__checkbox::after {
-  content: "";
-  width: 0.4375rem;
-  height: 0.25rem;
-  margin-top: -0.125rem;
-  border: solid var(--on-mint);
-  border-width: 0 0 1.5px 1.5px;
-  transform: rotate(-45deg);
-  opacity: 0;
-}
-
-.settings-modal__checkbox:checked {
-  background: var(--mint);
-  box-shadow: none;
-}
-
-.settings-modal__checkbox:checked::after {
-  opacity: 1;
-}
-
-.settings-modal__footer {
-  justify-content: flex-end;
-  border-top: 1px solid var(--hairline);
-}
-
-/* Primary button: ink fill, ground text. Never mint. */
-.settings-modal__button {
-  display: inline-flex;
-  align-items: center;
-  height: var(--control-height);
-  padding: 0 var(--space-5);
-  border: 0;
-  border-radius: var(--radius-pill);
-  color: var(--ground);
-  background: var(--ink);
-  font-size: var(--font-size-label);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.settings-modal__button:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
-
-.settings-modal__button:active:not(:disabled) {
-  filter: none;
-  background: var(--ink-2);
-}
-
