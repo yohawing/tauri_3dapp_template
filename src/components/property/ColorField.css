@@ -1,0 +1,152 @@
+/* ColorField / ColorPicker, design system v2. The swatch is the colour itself
+   inside a rim; the hex text is a field like ScrubField (layer-1 pill, typing
+   = raised face + focus ring). The picker draws the actual colours, so its
+   gradients come from TS; chrome here stays on tokens. */
+
+.color-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.color-field__swatch {
+  flex: none;
+  width: 2.25rem;
+  height: var(--control-height-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--swatch-color);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+  cursor: pointer;
+}
+
+.color-field__swatch:hover,
+.color-field[data-preview="hover"] .color-field__swatch {
+  box-shadow: inset 0 0 0 1px var(--ink-3);
+}
+
+.color-field__swatch:focus-visible,
+.color-field.is-open .color-field__swatch,
+.color-field[data-preview="scrubbing"] .color-field__swatch {
+  outline: 0;
+  box-shadow: var(--focus-ring);
+}
+
+.color-field[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.color-field[aria-disabled="true"] .color-field__swatch {
+  cursor: not-allowed;
+}
+
+.color-hex {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: var(--control-height-sm);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  outline: 0;
+  background: var(--layer-1);
+  box-shadow: var(--rim);
+  color: var(--ink);
+  font: var(--font-size-label) var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.color-hex:hover,
+.color-field[data-preview="hover"] .color-hex {
+  background: var(--layer-2);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+.color-hex:focus,
+.color-hex.is-editing {
+  background: var(--raised);
+  box-shadow: var(--focus-ring);
+}
+
+.color-hex:disabled {
+  cursor: not-allowed;
+}
+
+/* Picker (popover body) */
+
+.color-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 13rem;
+  padding: var(--space-3);
+}
+
+.color-picker__area {
+  position: relative;
+  height: 8.5rem;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--rim);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.color-picker__hue {
+  position: relative;
+  height: 0.75rem;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--rim);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.color-picker__area:focus-visible,
+.color-picker__hue:focus-visible {
+  outline: 0;
+  box-shadow: var(--focus-ring);
+}
+
+.color-picker__thumb {
+  position: absolute;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--ink), 0 0 0 2.5px var(--ground);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.color-picker__thumb--area {
+  top: var(--picker-v);
+  left: var(--picker-s);
+  background: var(--picker-color);
+}
+
+.color-picker__thumb--hue {
+  top: 50%;
+  left: var(--picker-h);
+  background: var(--picker-hue-color);
+}
+
+.color-picker__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.color-picker__preview {
+  flex: none;
+  width: 2.25rem;
+  height: var(--control-height-sm);
+  border-radius: var(--radius-pill);
+  background: var(--picker-color);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .color-hex { transition: none; }
+}

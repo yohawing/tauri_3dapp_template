@@ -1,0 +1,107 @@
+/* ScalarField, design system v2: a bounded number where the whole pill is the
+   bar. layer-3 fill over layer-1, value inside on the right. While dragging
+   the fill is mint-wash with a mint-line rim (the value is live); typing is a
+   raised face with the focus ring, like ScrubField. */
+
+.scalar-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--control-height-sm);
+  min-width: 0;
+  padding: 0 var(--space-4);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--layer-1);
+  box-shadow: var(--rim);
+  cursor: ew-resize;
+  user-select: none;
+  touch-action: none;
+  transition: box-shadow 120ms ease;
+}
+
+.scalar-field__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--scalar-progress, 0%);
+  background: var(--layer-3);
+  pointer-events: none;
+}
+
+.scalar-field__label,
+.scalar-field__value,
+.scalar-field__unit,
+.scalar-field__input {
+  position: relative;
+}
+
+.scalar-field__label {
+  flex: none;
+  color: var(--ink-2);
+  font-size: var(--font-size-caption);
+}
+
+.scalar-field__value,
+.scalar-field__input {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font: var(--font-size-label) var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.scalar-field__input {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  cursor: text;
+}
+
+.scalar-field__unit {
+  flex: none;
+  color: var(--ink-3);
+  font: var(--font-size-caption) var(--font-mono);
+}
+
+.scalar-field:hover,
+.scalar-field[data-preview="hover"] {
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+.scalar-field:focus-visible {
+  outline: 0;
+  box-shadow: var(--focus-ring);
+}
+
+.scalar-field.is-scrubbing {
+  box-shadow: inset 0 0 0 1px var(--mint-line);
+}
+
+.scalar-field.is-scrubbing .scalar-field__fill {
+  background: var(--mint-wash);
+}
+
+.scalar-field.is-editing,
+.scalar-field.is-editing:hover {
+  cursor: text;
+  background: var(--raised);
+  box-shadow: var(--focus-ring);
+}
+
+.scalar-field.is-editing .scalar-field__fill {
+  opacity: 0;
+}
+
+.scalar-field[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scalar-field { transition: none; }
+}

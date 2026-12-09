@@ -1,0 +1,159 @@
+/* Property panel, design system v2: raised cards with a rim, a 28px header
+   (chevron, sentence-case title, count), then label/value rows. The label
+   column is fixed per panel so values line up across sections; its width
+   is clamped to fit 位置 / 回転 / スケール / ラフネス and English labels
+   such as "Roughness" or "Cast shadows" without clipping. */
+
+.property-panel {
+  --property-label-width: clamp(4.5rem, 32%, 7.5rem);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.property-section {
+  min-width: 0;
+  border-radius: var(--radius-md);
+  background: var(--raised);
+  box-shadow: var(--rim);
+}
+
+.property-section__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  height: var(--control-height);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink);
+  font: 500 var(--font-size-label) var(--font-ui);
+  letter-spacing: var(--tracking-label);
+  text-align: left;
+  cursor: pointer;
+}
+
+.property-section__head:hover {
+  background: var(--layer-1);
+}
+
+.property-section__head:focus-visible {
+  outline: 0;
+  box-shadow: var(--focus-ring);
+}
+
+.property-section__chevron {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 0.75rem;
+  height: 0.75rem;
+  color: var(--ink-3);
+  transition: transform 140ms ease;
+}
+
+.property-section[data-collapsed] .property-section__chevron {
+  transform: rotate(-90deg);
+}
+
+.property-section__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.property-section__count {
+  margin-left: auto;
+  color: var(--ink-3);
+  font: var(--font-size-caption) var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.property-section__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-4) var(--space-4);
+}
+
+.property-section__body[hidden] {
+  display: none;
+}
+
+.property-section__error,
+.property-row__error {
+  margin: 0;
+  color: var(--error);
+  font-size: var(--font-size-caption);
+  line-height: var(--leading-multiline);
+}
+
+.property-row {
+  display: grid;
+  grid-template-columns: var(--property-label-width, 6rem) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-4);
+  row-gap: var(--space-1);
+  min-height: var(--control-height-sm);
+}
+
+.property-row__label {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--font-size-caption);
+  letter-spacing: var(--tracking-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.property-row__value {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.property-row__value > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.property-row__value > .toggle {
+  flex: 0 1 auto;
+}
+
+.property-row__error {
+  grid-column: 2;
+}
+
+:root:lang(ja) .property-section__head,
+:root:lang(ja) .property-row__label {
+  font-feature-settings: "palt";
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .property-section__chevron {
+    transition: none;
+  }
+}
+
+/* TextValue: read-only. */
+
+.property-text {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--font-size-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.property-text--mono {
+  font: var(--font-size-label) var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
