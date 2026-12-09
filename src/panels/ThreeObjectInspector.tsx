@@ -1,47 +1,123 @@
-import { useEffect, useRef } from "react";
-import { Pane } from "tweakpane";
+import { useMemo, useRef, useState } from "react";
 import type * as THREE from "three";
-import { reflectThreeObject, type ReflectedField } from "../scene/adapters/threeObjectReflector";
-// Reuses TweakpaneInspector's own stylesheet — both components render into
-// the same `.inspector-pane-host`/`.inspector-pane` shell, so the dark-theme
-// Tweakpane variables it defines apply here unchanged.
+import { SchemaPropertyPanel, type PropertyField, type PropertyGroup } from "../components/property";
+import { useT } from "../i18n";
+import type { inspectorMessages } from "../i18n/messages/inspector";
+import {
+  reflectThreeObject,
+  type ReflectedField,
+  type ReflectedGroup,
+} from "../scene/adapters/threeObjectReflector";
+import { INSPECTOR_FIELD_RENDERERS } from "./InspectorFields";
 import "./Inspector.css";
 
-/** Structural equality for the plain values a Tweakpane binding round-trips
- * (string/number/boolean, or a `{x,y,z}` vector3 object) — used to decide
- * whether an accepted edit's authoritative readback actually differs from
- * what the user just typed (see the `binding.on("change", ...)` handler
- * below for why this check exists at all). `event.value`'s shape always
- * matches `field.get()`'s for the same field, so this only ever compares
- * like with like. */
-export function fieldValuesEqual(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (typeof a === "number" && typeof b === "number") return Object.is(a, b);
-  if (
-    typeof a === "object" &&
-    a !== null &&
-    typeof b === "object" &&
-    b !== null &&
-    "x" in a &&
-    "y" in a &&
-    "z" in a
-  ) {
-    const av = a as { x: number; y: number; z: number };
-    const bv = b as { x: number; y: number; z: number };
-    return av.x === bv.x && av.y === bv.y && av.z === bv.z;
-  }
-  return false;
+type InspectorText = (typeof inspectorMessages)["en"];
+type Vector3 = [number, number, number];
+
+const DEGREES_PER_RADIAN = 180 / Math.PI;
+
+/** Reflector group titles and field keys that have an inspector string; others keep the reflector's label. */
+const GROUP_TITLES: Record<string, keyof InspectorText> = {
+  Object: "object",
+  Transform: "transform",
+  Light: "light",
+  Material: "material",
+};
+const FIELD_LABELS: Record<string, keyof InspectorText> = {
+  name: "name",
+  visible: "visible",
+  position: "position",
+  rotation: "rotation",
+  scale: "scale",
+  color: "color",
+  intensity: "intensity",
+  distance: "distance",
+  decay: "decay",
+  groundColor: "groundColor",
+  opacity: "opacity",
+  wireframe: "wireframe",
+  metalness: "metallic",
+  roughness: "roughness",
+};
+
+function translated(t: InspectorText, keys: Record<string, keyof InspectorText>, id: string, fallback: string): string {
+  const key = keys[id];
+  return key ? t[key] : fallback;
+}
+
+function toTuple(value: unknown): Vector3 {
+  const { x, y, z } = (value ?? {}) as { x?: number; y?: number; z?: number };
+  return [x ?? 0, y ?? 0, z ?? 0];
 }
 
 /**
- * Tweakpane control surface driven by `reflectThreeObject`'s generic
- * binding descriptors, for a host that selected a real `THREE.Object3D`
- * directly (no Native/Tauri `SelectedSceneNode` DTO available) — e.g. this
- * template's own Canvas fallback, or an external three.js viewport. Every
- * edit here writes straight back to `object` (see `threeObjectReflector.ts`);
- * there is no `SceneCommand` dispatch. `TweakpaneInspector.tsx` (the Native
- * path) is unrelated and unchanged — this is an additive alternative for
- * hosts with a live three.js object instead of a DTO.
+ * One reflected binding as a property field. Colours are already sRGB hex:
+ * three.js keeps `Color` channels linear and the reflector reads and writes
+ * through `getHexString` / `set(hex)`, which apply the sRGB transfer. Rotation
+ * is a radian `Euler` in three.js and is shown in degrees.
+ */
+function toPropertyField(field: ReflectedField, label: string, write: (value: unknown) => void): PropertyField {
+  const base = { key: field.key, label };
+  const value = field.get();
+  if (field.kind === "string" || field.readonly) {
+    return { ...base, kind: "text", value: String(value) };
+  }
+  if (field.kind === "boolean") {
+    return { ...base, kind: "boolean", value: Boolean(value), onChange: write };
+  }
+  if (field.kind === "color") {
+    return { ...base, kind: "color", value: String(value), onChange: write };
+  }
+  if (field.kind === "number") {
+    const { min, max, step } = field.options ?? {};
+    return min !== undefined && max !== undefined
+      ? { ...base, kind: "scalar", value: Number(value), min, max, step, onChange: write }
+      : { ...base, kind: "number", value: Number(value), min, max, step, onChange: write };
+  }
+  if (field.key === "rotation") {
+    const radians = toTuple(value);
+    return {
+      ...base,
+      kind: "vector3",
+      value: [radians[0] * DEGREES_PER_RADIAN, radians[1] * DEGREES_PER_RADIAN, radians[2] * DEGREES_PER_RADIAN],
+      unit: "°",
+      step: 0.5,
+      decimals: 1,
+      onChange: ([x, y, z]) => write({ x: x / DEGREES_PER_RADIAN, y: y / DEGREES_PER_RADIAN, z: z / DEGREES_PER_RADIAN }),
+    };
+  }
+  return {
+    ...base,
+    kind: "vector3",
+    value: toTuple(value),
+    unit: field.key === "position" ? "m" : undefined,
+    step: field.options?.step,
+    decimals: 3,
+    onChange: ([x, y, z]) => write({ x, y, z }),
+  };
+}
+
+/** Property groups for a reflection; `write` sets one field then re-reads every value. */
+export function threeObjectGroups(
+  groups: readonly ReflectedGroup[],
+  t: InspectorText,
+  write: (field: ReflectedField, value: unknown) => void,
+): PropertyGroup[] {
+  return groups.map((group) => ({
+    id: group.title,
+    title: translated(t, GROUP_TITLES, group.title, group.title),
+    fields: group.fields.map((field) =>
+      toPropertyField(field, translated(t, FIELD_LABELS, field.key, field.label), (value) => write(field, value)),
+    ),
+  }));
+}
+
+/**
+ * Property panel over `reflectThreeObject`'s bindings, for a host that selected
+ * a real `THREE.Object3D` (no Native `SelectedSceneNode` DTO) — e.g. an
+ * external three.js viewport. Every edit writes straight back to `object`;
+ * the panel then re-reads all values, so an edit the reflector refused snaps
+ * back once the field's edit buffer lets go.
  */
 export function ThreeObjectInspector({
   object,
@@ -53,75 +129,23 @@ export function ThreeObjectInspector({
    * name/visibility). */
   onChange?: () => void;
 }) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const t = useT("inspector");
+  const [, setRevision] = useState(0);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
-  // The set of groups/fields present (Light vs. Material vs. neither) only
-  // depends on the selected object's identity, so the Pane is rebuilt when
-  // that changes and never on a field's own value change (those write
-  // straight into the three.js object below instead of round-tripping
-  // through React state).
-  const objectId = object.uuid;
-
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const pane = new Pane({ container });
-    const notify = () => onChangeRef.current?.();
-    const reflection = reflectThreeObject(object, notify);
-
-    const addField = (folder: ReturnType<Pane["addFolder"]>, field: ReflectedField) => {
-      const model = { value: field.get() };
-      const binding = folder.addBinding(model, "value", {
-        label: field.label,
-        readonly: field.readonly,
-        ...(field.kind === "color" ? { color: { alpha: false } } : {}),
-        ...(field.kind === "vector3"
-          ? {
-              x: { step: field.options?.step },
-              y: { step: field.options?.step },
-              z: { step: field.options?.step },
-            }
-          : {}),
-        ...(field.kind === "number"
-          ? { min: field.options?.min, max: field.options?.max, step: field.options?.step }
-          : {}),
-      });
-      binding.on("change", (event: { value: unknown }) => {
-        field.set(event.value);
-        // The reflector may reject an edit (non-finite number, malformed
-        // hex, …) without throwing — re-read the authoritative value so a
-        // rejected edit visibly snaps back instead of leaving the pane
-        // showing a value the three.js object never actually took. Only do
-        // this when the authoritative value actually differs from what was
-        // just typed: Tweakpane (v4.0.5) does not de-duplicate `rawValue`
-        // writes by structural equality (a fresh `{x,y,z}`/hex-string object
-        // reads as "changed" even when every field is identical), so calling
-        // `binding.refresh()` unconditionally here re-fires this same
-        // "change" handler synchronously on *every* accepted edit — an
-        // infinite recursion (RangeError: Maximum call stack size exceeded)
-        // that reproduces on the very first successful edit to any field.
-        const accepted = field.get();
-        if (!fieldValuesEqual(accepted, event.value)) {
-          model.value = accepted;
-          binding.refresh();
-        }
-      });
-    };
-
-    for (const group of reflection.groups) {
-      const folder = pane.addFolder({ title: group.title, expanded: true });
-      for (const field of group.fields) addField(folder, field);
-    }
-
-    return () => pane.dispose();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuild keyed on object identity only, see comment above.
-  }, [objectId]);
-
+  // The reflector calls back only for writes it accepted.
+  const reflection = useMemo(() => reflectThreeObject(object, () => onChangeRef.current?.()), [object]);
+  const groups = threeObjectGroups(reflection.groups, t, (field, value) => {
+    field.set(value);
+    setRevision((revision) => revision + 1);
+  });
   return (
-    <div className="inspector-pane-host">
-      <div ref={containerRef} className="inspector-pane" />
-    </div>
+    <SchemaPropertyPanel
+      key={reflection.objectId}
+      groups={groups}
+      fieldRenderers={INSPECTOR_FIELD_RENDERERS}
+      className="inspector-properties"
+      aria-label={t.inspector}
+    />
   );
 }

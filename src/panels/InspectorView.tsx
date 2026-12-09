@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { Icon } from "../components/icons";
+import { useT } from "../i18n";
 import type { SceneNodeSummary } from "../scene/core/projection";
 import "./Inspector.css";
 
@@ -7,7 +9,7 @@ export interface InspectorViewProps {
   summary: SceneNodeSummary | undefined;
   /**
    * Editing controls for the current selection (transform / material / light
-   * bindings, etc). The host decides what control surface to render here —
+   * fields, etc). The host decides what control surface to render here —
    * this component only owns the panel chrome (tab header, selection label,
    * empty state) around it.
    */
@@ -33,21 +35,25 @@ export interface InspectorViewProps {
  * editing controls it wants as `children`.
  */
 export function InspectorView({ summary, children, showHeader = true }: InspectorViewProps) {
+  const t = useT("inspector");
   return (
     <div className="inspector-panel">
       {!showHeader ? null : (
         <div className="inspector-panel__header">
-          <span className="inspector-panel__tab inspector-panel__tab--active">Inspector</span>
+          <span className="inspector-panel__tab inspector-panel__tab--active">{t.inspector}</span>
         </div>
       )}
       {!summary ? null : (
         <div className="inspector-selection">
+          <span className="inspector-selection__marker" aria-hidden="true">
+            <Icon name="check" size={12} />
+          </span>
           <span className="inspector-selection__label">{summary.label}</span>
           <span className="inspector-selection__kind">{summary.kind}</span>
         </div>
       )}
       <div className="inspector-panel__content">
-        {!summary ? <div className="inspector-empty">No scene node selected</div> : children}
+        {!summary ? <div className="inspector-empty">{t.noSelection}</div> : children}
       </div>
     </div>
   );

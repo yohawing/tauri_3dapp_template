@@ -8,7 +8,9 @@
  *   - a *View component that takes data + callbacks as props instead of
  *     reading a concrete data source (OutlinerView, InspectorView), or
  *   - already designed for dependency injection (Timeline's `dataSource`
- *     prop, TweakpaneInspector's `onCommand` prop).
+ *     prop, SceneNodeInspector's `onCommand` prop), or
+ *   - the property panel building blocks (sections, rows, fields, schema
+ *     renderer) those inspectors are drawn with, for a host's own panels.
  *
  * The app's own panels (`src/panels/Outliner.tsx`, `src/panels/Inspector.tsx`,
  * `src/App.tsx`) are thin containers that wire the live Tauri-backed data
@@ -39,11 +41,59 @@ export type { OutlinerViewProps } from "../panels/OutlinerView";
 export { InspectorView } from "../panels/InspectorView";
 export type { InspectorViewProps } from "../panels/InspectorView";
 
-// Tweakpane-based transform/material/light editor used by the app's own
-// Inspector container. Takes `onCommand` instead of importing a concrete
-// dispatcher, so it can be driven by any `SceneCommand` sink.
+// Transform/material/light editor used by the app's own Inspector
+// container. Takes `onCommand` instead of importing a concrete dispatcher,
+// so it can be driven by any `SceneCommand` sink. Colours cross the boundary
+// as linear (kiss3d) values; `sceneColorToHex` / `hexToSceneColor` are the
+// conversions it applies.
+export {
+  SceneNodeInspector,
+  hexToSceneColor,
+  sceneColorToHex,
+  sceneNodeGroups,
+} from "../panels/SceneNodeInspector";
+export type { SceneCommandDispatch, SceneNodeInspectorProps } from "../panels/SceneNodeInspector";
+/** @deprecated Renamed to `SceneNodeInspector` (Tweakpane is gone); removed next cycle. */
 export { TweakpaneInspector } from "../panels/TweakpaneInspector";
-export type { SceneCommandDispatch } from "../panels/TweakpaneInspector";
+
+// Property panel over a live three.js `Object3D` (see threeObjectReflector).
+export { ThreeObjectInspector } from "../panels/ThreeObjectInspector";
+
+// Property panel: containers, fields, the schema renderer, the edit buffer
+// and the sRGB <-> linear colour helpers (see src/components/property).
+export {
+  AxisField,
+  ColorField,
+  EulerField,
+  PropertyPanel,
+  PropertyRow,
+  PropertySection,
+  ScalarField,
+  SchemaPropertyPanel,
+  ScrubField,
+  TextValue,
+  Toggle,
+  eulerToQuaternion,
+  hexToLinear,
+  linearToHex,
+  quaternionToEuler,
+  useEditBuffer,
+} from "../components/property";
+export type {
+  ColorFieldProps,
+  EulerFieldProps,
+  PropertyField,
+  PropertyFieldRenderer,
+  PropertyFieldRenderers,
+  PropertyGroup,
+  PropertyPanelProps,
+  PropertyRowProps,
+  PropertySectionProps,
+  ScalarFieldProps,
+  SchemaPropertyPanelProps,
+  ToggleProps,
+  TransferCurve,
+} from "../components/property";
 
 // Timeline — already accepts an injectable `dataSource` (see
 // src/timeline/core/contracts.ts) and a `playbackController`; defaults to
@@ -87,7 +137,7 @@ export type {
 
 // Read-only scene projection DTOs shared by Outliner/Inspector. Pure types —
 // no Tauri, no adapters — the contract an external data source needs to
-// satisfy to drive OutlinerView / InspectorView / TweakpaneInspector.
+// satisfy to drive OutlinerView / InspectorView / SceneNodeInspector.
 export type {
   SceneCommand,
   SceneCommandProperty,
