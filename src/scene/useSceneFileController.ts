@@ -159,7 +159,7 @@ export function useSceneFileController({
   }, []);
 
   useEffect(() => {
-    document.title = `${status.displayName} — tauri3d PoC`;
+    document.title = `${status.displayName} — Tauri3D`;
   }, [status.displayName]);
 
   // Non-interactive end-to-end gate for the Rust file lifecycle. Dialogs are
