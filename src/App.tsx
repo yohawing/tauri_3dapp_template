@@ -68,6 +68,7 @@ import { useSceneFileController } from "./scene/useSceneFileController";
 import { createSelfTestTimerBag, type SelfTestTimerBag } from "./selfTestTimers";
 import { focusLazyPanelHost, LazyPanelBoundary } from "./components/LazyPanelBoundary";
 import { redoSceneTransform, undoSceneTransform } from "./scene/adapters/sceneProjectionDataSource";
+import { I18nProvider, resolveLocale } from "./i18n";
 
 let backendSelfTestHasRun = false;
 let dockSelfTestHasRun = false;
@@ -326,6 +327,13 @@ function App() {
     document.documentElement.style.fontSize = `${settings.ui.scale * 16}px`;
     requestViewportRemeasure();
   }, [settings.ui.scale]);
+  const locale = resolveLocale(settings.ui.language);
+  // `:root:lang(ja)` in tokens.css switches the Japanese typography, so the
+  // document language must follow the resolved locale, not the raw setting.
+  useLayoutEffect(() => {
+    document.documentElement.lang = locale;
+    requestViewportRemeasure();
+  }, [locale]);
   // Seed from wall time so a frontend reload in the same native process does
   // not restart its request ordering below the Rust-side latest sequence.
   const environmentRequestSequenceRef = useRef(Date.now());
@@ -1276,6 +1284,7 @@ function App() {
   }, []);
 
   return (
+    <I18nProvider locale={locale}>
     <UiScaleContext.Provider value={settings.ui.scale}>
     <div className="app-shell">
       <MenuBar
@@ -1331,6 +1340,7 @@ function App() {
       />
     </div>
     </UiScaleContext.Provider>
+    </I18nProvider>
   );
 }
 
