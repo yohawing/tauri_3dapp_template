@@ -6,7 +6,7 @@ const en = {
   diagnostics: "Console diagnostics",
   resize: "Resize Console",
   bottomPanel: "Bottom panel",
-  entries: (count: number) => `${count} entries`,
+  entries: (count: number) => `${count} ${count === 1 ? "entry" : "entries"}`,
   levelFilter: "Console level filter",
   all: "All",
   info: "Info",

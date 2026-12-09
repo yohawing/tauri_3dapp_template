@@ -12,6 +12,12 @@ import {
 } from "./state";
 import { boundSearchQuery, normalizeSearchQuery } from "../searchQuery";
 import { focusLazyPanelHost } from "../components/LazyPanelBoundary";
+import { Icon } from "../components/icons";
+import { Tooltip } from "../components/primitives";
+import { useT } from "../i18n";
+import { consoleMessages } from "../i18n/messages/console";
+
+type ConsoleMessages = typeof consoleMessages.en;
 
 const EMPTY_STATE: ConsoleState = {
   entries: [],
@@ -39,10 +45,13 @@ function consoleEntryKey(entry: ConsoleEntry): number {
   return key;
 }
 
-export function formatConsoleLiveAnnouncement(entry: ConsoleEntry | undefined, additional: boolean): string {
-  if (!entry) return "Console cleared.";
-  const prefix = additional ? "Another" : "New";
-  return `${entry.timestamp}: ${prefix} ${entry.level} diagnostic from ${entry.source}.`;
+export function formatConsoleLiveAnnouncement(
+  entry: ConsoleEntry | undefined,
+  additional: boolean,
+  t: ConsoleMessages = consoleMessages.en,
+): string {
+  if (!entry) return t.cleared;
+  return t.newEntry(entry.timestamp, entry.level, entry.source, additional);
 }
 
 /** Stable across appends while remaining unique if one object is repeated. */
@@ -108,9 +117,7 @@ function entryClassName(entry: ConsoleEntry): string {
   return `console-drawer__entry console-drawer__entry--${entry.level}`;
 }
 
-function filterLabel(filter: ConsoleFilter): string {
-  return filter === "all" ? "All" : `${filter[0].toUpperCase()}${filter.slice(1)}+`;
-}
+const CONSOLE_FILTERS: readonly ConsoleFilter[] = ["all", "info", "warn", "error"];
 
 export function ConsoleDrawer(props: ConsoleDrawerProps) {
   const store = props.store;
@@ -118,6 +125,10 @@ export function ConsoleDrawer(props: ConsoleDrawerProps) {
   const onAction = props.onAction;
   const onCopyAll = props.onCopyAll;
   const customClassName = props.className;
+  const t = useT("console");
+  // Read at announcement time only: a locale switch must not re-announce.
+  const tRef = useRef(t);
+  tRef.current = t;
   const getSnapshot = useCallback(
     () => store?.getState() ?? controlledState ?? EMPTY_STATE,
     [controlledState, store],
@@ -213,12 +224,12 @@ export function ConsoleDrawer(props: ConsoleDrawerProps) {
     const latest = state.entries.at(-1);
     if (!latest) {
       liveAnnouncementAdditionalRef.current = false;
-      setLiveAnnouncement(formatConsoleLiveAnnouncement(undefined, false));
+      setLiveAnnouncement(formatConsoleLiveAnnouncement(undefined, false, tRef.current));
       return;
     }
     const additional = liveAnnouncementAdditionalRef.current;
     liveAnnouncementAdditionalRef.current = !additional;
-    setLiveAnnouncement(formatConsoleLiveAnnouncement(latest, additional));
+    setLiveAnnouncement(formatConsoleLiveAnnouncement(latest, additional, tRef.current));
   }, [state.entries]);
 
   useEffect(() => {
@@ -258,14 +269,14 @@ export function ConsoleDrawer(props: ConsoleDrawerProps) {
   }, [copyState]);
 
   const className = ["console-drawer", customClassName].filter(Boolean).join(" ");
-  const copyLabel = copyState === "copied" ? "Copied" : copyState === "failed" ? "Copy failed" : "Copy All";
+  const copyLabel = copyState === "copied" ? t.copied : copyState === "failed" ? t.copyFailed : t.copyAll;
 
   return (
-    <section className={className} aria-label="Console diagnostics" style={{ height: drawerHeight }}>
+    <section className={className} aria-label={t.diagnostics} style={{ height: drawerHeight }}>
       <div
         className="console-drawer__resize-handle"
         role="separator"
-        aria-label="Resize Console"
+        aria-label={t.resize}
         aria-orientation="horizontal"
         aria-valuemin={CONSOLE_DRAWER_MIN_HEIGHT}
         aria-valuemax={maxDrawerHeight}
@@ -279,7 +290,7 @@ export function ConsoleDrawer(props: ConsoleDrawerProps) {
         onKeyDown={handleResizeKeyDown}
       />
       <header className="console-drawer__header">
-        <div className="console-drawer__tabs" role="group" aria-label="Bottom panel">
+        <div className="console-drawer__tabs" role="group" aria-label={t.bottomPanel}>
           <button
             className="console-drawer__tab"
             type="button"
@@ -289,18 +300,18 @@ export function ConsoleDrawer(props: ConsoleDrawerProps) {
               window.dispatchEvent(new CustomEvent("tauri3d:console-toggle", { detail: { open: false } }));
             }}
           >
-            Timeline
+            {t.timeline}
           </button>
           <button className="console-drawer__tab console-drawer__tab--active" type="button" aria-pressed="true">
-            Console
+            {t.console}
           </button>
-          <span className="console-drawer__count" aria-label={`${state.entries.length} entries`}>
+          <span className="console-drawer__count" aria-label={t.entries(state.entries.length)}>
             {state.entries.length}
           </span>
         </div>
         <div className="console-drawer__controls">
-          <div className="console-drawer__filter" role="group" aria-label="Console level filter">
-            {(["all", "info", "warn", "error"] as const).map((filter) => (
+          <div className="console-drawer__filter" role="group" aria-label={t.levelFilter}>
+            {CONSOLE_FILTERS.map((filter) => (
               <button
                 key={filter}
                 className={`console-drawer__filter-button${state.levelFilter === filter ? " is-active" : ""}`}
@@ -308,32 +319,47 @@ export function ConsoleDrawer(props: ConsoleDrawerProps) {
                 aria-pressed={state.levelFilter === filter}
                 onClick={() => dispatch({ type: "setFilter", filter })}
               >
-                {filterLabel(filter).replace("+", "")}
+                {t[filter]}
               </button>
             ))}
           </div>
           <input
             className="console-drawer__search"
-            aria-label="Filter console messages"
+            aria-label={t.filterMessages}
             type="search"
-            placeholder="Filter…"
+            placeholder={t.filter}
             value={query}
             onChange={(event) => setQuery(boundSearchQuery(event.currentTarget.value))}
           />
-          <button className="console-drawer__button" type="button" onClick={handleCopyAll}>
-            {copyLabel}
-          </button>
-          <button className="console-drawer__button" type="button" onClick={() => dispatch({ type: "clear" })}>
-            Clear
-          </button>
-          <button
-            className={`console-drawer__button console-drawer__button--autoscroll${state.autoScroll ? " is-active" : ""}`}
-            type="button"
-            aria-pressed={state.autoScroll}
-            onClick={() => dispatch({ type: "setAutoScroll", enabled: !state.autoScroll })}
-          >
-            Auto-scroll
-          </button>
+          {copyState !== "idle" && (
+            <span className="console-drawer__copy-status" role="status">{copyLabel}</span>
+          )}
+          <Tooltip content={copyLabel}>
+            <button className="console-drawer__button" type="button" aria-label={copyLabel} onClick={handleCopyAll}>
+              <Icon name="copy" size={14} />
+            </button>
+          </Tooltip>
+          <Tooltip content={t.clear}>
+            <button
+              className="console-drawer__button"
+              type="button"
+              aria-label={t.clear}
+              onClick={() => dispatch({ type: "clear" })}
+            >
+              <Icon name="trash-2" size={14} />
+            </button>
+          </Tooltip>
+          <Tooltip content={t.autoScroll}>
+            <button
+              className={`console-drawer__button${state.autoScroll ? " is-active" : ""}`}
+              type="button"
+              aria-label={t.autoScroll}
+              aria-pressed={state.autoScroll}
+              onClick={() => dispatch({ type: "setAutoScroll", enabled: !state.autoScroll })}
+            >
+              <Icon name="arrow-down-to-line" size={14} />
+            </button>
+          </Tooltip>
         </div>
       </header>
 
@@ -357,7 +383,7 @@ export function ConsoleDrawer(props: ConsoleDrawerProps) {
       </div>
       <ol className="console-drawer__entries" ref={listRef} onScroll={handleScroll}>
         {visibleEntries.length === 0 ? (
-          <li className="console-drawer__empty">No diagnostics in this view.</li>
+          <li className="console-drawer__empty">{t.empty}</li>
         ) : (
           visibleEntries.map((entry, index) => (
             <li className={entryClassName(entry)} key={visibleEntryKeys[index]}>
