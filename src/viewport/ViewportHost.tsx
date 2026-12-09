@@ -16,7 +16,7 @@ import { isFiniteF32 } from "../wireValidation";
 import { useT } from "../i18n";
 import { Icon, type IconName } from "../components/icons";
 import { Popover, Select, Tooltip } from "../components/primitives";
-import { ColorField, ScalarField, rgbToHex } from "../components/property";
+import { ColorField, ScalarField, hexToLinear, rgbToHex } from "../components/property";
 import { Toggle } from "../components/controls/Toggle";
 
 /**
@@ -377,6 +377,17 @@ export function createLatestSerialSender<T>(
 }
 
 /** Clamp numeric viewport controls to the same finite ranges as Rust. */
+/**
+ * Lighting colours on the `set_viewport_lighting` wire. Settings keep sRGB
+ * hex (what the ColorField shows); kiss3d takes linear colour and its
+ * tonemap pass encodes with pow(c, 1/2.2), so the wire decodes with the same
+ * 2.2 gamma as the inspector and `ds_color` in renderer.rs. Sending hex/255
+ * instead made ambient and background colours show too bright.
+ */
+export function nativeLightingColor(value: string): [number, number, number] {
+  return hexToLinear(/^#[0-9a-fA-F]{6}$/.test(value) ? value : "#000000", "gamma22");
+}
+
 export function clampFinite(value: number, min: number, max: number, fallback: number): number {
   return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 }
@@ -607,21 +618,17 @@ export function ViewportHost({
 
   useEffect(() => {
     if (mode !== "native" || !("__TAURI_INTERNALS__" in window)) return;
-    const color = (value: string): [number, number, number] => {
-      const hex = /^#[0-9a-fA-F]{6}$/.test(value) ? value.slice(1) : "000000";
-      return [0, 1, 2].map((index) => Number.parseInt(hex.slice(index * 2, index * 2 + 2), 16) / 255) as [number, number, number];
-    };
     void safeInvoke("set_viewport_lighting", {
       settings: {
         exposure: lighting.exposure,
         tonemap: lighting.tonemap,
         ambientIntensity: lighting.ambientIntensity,
-        ambientColor: color(lighting.ambientColor),
+        ambientColor: nativeLightingColor(lighting.ambientColor),
         shadowsEnabled: lighting.shadowsEnabled,
         shadowResolution: lighting.shadowResolution,
         shadowSoftness: lighting.shadowSoftness,
         backgroundMode: lighting.backgroundMode,
-        backgroundColor: color(lighting.backgroundColor),
+        backgroundColor: nativeLightingColor(lighting.backgroundColor),
       },
     });
   }, [lighting, mode]);
