@@ -120,7 +120,7 @@ add("fill-light", "group-environment", "Fill Light", "light", {
     lightType: "point",
     direction: null,
     color: [0.55, 0.7, 1, 1],
-    intensity: 40,
+    intensity: 12,
     radius: 0.1,
     enabled: true,
     castsShadows: false,
@@ -136,7 +136,7 @@ add("rim-spot", "group-environment", "Rim Spot", "light", {
     lightType: "spot",
     direction: null,
     color: [1, 0.85, 0.6, 1],
-    intensity: 120,
+    intensity: 40,
     radius: 0.05,
     enabled: true,
     castsShadows: true,
@@ -164,7 +164,7 @@ add("disabled-light", "group-environment", "Disabled Light", "light", {
 add("ground", "group-environment", "Ground", "mesh", {
   transform: at([0, 0, 0], IDENTITY, [20, 1, 20]),
   transformEditable: false,
-  material: material([0.32, 0.34, 0.33, 1], 0, 0.9),
+  material: material([0.035, 0.035, 0.035, 1], 0, 0.9), // dark neutral: the UI is zero-chroma and near-black
   shape: "plane",
 });
 
@@ -336,4 +336,17 @@ export const DEMO_FIXTURE: SceneFixture = {
   projection,
   details: demoDetails,
   reject: demoReject,
+};
+
+/**
+ * Opening orbit camera for the demo scene in the browser Canvas. The app's
+ * default (distance 4) frames the 1m built-in cube; the demo spreads props,
+ * spheres and a robot over the 20m ground, so it opens further out.
+ * Same shape as the viewport's CameraState (target, yaw, pitch in radians).
+ */
+export const DEMO_CAMERA = {
+  target: [0, 0.6, 0] as [number, number, number],
+  yaw: -0.6,
+  pitch: 0.42,
+  distance: 13,
 };

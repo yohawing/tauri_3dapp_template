@@ -449,6 +449,15 @@ function reportBackendTransitionError(error: unknown): void {
  * the scene data source serves another fixture (`?scene=minimal` keeps the
  * clay cube). Loaded lazily with the Canvas backend.
  */
+/** The demo scene's opening camera, or null when the browser runs the minimal fixture. */
+async function loadBrowserDemoCamera(): Promise<CameraState | null> {
+  const [{ sceneProjectionDataSource }, { DEMO_FIXTURE, DEMO_CAMERA }] = await Promise.all([
+    import("../scene/adapters/sceneProjectionDataSource"),
+    import("../scene/fixtures/demoScene"),
+  ]);
+  return sceneProjectionDataSource.fixture === DEMO_FIXTURE ? DEMO_CAMERA : null;
+}
+
 async function loadBrowserDemoContent(): Promise<(() => CanvasSceneContent) | null> {
   const [{ sceneProjectionDataSource }, { DEMO_FIXTURE, DEMO_NODE_RECORDS }, { createFixtureCanvasContent }] =
     await Promise.all([
@@ -530,7 +539,7 @@ export function ViewportHost({
       },
       readCamera: async () => {
         if (!tauriAvailable) {
-          return DEFAULT_CAMERA;
+          return (await loadBrowserDemoCamera()) ?? DEFAULT_CAMERA;
         }
         const camera = normalizeCameraState(await invoke<unknown>("get_camera"));
         if (!camera) {
