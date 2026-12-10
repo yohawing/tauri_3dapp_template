@@ -156,7 +156,7 @@ describe("Banner", () => {
   it("marks the tone on the edge and icon only, never a wash or mint", () => {
     const text = css("Banner.css");
     expect(text).toMatch(/\.banner\s*\{[^}]*background:\s*var\(--layer-1\)/);
-    expect(text).toMatch(/\.banner\s*\{[^}]*box-shadow:\s*inset 2px 0 0 var\(--banner-tone\)/);
+    expect(text).toMatch(/\.banner\s*\{[^}]*border-left:\s*2px solid var\(--banner-tone\)/);
     expect(text).toMatch(/\.banner__icon\s*\{[^}]*color:\s*var\(--banner-tone\)/);
     expect(text).not.toMatch(/-wash\)/);
     expect(text).not.toMatch(/--mint/);
@@ -234,7 +234,7 @@ describe("ErrorBlock", () => {
   it("uses the error hue on the edge, glyph and title only", () => {
     const text = css("ErrorBlock.css");
     expect(text).toMatch(/\.error-block\s*\{[^}]*background:\s*var\(--layer-1\)/);
-    expect(text).toMatch(/\.error-block\s*\{[^}]*box-shadow:\s*inset 2px 0 0 var\(--error\)/);
+    expect(text).toMatch(/\.error-block\s*\{[^}]*border-left:\s*2px solid var\(--error\)/);
     expect(text).toMatch(/\.error-block__pre\s*\{[^}]*max-height:[^;]+;[^}]*overflow:\s*auto/);
     expect(text).not.toMatch(/-wash\)/);
     expect(text.match(/var\(--error\)/g)).toHaveLength(3);

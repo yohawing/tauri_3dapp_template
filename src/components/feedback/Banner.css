@@ -1,6 +1,7 @@
 /* Banner: a full-width notice strip. A neutral layer-1 face (never a status
-   wash) with a 2px left edge in the tone colour, drawn as an inset shadow so
-   the strip keeps its box. The glyph takes the tone colour too; the text
+   wash) with a 2px left border in the tone colour (a border, not an inset
+   shadow: an offset inset shadow bled a hairline along the bottom edge at
+   fractional positions). The glyph takes the tone colour too; the text
    stays ink / ink-2. info and ok are grey steps like Badge (there is no
    info or ok hue, and ok is never mint: tokens.css, v4 accent rule). The
    strip is at least a toolbar tall and grows when the message wraps. */
@@ -18,7 +19,7 @@
   border-radius: 0;
   color: var(--ink);
   background: var(--layer-1);
-  box-shadow: inset 2px 0 0 var(--banner-tone);
+  border-left: 2px solid var(--banner-tone);
   font-family: var(--font-sans);
   font-size: var(--font-size-body);
 }

@@ -1,5 +1,5 @@
 /* ErrorBlock: a failure with detail. A radius-md card on a neutral layer-1
-   face; the error hue marks only the 2px left edge (inset shadow), the glyph
+   face; the error hue marks only the 2px left border (as in Banner), the glyph
    and the title, never a wash over the card. The message is ink-2; the raw
    text is a mono caption block on one more layer-1 step that wraps long
    lines and scrolls past 12rem. */
@@ -13,7 +13,7 @@
   border-radius: var(--radius-md);
   color: var(--ink);
   background: var(--layer-1);
-  box-shadow: inset 2px 0 0 var(--error);
+  border-left: 2px solid var(--error);
   font-family: var(--font-sans);
   font-size: var(--font-size-body);
 }
