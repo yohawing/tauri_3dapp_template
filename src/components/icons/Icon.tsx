@@ -19,7 +19,6 @@ import {
   EyeOff,
   File,
   Folder,
-  FolderOpen,
   Globe,
   Image,
   Layers,
@@ -121,7 +120,6 @@ export const ICONS = {
   clapperboard: Clapperboard,
   palette: Palette,
   // Asset browser: choose / change the asset folder.
-  "folder-open": FolderOpen,
 } satisfies Record<string, IconComponent>;
 
 export type IconName = keyof typeof ICONS;

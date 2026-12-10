@@ -189,7 +189,23 @@ describe("asset folder choice", () => {
       );
     });
   }
-  const changeButton = () => container.querySelector<HTMLButtonElement>("button[aria-label='Change asset folder…']");
+  const menuButton = () => container.querySelector<HTMLButtonElement>("button[aria-label='More options']");
+  const changeItem = () =>
+    Array.from(document.querySelectorAll<HTMLElement>("[role='menuitem']")).find((item) => item.textContent?.includes("Change asset folder…"));
+  async function openMenu() {
+    if (!("PointerEvent" in globalThis)) {
+      (globalThis as { PointerEvent?: unknown }).PointerEvent = class extends MouseEvent {};
+    }
+    const target = menuButton()!;
+    await act(async () => {
+      target.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }));
+      target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+      target.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, cancelable: true, button: 0 }));
+      target.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true, button: 0 }));
+      target.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+    });
+    await settle();
+  }
   const chooseButton = () =>
     Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find((button) => button.textContent === "Choose folder…");
 
@@ -205,22 +221,25 @@ describe("asset folder choice", () => {
   it("keeps the fixture without folder controls", async () => {
     renderBrowser(createFixtureAssetSource(undefined, 0));
     await settle();
-    expect(changeButton()).toBeNull();
+    await openMenu();
+    expect(changeItem()).toBeUndefined();
     expect(chooseButton()).toBeUndefined();
     renderBrowser(null);
     expect(container.querySelector(".asset-browser__hint")).toBeNull();
     expect(chooseButton()).toBeUndefined();
   });
 
-  it("puts Change asset folder… last in the toolbar", async () => {
+  it("puts Change asset folder… at the end of the More options menu", async () => {
     let chosen = 0;
     renderBrowser(createFixtureAssetSource(undefined, 0), () => { chosen += 1; });
     await settle();
     const toolbar = container.querySelector(".asset-browser__toolbar")!;
-    const toolbarButtons = Array.from(toolbar.querySelectorAll("button"));
-    expect(toolbarButtons.at(-1)).toBe(changeButton());
-    expect(changeButton()!.querySelector("[data-icon='folder-open']")).not.toBeNull();
-    act(() => changeButton()!.click());
+    expect(Array.from(toolbar.querySelectorAll("button")).at(-1)).toBe(menuButton());
+    await openMenu();
+    const items = Array.from(document.querySelectorAll<HTMLElement>("[role='menuitem'],[role='menuitemcheckbox']"));
+    expect(items.at(-1)).toBe(changeItem());
+    act(() => changeItem()!.click());
+    await settle();
     expect(chosen).toBe(1);
   });
 

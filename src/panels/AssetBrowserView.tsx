@@ -588,8 +588,14 @@ export function AssetBrowserView({
       { kind: "separator" as const },
       { id: "asc", label: t.ascending, checked: sort.direction === "asc", run: () => setState({ ...state, sort: { ...sort, direction: "asc" } }) },
       { id: "desc", label: t.descending, checked: sort.direction === "desc", run: () => setState({ ...state, sort: { ...sort, direction: "desc" } }) },
+      // Changing the folder lives here rather than as its own toolbar
+      // button: in a narrow panel one more button squeezed the breadcrumb's
+      // current folder down to a few letters.
+      ...(onChooseRoot
+        ? [{ kind: "separator" as const }, { id: "change-folder", label: t.changeFolder, run: onChooseRoot }]
+        : []),
     ];
-  }, [setState, sort, state, t]);
+  }, [onChooseRoot, setState, sort, state, t]);
 
   /** Tiles per grid row, read from the layout when an arrow key needs it. */
   const gridColumns = () => {
@@ -757,20 +763,15 @@ export function AssetBrowserView({
           </ToolButton>
         </div>
         <Menu
-          ariaLabel={t.sortOptions}
+          ariaLabel={t.moreOptions}
           align="end"
           items={sortItems}
           trigger={(
-            <ToolButton tooltip={t.sortOptions} aria-label={t.sortOptions}>
+            <ToolButton tooltip={t.moreOptions} aria-label={t.moreOptions}>
               <Icon name="ellipsis" size={14} />
             </ToolButton>
           )}
         />
-        {onChooseRoot && (
-          <ToolButton tooltip={t.changeFolder} aria-label={t.changeFolder} onClick={onChooseRoot}>
-            <Icon name="folder-open" size={14} />
-          </ToolButton>
-        )}
       </div>
       <label className="outliner-panel__search">
         <span className="sr-only">{t.searchFolder}</span>
