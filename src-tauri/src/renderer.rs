@@ -38,7 +38,7 @@ pub const CUBE_ID: &str = "cube";
 // `src/styles/tokens.css`) and decoded by `ds_color`. kiss3d colours are
 // linear values in an HDR target and `apply_tonemap` encodes `pow(c, 1/2.2)`,
 // so a raw sRGB value passed straight to `Color::new` comes out brighter.
-const VIEWPORT_CLEAR_HEX: u32 = 0x020403; // --viewport-bg
+const VIEWPORT_CLEAR_HEX: u32 = 0x030303; // --viewport-bg
 const VIEWPORT_CLEAR_ALPHA: f32 = 0.0;
 const GRID_HALF_EXTENT: i32 = 20;
 const GRID_MAJOR_INTERVAL: i32 = 5;
@@ -53,9 +53,9 @@ const X_AXIS_HEX: u32 = 0xff5f5f; // --axis-x
 const Y_AXIS_HEX: u32 = 0x9bd84a; // --axis-y
 const Z_AXIS_HEX: u32 = 0x4d9bff; // --axis-z
 const MANIPULATOR_HIGHLIGHT_HEX: u32 = 0x8af0d8; // --mint-bright
-const MANIPULATOR_VIEW_RING_HEX: u32 = 0xa6ada9; // --ink-2
-const MANIPULATOR_CENTER_HEX: u32 = 0xe4e8e5; // --ink
-const BONE_HEX: u32 = 0xa6ada9; // --ink-2
+const MANIPULATOR_VIEW_RING_HEX: u32 = 0xababab; // --ink-2
+const MANIPULATOR_CENTER_HEX: u32 = 0xe7e7e7; // --ink
+const BONE_HEX: u32 = 0xababab; // --ink-2
 const BONE_ALPHA: f32 = 0.9;
 const DEFAULT_CUBE_HEX: u32 = 0xb9c2bd; // clay
 const DEFAULT_CUBE_METALLIC: f32 = 0.0;

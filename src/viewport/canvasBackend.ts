@@ -93,7 +93,7 @@ function cameraFromEye(eye: THREE.Vector3, target: THREE.Vector3): CameraState {
 // src/styles/tokens.css). three.js converts sRGB hex to its linear working
 // space and the renderer encodes sRGB on output, so these land on screen as
 // written, like the native `ds_color` + tonemap pair.
-const VIEWPORT_CLEAR_HEX = 0x020403; // --viewport-bg
+const VIEWPORT_CLEAR_HEX = 0x030303; // --viewport-bg
 const GRID_HALF_EXTENT = 20;
 const GRID_MAJOR_INTERVAL = 5;
 const GRID_MINOR_HEX = 0x141a17;

@@ -1,5 +1,5 @@
 :root {
-  /* Tauri3D Shell design tokens — v2 "mint signal on a tinted black", v4
+  /* Tauri3D Shell design tokens — v2 "mint signal on a neutral black", v4
      accent rule: mint is rare. It marks only the selected scene object (the
      Outliner bar), selected timeline keys / items / target rows, and the
      viewport HUD live dot. Focus, typing, live scrub / drag states, checked
@@ -8,14 +8,15 @@
      Spec: the Design System artifact (tokens.json / README). Keep the viewport
      hole transparent; these colors are for DOM-owned chrome and panels only. */
 
-  /* Surfaces: a faintly mint-tinted black, stepped by lightness. */
-  --ground: #050807;
-  --panel: #0b100e;
-  --raised: #111715;
-  --popover: #18201d;
+  /* Surfaces: neutral (zero-chroma) greys, stepped by lightness. No hue in
+     surfaces or ink: the accent is the only colour in the chrome. */
+  --ground: #070707;
+  --panel: #0f0f0f;
+  --raised: #151515;
+  --popover: #1e1e1e;
   /* Chrome floating over the viewport. Mostly opaque on purpose: the native
      renderer sits behind the WebView, so backdrop-filter cannot sample it. */
-  --overlay: rgba(11, 16, 14, 0.86);
+  --overlay: rgba(15, 15, 15, 0.86);
   --layer-1: rgba(255, 255, 255, 0.04);
   --layer-2: rgba(255, 255, 255, 0.07);
   --layer-3: rgba(255, 255, 255, 0.11);
@@ -24,10 +25,10 @@
 
   /* Text. ink-3 is the dimmest text allowed for information (>= 4.8:1 up to
      popover); ink-4 is for disabled labels and inert glyphs only. */
-  --ink: #e4e8e5;
-  --ink-2: #a6ada9;
-  --ink-3: #838c88;
-  --ink-4: #4a524e;
+  --ink: #e7e7e7;
+  --ink-2: #ababab;
+  --ink-3: #898989;
+  --ink-4: #505050;
 
   /* The one signal hue, used sparingly: selection of scene objects and
      timeline keys, and the HUD live dot. Nothing else; the primary button,
@@ -46,7 +47,7 @@
   --warning-wash: rgba(255, 181, 71, 0.08);
   --error: #ff6b81;
   --error-wash: rgba(255, 107, 129, 0.09);
-  --viewport-bg: #020403;
+  --viewport-bg: #030303;
 
   /* Type. Geist / Geist Mono / Noto Sans JP are bundled via
      @fontsource-variable (main.tsx). Latin glyphs come from Geist in both
