@@ -48,6 +48,7 @@ import {
   type NavigationHistory,
 } from "../assetBrowser/core/navigationHistory";
 import { useAssetListings, type AssetListing } from "../assetBrowser/useAssetListings";
+import { Button } from "../components/controls/Button";
 import { Icon, type IconName } from "../components/icons";
 import { ContextMenu, Menu, Tooltip, type MenuEntry } from "../components/primitives";
 import { useLocale, useT, type Locale } from "../i18n";
@@ -666,9 +667,9 @@ export function AssetBrowserView({
   };
 
   const chooseFolderButton = onChooseRoot && (
-    <button type="button" className="asset-browser__action" onClick={onChooseRoot}>
+    <Button size="sm" onClick={onChooseRoot}>
       {t.chooseFolder}
-    </button>
+    </Button>
   );
 
   if (!source) {

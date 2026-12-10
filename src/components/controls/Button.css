@@ -1,0 +1,122 @@
+/* Button, design system v2. Ghost (default) has no face or rim; secondary
+   sits on a layer-1 face; primary is the region's one ink fill with ground
+   text. Corners are --radius-control. Never mint (tokens.css, v4 accent
+   rule). */
+
+.button {
+  appearance: none;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  height: var(--control-height);
+  min-width: 0;
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-control);
+  outline: none;
+  color: var(--ink-2);
+  background: transparent;
+  font: inherit;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+  letter-spacing: var(--tracking-label);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.button--sm {
+  gap: var(--space-2);
+  height: var(--control-height-sm);
+  padding: 0 var(--space-3);
+}
+
+.button--icon {
+  width: var(--control-height);
+  padding: 0;
+}
+
+.button--icon.button--sm {
+  width: var(--control-height-sm);
+}
+
+.button__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Ghost */
+
+.button--ghost:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--layer-2);
+}
+
+.button--ghost:active:not(:disabled),
+.button--ghost[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--layer-3);
+}
+
+/* Secondary */
+
+.button--secondary {
+  color: var(--ink);
+  background: var(--layer-1);
+}
+
+.button--secondary:hover:not(:disabled) {
+  background: var(--layer-2);
+}
+
+.button--secondary:active:not(:disabled),
+.button--secondary[aria-pressed="true"] {
+  background: var(--layer-3);
+}
+
+/* Primary: the ink fill. Hover and press step the fill toward ink-2. */
+
+.button--primary {
+  color: var(--ground);
+  background: var(--ink);
+}
+
+.button--primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 88%, var(--ink-2));
+}
+
+.button--primary:active:not(:disabled) {
+  background: var(--ink-2);
+}
+
+/* Shared states */
+
+.button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* A touching ring would merge into the light primary fill (as with the
+   checked Toggle), so it is drawn offset by a gap instead. */
+.button--primary:focus-visible {
+  box-shadow: none;
+  outline: 1px solid var(--focus-color);
+  outline-offset: 1px;
+}
+
+.button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: none;
+  }
+}
