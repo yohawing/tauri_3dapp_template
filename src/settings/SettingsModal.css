@@ -1,48 +1,368 @@
 /* ---------- Settings modal ---------- */
-/* The frame (popover plane, backdrop, title, close button) is the Dialog
- * primitive. This file only lays out the sections: sentence-case ink
- * headings, label-left / control-right rows, hairline between sections. */
+/* A two-pane settings window on the Dialog primitive (layout="custom"):
+ * a `panel` sidebar with search and the category tabs, and a content pane
+ * with a fixed breadcrumb header over centred, grouped cards. Every height
+ * comes from the token scale; mint appears only as the focus ring. */
 
 .prim-dialog.settings-modal {
-  width: min(27.5rem, calc(100vw - var(--space-8)));
+  width: min(68.75rem, 92vw);
+  height: min(47.5rem, 88vh);
+  max-height: none;
   user-select: text;
 }
 
-.settings-modal__section { padding: var(--space-5) 0; }
-.settings-modal__section:first-child { padding-top: 0; }
-.settings-modal__section:last-child { padding-bottom: 0; }
-.settings-modal__section + .settings-modal__section { border-top: 1px solid var(--hairline); }
+.settings-modal__frame {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+/* ---------- Sidebar ---------- */
+
+.settings-modal__sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: var(--space-4);
+  border-right: 1px solid var(--hairline);
+  background: var(--panel);
+}
+
+.settings-modal__search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+
+.settings-modal__search-icon {
+  position: absolute;
+  left: var(--space-4);
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+.settings-modal__search-input {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: var(--control-height);
+  padding: 0 calc(var(--space-4) + var(--icon-sm) + var(--space-2)) 0 calc(var(--space-4) + var(--icon-sm) + var(--space-3));
+  border: 0;
+  border-radius: var(--radius-control);
+  outline: none;
+  background: var(--layer-1);
+  color: var(--ink);
+  font: 400 var(--font-size-body)/1 var(--font-sans);
+}
+
+.settings-modal__search-input:hover {
+  background: var(--layer-2);
+}
+
+.settings-modal__search-input::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+
+.settings-modal__search-input:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+/* The "/" key hint: a small mono key cap at the field's right end. */
+.settings-modal__search-key {
+  position: absolute;
+  right: var(--space-3);
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--icon-md);
+  height: var(--icon-md);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-xs);
+  box-shadow: var(--rim);
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-caption);
+  line-height: 1;
+  pointer-events: none;
+}
+
+.settings-modal__nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.settings-modal__nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.settings-modal__nav-caption {
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  color: var(--ink-3);
+  font-size: var(--font-size-caption);
+  line-height: 1;
+}
+
+.settings-modal__category {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  height: var(--row-height);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-control);
+  outline: none;
+  background: transparent;
+  color: var(--ink-2);
+  font: 400 var(--font-size-body)/1 var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-modal__category:hover {
+  background: var(--layer-1);
+  color: var(--ink);
+}
+
+.settings-modal__category[aria-selected="true"] {
+  background: var(--layer-2);
+  color: var(--ink);
+}
+
+.settings-modal__category:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.settings-modal__category-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Content pane ---------- */
+
+.settings-modal__main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.settings-modal__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex: none;
+  height: var(--toolbar-height);
+  padding: 0 var(--space-3) 0 var(--space-6);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.settings-modal__crumbs {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--font-size-body);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-modal__crumb-separator {
+  white-space: pre;
+}
+
+.settings-modal__crumb--current {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.settings-modal__header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+}
+
+/* Ghost button; armed (waiting for the second press) it is pressed. */
+.settings-modal__restore {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--control-height);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-control);
+  outline: none;
+  background: transparent;
+  color: var(--ink-2);
+  font: 400 var(--font-size-label)/1 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.settings-modal__restore:hover:not([aria-disabled]) {
+  background: var(--layer-2);
+  color: var(--ink);
+}
+
+.settings-modal__restore[data-armed],
+.settings-modal__restore:active:not([aria-disabled]) {
+  background: var(--layer-3);
+  color: var(--ink);
+}
+
+.settings-modal__restore:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.settings-modal__restore[aria-disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.settings-modal__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  outline: none;
+}
+
+.settings-modal__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: var(--space-7) var(--space-7) var(--space-8);
+}
 
 .settings-modal__section-title {
-  margin: 0 0 var(--space-2);
+  margin: 0 0 var(--space-5);
+  color: var(--ink);
+  font-size: var(--font-size-heading);
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+}
+
+/* One grouped card per section: layer-1, hairline rim, hairline dividers. */
+.settings-modal__card {
+  border-radius: var(--radius-md);
+  background: var(--layer-1);
+  box-shadow: var(--rim);
+}
+
+.settings-modal__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-7);
+  padding: var(--space-5) var(--space-6);
+}
+
+.settings-modal__row + .settings-modal__row {
+  border-top: 1px solid var(--hairline);
+}
+
+.settings-modal__row-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.settings-modal__row-title {
   color: var(--ink);
   font-size: var(--font-size-body);
   font-weight: 500;
 }
 
-.settings-modal__field {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-6);
-  min-height: var(--control-height);
-  margin-top: var(--space-3);
+.settings-modal__row-description {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--font-size-label);
+  line-height: var(--leading-multiline);
 }
 
-.settings-modal__label {
-  min-width: 0;
-  color: var(--ink-2);
-  font-size: var(--font-size-body);
+.settings-modal__row-control {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: none;
 }
 
 .settings-modal .settings-modal__select {
-  flex: none;
-  min-width: 8.125rem;
+  min-width: 10rem;
 }
 
-.settings-modal .settings-modal__toggle {
-  display: flex;
-  min-height: var(--control-height);
-  margin-top: var(--space-3);
-  color: var(--ink-2);
+.settings-modal .settings-modal__scalar {
+  width: 10rem;
+}
+
+.settings-modal__empty {
+  margin: var(--space-8) 0 0;
+  color: var(--ink-3);
+  font-size: var(--font-size-body);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .settings-modal__category,
+  .settings-modal__restore {
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+}
+
+/* ---------- Narrow windows ---------- */
+/* Under 720px the sidebar folds above the content: search on top, the
+   categories in one scrolling row, no group captions. */
+@media (max-width: 720px) {
+  .settings-modal__frame {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .settings-modal__sidebar {
+    border-right: 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .settings-modal__nav,
+  .settings-modal__nav-group {
+    flex-direction: row;
+  }
+
+  .settings-modal__nav {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .settings-modal__nav-caption {
+    display: none;
+  }
+
+  .settings-modal__category {
+    width: auto;
+    flex: none;
+  }
+
+  .settings-modal__content {
+    padding: var(--space-6) var(--space-5) var(--space-7);
+  }
+
+  .settings-modal__row {
+    flex-wrap: wrap;
+    gap: var(--space-4);
+  }
 }

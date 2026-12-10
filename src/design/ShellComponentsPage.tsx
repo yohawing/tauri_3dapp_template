@@ -171,8 +171,9 @@ export function ShellComponentsPage() {
 
           <Story id="timeline" title="Timeline" note="full transport, range, tracks, clips, keys" className="component-story--timeline"><Timeline dataSource={fixtureTimelineDataSource} variant="full" /></Story>
           <Story id="console" title="ConsoleDrawer" note="all levels, filters, search, clipboard, auto-scroll" className="component-story--console"><ConsoleDrawer store={consoleStore} /></Story>
-          <Story id="settings" title="SettingsModal" note="dialog, checkbox, select, close action; opens over the page like the app" className="component-story--modal">
-            <button type="button" className="components-page__open-button" onClick={() => setSettingsOpen(true)}>Open settings</button>
+          <Story id="settings" title="SettingsModal" note="two-pane settings window from the registry: category tabs, search (/), grouped cards, restore defaults; opens over the page like the app" className="component-story--modal">
+            <button type="button" className="components-page__open-button" onClick={() => { setLocale("en"); setSettingsOpen(true); }}>Open settings (EN)</button>
+            <button type="button" className="components-page__open-button" onClick={() => { setLocale("ja"); setSettingsOpen(true); }}>設定を開く (JA)</button>
             <SettingsModal open={settingsOpen} settings={settings} onChange={setSettings} onClose={() => setSettingsOpen(false)} />
           </Story>
           <Story id="seams-icons" title="Icons" note="Lucide set at 16 / 14 / 12 on panel and raised"><IconSheet /></Story>
