@@ -3,9 +3,11 @@
    rim is the slot's only "drop here" cue), ink-3 on hover; while files are dragged over it the card takes
    the drop-target rule (layer-3 face, 1px solid ink-3 border), neutral and
    never mint (tokens.css, v4 accent rule). Every state keeps a 1px border so
-   the card does not shift between states. */
+   the card does not shift between states. The empty card shows nothing but
+   the drop text and the accepted formats. */
 
 .file-drop-slot {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -65,25 +67,35 @@
   white-space: nowrap;
 }
 
-.file-drop-slot__actions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2);
-  margin-left: auto;
+/* Empty: the label is kept for screen readers only. */
+.file-drop-slot__label--hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-/* Empty: the drop zone is the keyboard stop for "browse". */
+/* Empty: the drop zone fills the card and holds only the drop text and the
+   formats, centred. It is the keyboard stop for "browse". */
 .file-drop-slot__zone {
   display: flex;
+  flex: 1;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-3);
-  min-height: var(--toolbar-height);
+  gap: var(--space-2);
   border-radius: var(--radius-sm);
   color: var(--ink-2);
   font-size: var(--font-size-label);
+  text-align: center;
   outline: none;
+}
+
+.file-drop-slot__formats {
+  color: var(--ink-3);
+  font-size: var(--font-size-caption);
 }
 
 .file-drop-slot--empty:hover .file-drop-slot__zone {

@@ -6,7 +6,7 @@ import { FileDropSlot, type FileDropSlotProps, type FileDropSlotState } from "./
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const LABELS = { browse: "Browse", clear: "Clear source", dropHere: "Drop a file or click to browse" };
+const LABELS = { browse: "Browse", clear: "Clear source", dropHere: "Drop a file here" };
 
 let host: HTMLDivElement;
 let root: Root;
@@ -55,7 +55,14 @@ describe("FileDropSlot", () => {
     expect(slot.classList).toContain("file-drop-slot--empty");
     const zone = slot.querySelector<HTMLElement>("[role=button]")!;
     expect(zone.tabIndex).toBe(0);
-    expect(zone.textContent).toBe(LABELS.dropHere);
+    // The empty zone holds only the drop text and the formats: no visible
+    // label row, no icon, no header actions.
+    expect(zone.querySelector(".file-drop-slot__drop-text")?.textContent).toBe(LABELS.dropHere);
+    expect(zone.querySelector(".file-drop-slot__formats")?.textContent).toBe("FBX, glTF");
+    expect(zone.textContent).toBe(LABELS.dropHere + "FBX, glTF");
+    expect(zone.querySelector("svg")).toBeNull();
+    expect(slot.querySelector(".file-drop-slot__head")).toBeNull();
+    expect(slot.querySelector(".file-drop-slot__label")?.classList).toContain("file-drop-slot__label--hidden");
     expect(document.getElementById(zone.getAttribute("aria-describedby")!)?.textContent).toBe("FBX, glTF");
     const input = slot.querySelector<HTMLInputElement>("input[type=file]")!;
     expect(input.accept).toBe(".fbx,.glb");
@@ -122,11 +129,11 @@ describe("FileDropSlot", () => {
     expect(onBrowse).toHaveBeenCalledTimes(2);
   });
 
-  it("does not open the browser for clicks on header actions", async () => {
-    const onBrowse = vi.fn();
-    const slot = await render({ kind: "empty" }, { onBrowse, actions: <button type="button">Sample</button> });
-    await act(async () => slot.querySelector<HTMLButtonElement>(".file-drop-slot__actions button")!.click());
-    expect(onBrowse).not.toHaveBeenCalled();
+  it("shows the label and formats as a header once a file is in", async () => {
+    const slot = await render({ kind: "loaded", fileName: "walk.fbx" });
+    expect(slot.querySelector(".file-drop-slot__head .file-drop-slot__label")?.textContent).toBe("Source");
+    expect(slot.querySelector(".file-drop-slot__head .file-drop-slot__hint")?.textContent).toBe("FBX, glTF");
+    expect(slot.querySelector(".file-drop-slot__label--hidden")).toBeNull();
   });
 
   it("shows a progress bar while loading and ignores drops", async () => {

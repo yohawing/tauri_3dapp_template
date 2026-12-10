@@ -63,7 +63,7 @@ const BONE_COLUMNS: DataTableColumn<BoneRow>[] = [
   },
 ];
 
-const DROP_LABELS = { browse: "Browse", clear: "Clear", dropHere: "Drop a file or click to browse" };
+const DROP_LABELS = { browse: "Browse", clear: "Clear", dropHere: "Drop a file here" };
 const DROP_HINT = "FBX, glTF, BVH";
 
 const DROP_STATES: readonly { title: string; state: FileDropSlotState; dragOver?: boolean }[] = [
@@ -175,7 +175,6 @@ export function FeedbackSeams() {
                 onClear={() => setLastFiles("Cleared")}
                 labels={DROP_LABELS}
                 previewState={dragOver ? "dragover" : undefined}
-                actions={title === "Empty" ? <Button size="sm">Sample</Button> : undefined}
               />
             </div>
           ))}
