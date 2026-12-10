@@ -1,5 +1,6 @@
 /* FileDropSlot: a radius-md card on a layer-1 face. Empty draws a 1px dashed
-   hairline-strong border; while files are dragged over it the card takes
+   ink-4 border (hairline-strong vanished on the layer-1 face, and the dashed
+   rim is the slot's only "drop here" cue), ink-3 on hover; while files are dragged over it the card takes
    the drop-target rule (layer-3 face, 1px solid ink-3 border), neutral and
    never mint (tokens.css, v4 accent rule). Every state keeps a 1px border so
    the card does not shift between states. */
@@ -9,6 +10,8 @@
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
+  /* One height for every state, so a slot does not jump while it loads. */
+  min-height: 6rem;
   padding: var(--space-5);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
@@ -21,8 +24,13 @@
 
 .file-drop-slot--empty {
   border-style: dashed;
-  border-color: var(--hairline-strong);
+  border-color: var(--ink-4);
   cursor: pointer;
+}
+
+.file-drop-slot--empty:hover {
+  border-color: var(--ink-3);
+  background: var(--layer-2);
 }
 
 .file-drop-slot.is-dragover {
