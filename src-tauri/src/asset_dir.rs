@@ -136,7 +136,7 @@ fn list_asset_dir_blocking(root: &str, path: &str) -> Result<Vec<AssetDirEntry>,
         entries.push(AssetDirEntry {
             name,
             is_dir,
-            size: (!is_dir).then(|| metadata.len()),
+            size: (!is_dir).then_some(metadata.len()),
             modified,
         });
     }
