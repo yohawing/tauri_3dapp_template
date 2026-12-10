@@ -6,11 +6,11 @@ import "./Tooltip.css";
 
 /**
  * The one hover delay for every tooltip in the shell (user decision
- * 2026-12-10: 0.5s). Hosted tooltips (timeline-editor) use it too, and the
+ * 2026-12-10: 0.33s, down from 0.5s). Hosted tooltips (timeline-editor) use it too, and the
  * native `title` attribute is not used for UI hints because its OS delay
  * cannot be set.
  */
-export const TOOLTIP_DELAY_MS = 500;
+export const TOOLTIP_DELAY_MS = 330;
 
 export interface TooltipProps {
   content: ReactNode;
