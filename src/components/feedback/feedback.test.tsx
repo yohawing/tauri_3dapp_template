@@ -3,8 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Badge, ProgressBar, Spinner } from "./index";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Badge, Banner, ProgressBar, Spinner } from "./index";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -106,5 +106,59 @@ describe("Spinner", () => {
     expect(spinner.classList).toContain("spinner--16");
     expect(spinner.textContent).toBe("Loading");
     expect(spinner.querySelector(".spinner__ring")?.getAttribute("aria-hidden")).toBe("true");
+  });
+});
+
+describe("Banner", () => {
+  it.each([
+    ["info", "info", "status"],
+    ["ok", "circle-check", "status"],
+    ["warn", "triangle-alert", "status"],
+    ["error", "circle-x", "alert"],
+  ] as const)("draws the %s tone with icon %s as role %s", async (tone, icon, role) => {
+    await render(<Banner tone={tone} title="Source">Characterize finished with 2 warnings.</Banner>);
+    const banner = host.querySelector(".banner")!;
+    expect(banner.classList).toContain(`banner--${tone}`);
+    expect(banner.getAttribute("role")).toBe(role);
+    const glyph = banner.querySelector(".banner__icon")!;
+    expect(glyph.getAttribute("data-icon")).toBe(icon);
+    expect(glyph.getAttribute("aria-hidden")).toBe("true");
+    expect(banner.querySelector(".banner__title")?.textContent).toBe("Source");
+    expect(banner.querySelector(".banner__message")?.textContent).toBe("Characterize finished with 2 warnings.");
+  });
+
+  it("defaults to info and has no dismiss, action or title unless given", async () => {
+    await render(<Banner>PC recommended</Banner>);
+    const banner = host.querySelector(".banner")!;
+    expect(banner.classList).toContain("banner--info");
+    expect(banner.querySelector("button")).toBeNull();
+    expect(banner.querySelector(".banner__action")).toBeNull();
+    expect(banner.querySelector(".banner__title")).toBeNull();
+  });
+
+  it("calls onDismiss from the named × button and renders the action slot", async () => {
+    const onDismiss = vi.fn();
+    const onRetry = vi.fn();
+    await render(
+      <Banner tone="warn" onDismiss={onDismiss} dismissLabel="Dismiss" action={<button type="button" onClick={onRetry}>Retry</button>}>
+        Narrow window
+      </Banner>,
+    );
+    const dismiss = host.querySelector<HTMLButtonElement>("button[aria-label='Dismiss']")!;
+    expect(dismiss.classList).toContain("button--ghost");
+    expect(dismiss.classList).toContain("button--sm");
+    await act(async () => dismiss.click());
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    await act(async () => host.querySelector<HTMLButtonElement>(".banner__action button")!.click());
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks the tone on the edge and icon only, never a wash or mint", () => {
+    const text = css("Banner.css");
+    expect(text).toMatch(/\.banner\s*\{[^}]*background:\s*var\(--layer-1\)/);
+    expect(text).toMatch(/\.banner\s*\{[^}]*box-shadow:\s*inset 2px 0 0 var\(--banner-tone\)/);
+    expect(text).toMatch(/\.banner__icon\s*\{[^}]*color:\s*var\(--banner-tone\)/);
+    expect(text).not.toMatch(/-wash\)/);
+    expect(text).not.toMatch(/--mint/);
   });
 });

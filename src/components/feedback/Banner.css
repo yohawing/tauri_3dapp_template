@@ -1,0 +1,70 @@
+/* Banner: a full-width notice strip. A neutral layer-1 face (never a status
+   wash) with a 2px left edge in the tone colour, drawn as an inset shadow so
+   the strip keeps its box. The glyph takes the tone colour too; the text
+   stays ink / ink-2. info and ok are grey steps like Badge (there is no
+   info or ok hue, and ok is never mint: tokens.css, v4 accent rule). The
+   strip is at least a toolbar tall and grows when the message wraps. */
+
+.banner {
+  --banner-tone: var(--ink-3);
+
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--toolbar-height);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5);
+  border-radius: 0;
+  color: var(--ink);
+  background: var(--layer-1);
+  box-shadow: inset 2px 0 0 var(--banner-tone);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-body);
+}
+
+.banner--info {
+  --banner-tone: var(--ink-3);
+}
+
+.banner--ok {
+  --banner-tone: var(--ink-2);
+}
+
+.banner--warn {
+  --banner-tone: var(--warning);
+}
+
+.banner--error {
+  --banner-tone: var(--error);
+}
+
+.banner__icon {
+  flex: none;
+  color: var(--banner-tone);
+}
+
+.banner__text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--ink-2);
+  line-height: var(--leading-multiline);
+}
+
+.banner__title {
+  margin-right: var(--space-3);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.banner__action {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.banner__dismiss {
+  flex: none;
+}

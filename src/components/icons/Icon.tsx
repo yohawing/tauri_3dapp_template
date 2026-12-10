@@ -11,6 +11,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  CircleCheck,
   CircleX,
   Clapperboard,
   Copy,
@@ -22,6 +23,8 @@ import {
   Folder,
   Globe,
   Image,
+  Inbox,
+  Info,
   Layers,
   LayoutGrid,
   Lightbulb,
@@ -125,6 +128,10 @@ export const ICONS = {
   // Status marks (Badge tones, FileDropSlot errors): never colour alone.
   "triangle-alert": TriangleAlert,
   "circle-x": CircleX,
+  // Banner tones (info / ok) and the EmptyState placeholder.
+  info: Info,
+  "circle-check": CircleCheck,
+  inbox: Inbox,
 } satisfies Record<string, IconComponent>;
 
 export type IconName = keyof typeof ICONS;
