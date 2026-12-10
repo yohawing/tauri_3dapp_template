@@ -1,0 +1,23 @@
+/* TextArea: the TextField control (TextField.css) grown to `rows` lines.
+   The textarea carries the padding so its scrollbar runs to the control's
+   edge; body size text at multiline leading. Resizing is vertical only,
+   and off while the field grows by itself. */
+
+.text-field__control--area {
+  align-items: stretch;
+  height: auto;
+  padding: 0;
+}
+
+.text-field__input.text-field__input--area {
+  display: block;
+  height: auto;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--font-size-body);
+  line-height: var(--leading-multiline);
+  resize: vertical;
+}
+
+.text-field__input--area.is-auto-grow {
+  resize: none;
+}
