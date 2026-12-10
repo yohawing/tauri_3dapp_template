@@ -4,19 +4,27 @@ import type { FloatingSide } from "./shared";
 import "./floating.css";
 import "./Tooltip.css";
 
+/**
+ * The one hover delay for every tooltip in the shell (user decision
+ * 2026-12-10: 0.5s). Hosted tooltips (timeline-editor) use it too, and the
+ * native `title` attribute is not used for UI hints because its OS delay
+ * cannot be set.
+ */
+export const TOOLTIP_DELAY_MS = 500;
+
 export interface TooltipProps {
   content: ReactNode;
   /** Display text of the shortcut, shown in mono ink-3. */
   shortcut?: string;
   /** The element that shows the tooltip on hover / focus. */
   children: ReactElement;
-  /** Hover delay in ms. Defaults to 500. */
+  /** Hover delay in ms. Defaults to TOOLTIP_DELAY_MS; override only in catalog specimens. */
   delay?: number;
   side?: FloatingSide;
 }
 
 /** A small label plane shown on hover or keyboard focus of `children`. */
-export function Tooltip({ content, shortcut, children, delay = 500, side = "bottom" }: TooltipProps) {
+export function Tooltip({ content, shortcut, children, delay = TOOLTIP_DELAY_MS, side = "bottom" }: TooltipProps) {
   return (
     <BaseTooltip.Root>
       <BaseTooltip.Trigger render={children} delay={delay} />
