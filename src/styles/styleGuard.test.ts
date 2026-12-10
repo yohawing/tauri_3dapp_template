@@ -104,13 +104,13 @@ function usesPill(file: SourceFile): boolean {
 const MINT_REF = /var\(--mint[\w-]*\)|var\(--on-mint\)|79,\s*227,\s*193|#4fe3c1|#8af0d8/i;
 
 /**
- * v4 accent rule: mint is rare. It marks the selected scene object, timeline
- * selection and the HUD live dot, and nothing else; focus, live scrub / drag
+ * v4 accent rule: mint is rare. It marks timeline selection and the HUD live
+ * dot, and nothing else (the Outliner's selected-row bar was dropped
+ * 2026-12-10); focus, live scrub / drag
  * states, checked boxes and drop targets are neutral. tokens.css (where the
  * mint tokens are defined) is excluded; comments never count.
  */
 const MINT_ALLOWLIST: Record<string, string> = {
-  "panels/Outliner.css": "the 2px marker bar on the selected Outliner row",
   "styles/adapters/timeline-editor.css": "selected timeline keys, items and the selected target row's edge",
   "viewport/ViewportHost.css": "the viewport HUD live dot",
 };

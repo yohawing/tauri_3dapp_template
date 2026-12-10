@@ -1,7 +1,8 @@
 /* Outliner, design system v2 (OutlinerRow / PanelTabs): panel body, flush
    tabs, a search field, and 26px rows inset from the panel edge. The
-   selected row is one of the few mint spots (v4 accent rule): a neutral
-   layer-3 band with a 2px mint marker; its label stays ink. Hover is layer-2. react-arborist's
+   selected row is a neutral layer-3 band with an ink label, no marker bar
+   (user decision 2026-12-10: the 2px mint inset curved round the row's
+   radius into a "[" and read as noise). Hover is layer-2. react-arborist's
    own markup (row wrapper focus, drop target, cursor, drag preview) is
    styled in styles/adapters/arborist.css. */
 
@@ -174,7 +175,6 @@
 .outliner-row--selected:hover {
   color: var(--ink);
   background: var(--layer-3);
-  box-shadow: inset 2px 0 0 var(--mint);
 }
 
 .outliner-row__caret {
@@ -221,15 +221,6 @@
   text-overflow: ellipsis;
 }
 
-.outliner-row__tag {
-  flex: 0 0 auto;
-  padding-right: var(--space-1);
-  color: var(--ink-3);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-caption);
-}
-
-.outliner-row--selected .outliner-row__tag,
 .outliner-row--selected .outliner-row__kind {
   color: var(--ink-2);
 }

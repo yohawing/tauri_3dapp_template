@@ -46,8 +46,10 @@ export const MAX_OUTLINER_QUERY_BYTES = MAX_SEARCH_QUERY_BYTES;
 export const normalizeOutlinerQuery = normalizeSearchQuery;
 
 // Kind icons are ink-3 by default; a host can recolour them through
-// --outliner-kind-color (see Outliner.css). Kind tags are raw identifiers and
-// stay untranslated.
+// --outliner-kind-color (see Outliner.css). The icon alone shows the kind (user
+// decision 2026-12-10: a "mesh"/"light" text tag beside it said the same thing
+// twice); the tag is the icon's accessible name, a raw identifier left
+// untranslated.
 const kindMeta: Record<SceneNodeKind, { tag: string; icon: IconName }> = {
   scene: { tag: "root", icon: "layers" },
   light: { tag: "light", icon: "lightbulb" },
@@ -136,9 +138,8 @@ function Node({
       ) : (
         <span className="outliner-row__caret" aria-hidden="true" />
       )}
-      <Icon name={meta.icon} size={14} className="outliner-row__kind" />
+      <Icon name={meta.icon} size={14} className="outliner-row__kind" aria-label={meta.tag} />
       <span className="outliner-row__label">{node.data.label}</span>
-      <span className="outliner-row__tag">{meta.tag}</span>
       {supportsVisibility ? (
         <Tooltip content={t.toggleVisibility}>
           <button
