@@ -5,6 +5,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
+import { useFieldRow } from "../form/fieldRowContext";
 import "./ScrubField.css";
 
 /** Pixels the pointer must travel before a press becomes a scrub. */
@@ -77,13 +78,13 @@ interface ScrubCellProps {
   step: number;
   decimals: number;
   unit?: string;
-  label?: string;
   axis?: Axis;
   min?: number;
   max?: number;
   disabled?: boolean;
   selected?: boolean;
-  ariaLabel: string;
+  ariaLabel?: string;
+  ariaLabelledBy?: string;
   className?: string;
   previewState?: ScrubPreviewState;
 }
@@ -101,13 +102,13 @@ function ScrubCell({
   step,
   decimals,
   unit,
-  label,
   axis,
   min,
   max,
   disabled = false,
   selected = false,
   ariaLabel,
+  ariaLabelledBy,
   className = "",
   previewState,
 }: ScrubCellProps) {
@@ -216,13 +217,13 @@ function ScrubCell({
       onLostPointerCapture={handlePointerCancel}
     >
       {axis && <span className={`scrub-field__key scrub-field__key--${axis}`} aria-hidden="true">{axis.toUpperCase()}</span>}
-      {label && <span className="scrub-field__label" aria-hidden="true">{label}</span>}
       <input
         ref={inputRef}
         className="scrub-field__input"
         type="text"
         inputMode="decimal"
         aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledBy}
         readOnly={!editing}
         disabled={disabled}
         value={editing ? draft : formatScrubValue(value, decimals)}
@@ -250,20 +251,22 @@ interface ScrubSharedProps {
 export interface ScrubFieldProps extends ScrubSharedProps {
   value: number;
   onChange: (value: number) => void;
-  /** Caption drawn inside the pill, left of the value. */
-  label?: string;
+  /**
+   * No caption prop: the name is the form row's label cell (read from the
+   * row as `aria-labelledby`); outside a row pass `aria-label`.
+   */
   "aria-label"?: string;
+  "aria-labelledby"?: string;
   selected?: boolean;
 }
 
-/** One number, caption inside the pill: drag sideways to scrub, click to type. */
+/** One number: drag sideways to scrub, click to type. */
 export function ScrubField({
   value,
   onChange,
   step = 0.01,
   decimals = 3,
   unit,
-  label,
   min,
   max,
   disabled,
@@ -271,7 +274,10 @@ export function ScrubField({
   className,
   previewState,
   "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
 }: ScrubFieldProps) {
+  const row = useFieldRow();
+  const labelledBy = ariaLabelledBy ?? row?.labelledBy;
   return (
     <ScrubCell
       value={value}
@@ -279,12 +285,12 @@ export function ScrubField({
       step={step}
       decimals={decimals}
       unit={unit}
-      label={label}
       min={min}
       max={max}
       disabled={disabled}
       selected={selected}
-      ariaLabel={ariaLabel ?? label ?? "Value"}
+      ariaLabel={labelledBy ? ariaLabel : (ariaLabel ?? "Value")}
+      ariaLabelledBy={labelledBy}
       className={className}
       previewState={previewState}
     />
@@ -296,9 +302,11 @@ export type AxisFieldValue = readonly [number, number, number];
 export interface AxisFieldProps extends ScrubSharedProps {
   value: AxisFieldValue;
   onChange: (value: [number, number, number]) => void;
-  /** Prefix for each field's accessible name ("Position" → "Position X"). */
+  /** Prefix for each field's accessible name ("Position" → "Position X"); the axis letters stay the only text inside. */
   label?: string;
   "aria-label"?: string;
+  /** Defaults to the enclosing form row's label cell. */
+  "aria-labelledby"?: string;
   /** Axis that is the current target (e.g. the channel in the curve editor). */
   selectedAxis?: 0 | 1 | 2;
 }
@@ -320,10 +328,17 @@ export function AxisField({
   className = "",
   previewState,
   "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
 }: AxisFieldProps) {
+  const row = useFieldRow();
   const prefix = ariaLabel ?? label;
   return (
-    <div className={`axis-field ${className}`.trim()} role="group" aria-label={prefix}>
+    <div
+      className={`axis-field ${className}`.trim()}
+      role="group"
+      aria-label={prefix}
+      aria-labelledby={ariaLabelledBy ?? row?.labelledBy}
+    >
       {AXES.map((axis, index) => (
         <ScrubCell
           key={axis}

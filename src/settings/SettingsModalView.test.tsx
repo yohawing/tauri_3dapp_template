@@ -67,7 +67,7 @@ async function renderModal(locale: "en" | "ja", initial: Settings = DEFAULT_SETT
 
 const dialog = () => document.querySelector<HTMLElement>("[role='dialog']")!;
 const tabs = () => Array.from(document.querySelectorAll<HTMLElement>("[role='tab']"));
-const rowIds = () => Array.from(document.querySelectorAll<HTMLElement>("[data-setting]")).map((row) => row.dataset.setting);
+const rowIds = () => Array.from(document.querySelectorAll<HTMLElement>("[data-field-id]")).map((row) => row.dataset.fieldId);
 const search = () => document.querySelector<HTMLInputElement>("[role='searchbox']")!;
 
 async function keyDown(target: Element, key: string) {
@@ -169,7 +169,7 @@ describe("SettingsModal view", () => {
     const { onClose } = await renderModal("en");
     await typeSearch("scroll");
     expect(rowIds()).toEqual(["console.autoScroll"]);
-    expect(document.querySelector(".settings-modal__section-title")?.textContent).toBe("Console");
+    expect(document.querySelector(".form-surface__title")?.textContent).toBe("Console");
     expect(document.querySelector(".settings-modal__restore")).toBeNull();
 
     await typeSearch("shadow");

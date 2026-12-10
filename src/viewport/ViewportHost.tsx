@@ -14,10 +14,12 @@ import { BackendTransitionController } from "./backendTransition";
 import type { ViewportEnvironmentSettings, ViewportLightingSettings, ViewportTonemap } from "../settings/model";
 import { isFiniteF32 } from "../wireValidation";
 import { useT } from "../i18n";
+import type { ViewportMessageKey } from "../i18n/messages/viewport";
 import { Icon, type IconName } from "../components/icons";
-import { Popover, Select, Tooltip } from "../components/primitives";
-import { ColorField, ScalarField, hexToLinear, rgbToHex } from "../components/property";
-import { Toggle } from "../components/controls/Toggle";
+import { FormSurface, formPatch, type CustomFieldProps } from "../components/form";
+import { Popover, Tooltip } from "../components/primitives";
+import { hexToLinear, rgbToHex } from "../components/property";
+import { CAMERA_FORM, DISPLAY_FORM, LIGHTING_FORM, environmentForm } from "./viewportForms";
 
 /**
  * Fixed IPC contract shared with the Rust side. Do not change field names or
@@ -160,8 +162,6 @@ const DEFAULT_LIGHTING: ViewportLightingSettings = {
   backgroundMode: "transparent",
   backgroundColor: rgbToHex([0, 0, 0]),
 };
-
-const SHADOW_RESOLUTIONS: readonly ViewportLightingSettings["shadowResolution"][] = [512, 1024, 2048];
 
 // Keep this wire guard aligned with `validate_camera_state` in camera.rs.
 // These limits are intentionally local so the transparent Native host does
@@ -554,6 +554,11 @@ export function ViewportHost({
     snapEnabled,
   };
   const [openPopover, setOpenPopover] = useState<ViewportPopoverId | null>(initialPopover);
+  // The HDRI row's control (Browse / Clear over IPC) is rendered by the host;
+  // the form is built once and reads the latest renderer through the ref.
+  const hdriControlRef = useRef<(props: CustomFieldProps<ViewportEnvironmentSettings>) => ReactNode>(() => null);
+  const environmentFormRef = useRef<ReturnType<typeof environmentForm> | null>(null);
+  environmentFormRef.current ??= environmentForm((props) => hdriControlRef.current(props));
   // Base UI owns dismissal (outside press, Escape) and focus return; this
   // only keeps at most one viewport popover open at a time.
   const popoverState = (id: ViewportPopoverId) => ({
@@ -838,6 +843,32 @@ export function ViewportHost({
   const orientationLabel = manipulatorOrientation === "world" ? t.world : t.local;
   const displayModeLabel = displayMode === "lit" ? t.lit : t.wireframe;
   const colorPickerLabels = { area: t.colorArea, hue: t.colorHue, hex: t.colorHex };
+  // Shared by every popover form: viewport strings, popover rows, popups kept inside the host.
+  const formSurfaceProps = {
+    text: (key: ViewportMessageKey) => t[key],
+    variant: "popover",
+    pickerLabels: colorPickerLabels,
+    collisionBoundary: hostElement,
+    viewportUi: true,
+  } as const;
+  hdriControlRef.current = ({ value, disabled }) => (
+    <div className="viewport-host__hdri">
+      <Tooltip content={value.path || t.noEnvironment}>
+        <span className="viewport-host__path">{value.path || t.noEnvironment}</span>
+      </Tooltip>
+      <button type="button" className="viewport-host__action" disabled={disabled} onClick={onEnvironmentBrowse}>
+        {t.browse}
+      </button>
+      <button
+        type="button"
+        className="viewport-host__action"
+        disabled={disabled || value.path.length === 0}
+        onClick={onEnvironmentClear}
+      >
+        {t.clear}
+      </button>
+    </div>
+  );
   const hudText = t.hud(
     mode === "native" ? t.backendNative : t.backendCanvas,
     lastRect
@@ -937,54 +968,15 @@ export function ViewportHost({
             </RailButton>
           }
         >
-          <div className="viewport-host__section">
-            <span className="viewport-host__heading">{t.projection}</span>
-            <div className="viewport-host__options" role="group" aria-label={t.projection}>
-              {(["perspective", "orthographic"] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  className={`viewport-host__option${projection === option ? " is-active" : ""}`}
-                  aria-pressed={projection === option}
-                  onClick={() => onCameraSettingsChange?.({ projection: option })}
-                >
-                  {option === "perspective" ? t.perspective : t.orthographic}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="viewport-host__section">
-            <span className="viewport-host__heading">{t.fov}</span>
-            <div className="viewport-host__options" role="group" aria-label={t.fov}>
-              {([30, 45, 60, 90] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  className={`viewport-host__option${fov === option ? " is-active" : ""}`}
-                  aria-pressed={fov === option}
-                  onClick={() => onCameraSettingsChange?.({ fov: option })}
-                >
-                  {option}°
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="viewport-host__section">
-            <span className="viewport-host__heading">{t.view}</span>
-            <div className="viewport-host__options viewport-host__options--wrap" role="group" aria-label={t.viewPreset}>
-              {(["front", "right", "top", "perspective"] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  className={`viewport-host__option${viewPreset === option ? " is-active" : ""}`}
-                  aria-pressed={viewPreset === option}
-                  onClick={() => chooseCameraView(option)}
-                >
-                  {viewLabels[option]}
-                </button>
-              ))}
-            </div>
-          </div>
+          <FormSurface
+            {...formSurfaceProps}
+            form={CAMERA_FORM}
+            value={{ projection, fov, viewPreset }}
+            onChange={(next, change) => {
+              if (change.key === "viewPreset") chooseCameraView(next.viewPreset);
+              else onCameraSettingsChange?.(formPatch(next, change));
+            }}
+          />
         </Popover>
         <Popover
           {...popoverState("lighting")}
@@ -1003,126 +995,13 @@ export function ViewportHost({
             </RailButton>
           }
         >
-          <div className="viewport-host__section viewport-host__fields">
-            <ScalarField
-              label={t.exposure}
-              aria-label={t.exposure}
-              value={lighting.exposure}
-              min={0}
-              max={16}
-              step={0.1}
-              unit="×"
-              disabled={nativeOnly}
-              onChange={(value) => onLightingSettingsChange?.({
-                exposure: clampFinite(value, 0, 16, lighting.exposure),
-              })}
-            />
-          </div>
-          <div className="viewport-host__section">
-            <span className="viewport-host__heading">{t.tonemap}</span>
-            <div className="viewport-host__options" role="group" aria-label={t.tonemap}>
-              {(["none", "reinhard", "aces"] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  className={`viewport-host__option${lighting.tonemap === option ? " is-active" : ""}`}
-                  aria-pressed={lighting.tonemap === option}
-                  disabled={nativeOnly}
-                  onClick={() => onLightingSettingsChange?.({ tonemap: option })}
-                >
-                  {tonemapLabels[option]}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="viewport-host__section viewport-host__fields">
-            <div className="viewport-host__field-row">
-              <ScalarField
-                className="viewport-host__grow"
-                label={t.ambient}
-                aria-label={t.ambient}
-                value={lighting.ambientIntensity}
-                min={0}
-                max={4}
-                step={0.1}
-                disabled={nativeOnly}
-                onChange={(value) => onLightingSettingsChange?.({
-                  ambientIntensity: clampFinite(value, 0, 4, lighting.ambientIntensity),
-                })}
-              />
-              <ColorField
-                aria-label={t.ambientColor}
-                value={lighting.ambientColor}
-                disabled={nativeOnly}
-                pickerLabels={colorPickerLabels}
-                collisionBoundary={hostElement}
-                viewportUi
-                onChange={(hex) => onLightingSettingsChange?.({ ambientColor: hex })}
-              />
-            </div>
-          </div>
-          <div className="viewport-host__section viewport-host__fields">
-            <Toggle
-              variant="checkbox"
-              label={t.shadows}
-              checked={lighting.shadowsEnabled}
-              disabled={nativeOnly}
-              onChange={(checked) => onLightingSettingsChange?.({ shadowsEnabled: checked })}
-            />
-            <div className="viewport-host__field-row">
-              <span className="viewport-host__field-label">{t.resolution}</span>
-              <Select
-                ariaLabel={t.resolution}
-                viewportUi
-                value={String(lighting.shadowResolution)}
-                options={SHADOW_RESOLUTIONS.map((value) => ({ value: String(value), label: String(value) }))}
-                disabled={nativeOnly || !lighting.shadowsEnabled}
-                onValueChange={(value) => onLightingSettingsChange?.({
-                  shadowResolution: Number(value) as ViewportLightingSettings["shadowResolution"],
-                })}
-              />
-            </div>
-            <ScalarField
-              label={t.softness}
-              aria-label={t.softness}
-              value={lighting.shadowSoftness}
-              min={0}
-              max={8}
-              step={0.1}
-              disabled={nativeOnly || !lighting.shadowsEnabled}
-              onChange={(value) => onLightingSettingsChange?.({
-                shadowSoftness: clampFinite(value, 0, 8, lighting.shadowSoftness),
-              })}
-            />
-          </div>
-          <div className="viewport-host__section">
-            <span className="viewport-host__heading">{t.background}</span>
-            <div className="viewport-host__field-row">
-              <div className="viewport-host__options" role="group" aria-label={t.backgroundMode}>
-                {(["transparent", "solid"] as const).map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    className={`viewport-host__option${lighting.backgroundMode === option ? " is-active" : ""}`}
-                    aria-pressed={lighting.backgroundMode === option}
-                    disabled={nativeOnly}
-                    onClick={() => onLightingSettingsChange?.({ backgroundMode: option })}
-                  >
-                    {option === "transparent" ? t.backgroundDefault : t.backgroundSolid}
-                  </button>
-                ))}
-              </div>
-              <ColorField
-                aria-label={t.backgroundColor}
-                value={lighting.backgroundColor}
-                disabled={nativeOnly || lighting.backgroundMode !== "solid"}
-                pickerLabels={colorPickerLabels}
-                collisionBoundary={hostElement}
-                viewportUi
-                onChange={(hex) => onLightingSettingsChange?.({ backgroundColor: hex })}
-              />
-            </div>
-          </div>
+          <FormSurface
+            {...formSurfaceProps}
+            form={LIGHTING_FORM}
+            value={lighting}
+            disabled={nativeOnly}
+            onChange={(next, change) => onLightingSettingsChange?.(formPatch(next, change))}
+          />
           {environment.enabled && (
             <div className="viewport-host__note">{t.hdriBackgroundNote}</div>
           )}
@@ -1144,63 +1023,13 @@ export function ViewportHost({
             </RailButton>
           }
         >
-          <div className="viewport-host__actions">
-            <button
-              type="button"
-              className="viewport-host__action"
-              disabled={nativeOnly}
-              onClick={onEnvironmentBrowse}
-            >
-              {t.browse}
-            </button>
-            <button
-              type="button"
-              className="viewport-host__action"
-              disabled={nativeOnly || environment.path.length === 0}
-              onClick={onEnvironmentClear}
-            >
-              {t.clear}
-            </button>
-          </div>
-          <Tooltip content={environment.path || t.noEnvironment}>
-            <div className="viewport-host__path">
-              {environment.path || t.noEnvironment}
-            </div>
-          </Tooltip>
-          <div className="viewport-host__fields">
-            <Toggle
-              variant="checkbox"
-              label={t.enabled}
-              checked={environment.enabled}
-              disabled={nativeOnly || environment.path.length === 0}
-              onChange={(checked) => onEnvironmentSettingsChange?.({ enabled: checked })}
-            />
-            <ScalarField
-              label={t.yRotation}
-              aria-label={t.yRotation}
-              value={environment.rotationDegrees}
-              min={-180}
-              max={180}
-              step={15}
-              unit="°"
-              disabled={nativeOnly || !environment.enabled}
-              onChange={(value) => onEnvironmentSettingsChange?.({
-                rotationDegrees: clampFinite(value, -180, 180, environment.rotationDegrees),
-              })}
-            />
-            <ScalarField
-              label={t.intensity}
-              aria-label={t.intensity}
-              value={environment.intensity}
-              min={0}
-              max={8}
-              step={0.1}
-              disabled={nativeOnly || !environment.enabled}
-              onChange={(value) => onEnvironmentSettingsChange?.({
-                intensity: clampFinite(value, 0, 8, environment.intensity),
-              })}
-            />
-          </div>
+          <FormSurface
+            {...formSurfaceProps}
+            form={environmentFormRef.current}
+            value={environment}
+            disabled={nativeOnly}
+            onChange={(next, change) => onEnvironmentSettingsChange?.(formPatch(next, change))}
+          />
         </Popover>
         <Popover
           {...popoverState("show")}
@@ -1218,20 +1047,12 @@ export function ViewportHost({
             </RailButton>
           }
         >
-          <div className="viewport-host__fields">
-            <Toggle
-              variant="checkbox"
-              label={t.grid}
-              checked={showGrid}
-              onChange={(checked) => onDisplaySettingsChange?.({ showGrid: checked })}
-            />
-            <Toggle
-              variant="checkbox"
-              label={t.bones}
-              checked={showBones}
-              onChange={(checked) => onDisplaySettingsChange?.({ showBones: checked })}
-            />
-          </div>
+          <FormSurface
+            {...formSurfaceProps}
+            form={DISPLAY_FORM}
+            value={{ showGrid, showBones }}
+            onChange={(next, change) => onDisplaySettingsChange?.(formPatch(next, change))}
+          />
         </Popover>
       </div>
       {browserNativePreview && <span className="viewport-host__preview-label">{t.browserPreview}</span>}

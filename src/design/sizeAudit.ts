@@ -59,6 +59,7 @@ export const HEIGHT_TOLERANCE = 0.5;
 export const EXEMPT_GROUPS: Record<string, string> = {
   "outliner-row__caret": "disclosure glyph at icon size inside a 26px row",
   "range-viewport__handle": "drag handle drawn inside the 22px RangeViewport groove",
+  "segmented__option": "segment drawn inside the 22px Segmented trough",
 };
 
 /** Strips: tab strips, panel headers, toolbars, rails. */
@@ -117,7 +118,7 @@ const CONTROLS = [
   ".prim-tooltip",
   ".menu-bar__renderer-toggle",
   ".console-drawer__filter",
-  ".viewport-host__options",
+  ".segmented",
   ".viewport-host__hud",
 ];
 
@@ -228,6 +229,8 @@ export function collectSamples(root: ParentNode = document): SizeSample[] {
     // A row with an error grows by its message line; its control line is
     // still measured through the control itself.
     if (element.matches(".property-row[data-invalid]")) continue;
+    // A settings row grows by its description; its control is measured itself.
+    if (element.matches(".property-row--described")) continue;
     const rect = element.getBoundingClientRect();
     if (rect.width <= 1 || rect.height <= 1) continue;
     const group = groupKey(element);

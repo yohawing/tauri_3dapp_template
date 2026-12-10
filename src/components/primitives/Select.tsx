@@ -1,4 +1,5 @@
 import { Select as BaseSelect } from "@base-ui/react/select";
+import { useFieldRow } from "../form/fieldRowContext";
 import { Icon } from "../icons";
 import { cx } from "./shared";
 import "./floating.css";
@@ -14,7 +15,10 @@ export interface SelectProps {
   value: string;
   onValueChange: (value: string) => void;
   options: SelectOption[];
+  /** Names the list popup, and the trigger when no form row names it. */
   ariaLabel: string;
+  /** Defaults to the enclosing form row's label cell. */
+  ariaLabelledBy?: string;
   /** Id of the element that describes the trigger (a settings row description). */
   ariaDescribedBy?: string;
   size?: "sm" | "md";
@@ -33,12 +37,14 @@ export function Select({
   onValueChange,
   options,
   ariaLabel,
+  ariaLabelledBy,
   ariaDescribedBy,
   size = "sm",
   disabled = false,
   className,
   viewportUi = false,
 }: SelectProps) {
+  const row = useFieldRow();
   return (
     <BaseSelect.Root<string>
       value={value}
@@ -51,7 +57,8 @@ export function Select({
       <BaseSelect.Trigger
         className={cx("prim-select", `prim-select--${size}`, className)}
         aria-label={ariaLabel}
-        aria-describedby={ariaDescribedBy}
+        aria-labelledby={ariaLabelledBy ?? row?.labelledBy}
+        aria-describedby={ariaDescribedBy ?? row?.describedBy}
       >
         <BaseSelect.Value className="prim-select__value" />
         <BaseSelect.Icon className="prim-select__chevron">

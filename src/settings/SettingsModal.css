@@ -252,67 +252,7 @@
   padding: var(--space-7) var(--space-7) var(--space-8);
 }
 
-.settings-modal__section-title {
-  margin: 0 0 var(--space-5);
-  color: var(--ink);
-  font-size: var(--font-size-heading);
-  font-weight: 600;
-  letter-spacing: var(--tracking-tight);
-}
-
-/* One grouped card per section: layer-1, hairline rim, hairline dividers. */
-.settings-modal__card {
-  border-radius: var(--radius-md);
-  background: var(--layer-1);
-  box-shadow: var(--rim);
-}
-
-.settings-modal__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-7);
-  padding: var(--space-5) var(--space-6);
-}
-
-.settings-modal__row + .settings-modal__row {
-  border-top: 1px solid var(--hairline);
-}
-
-.settings-modal__row-text {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.settings-modal__row-title {
-  color: var(--ink);
-  font-size: var(--font-size-body);
-  font-weight: 500;
-}
-
-.settings-modal__row-description {
-  margin: 0;
-  color: var(--ink-3);
-  font-size: var(--font-size-label);
-  line-height: var(--leading-multiline);
-}
-
-.settings-modal__row-control {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex: none;
-}
-
-.settings-modal .settings-modal__select {
-  min-width: 10rem;
-}
-
-.settings-modal .settings-modal__scalar {
-  width: 10rem;
-}
+/* Sections, cards and rows are FormSurface's "settings" variant (components/form/FormSurface.css). */
 
 .settings-modal__empty {
   margin: var(--space-8) 0 0;
@@ -363,10 +303,5 @@
 
   .settings-modal__content {
     padding: var(--space-6) var(--space-5) var(--space-7);
-  }
-
-  .settings-modal__row {
-    flex-wrap: wrap;
-    gap: var(--space-4);
   }
 }

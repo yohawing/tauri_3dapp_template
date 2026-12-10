@@ -1,3 +1,4 @@
+import type { HexColor } from "../components/property/color";
 import type { LocaleSetting } from "../i18n";
 import { isBoundedUtf8String, isFiniteF32 } from "../wireValidation";
 
@@ -54,12 +55,12 @@ export interface ViewportLightingSettings {
   exposure: number;
   tonemap: ViewportTonemap;
   ambientIntensity: number;
-  ambientColor: string;
+  ambientColor: HexColor;
   shadowsEnabled: boolean;
   shadowResolution: 512 | 1024 | 2048;
   shadowSoftness: number;
   backgroundMode: ViewportBackgroundMode;
-  backgroundColor: string;
+  backgroundColor: HexColor;
 }
 
 export interface Settings {
@@ -169,7 +170,7 @@ function isBackgroundMode(value: unknown): value is ViewportBackgroundMode {
   return value === "transparent" || value === "solid";
 }
 
-function isHexColor(value: unknown): value is string {
+function isHexColor(value: unknown): value is HexColor {
   return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value);
 }
 
@@ -247,7 +248,7 @@ export function normalizeSettings(value: unknown): Settings {
     defaults.viewport.lighting.ambientIntensity = lighting.ambientIntensity;
   }
   if (isHexColor(lighting?.ambientColor)) {
-    defaults.viewport.lighting.ambientColor = lighting.ambientColor.toLowerCase();
+    defaults.viewport.lighting.ambientColor = lighting.ambientColor.toLowerCase() as HexColor;
   }
   if (typeof lighting?.shadowsEnabled === "boolean") {
     defaults.viewport.lighting.shadowsEnabled = lighting.shadowsEnabled;
@@ -262,7 +263,7 @@ export function normalizeSettings(value: unknown): Settings {
     defaults.viewport.lighting.backgroundMode = lighting.backgroundMode;
   }
   if (isHexColor(lighting?.backgroundColor)) {
-    defaults.viewport.lighting.backgroundColor = lighting.backgroundColor.toLowerCase();
+    defaults.viewport.lighting.backgroundColor = lighting.backgroundColor.toLowerCase() as HexColor;
   }
   if (isConsoleLevel(consoleSettings?.minimumLevel)) {
     defaults.console.minimumLevel = consoleSettings.minimumLevel;

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useFieldRow } from "../form/fieldRowContext";
 import "./Toggle.css";
 
 export type ToggleVariant = "switch" | "checkbox";
@@ -8,8 +9,10 @@ export interface ToggleProps {
   onChange: (checked: boolean) => void;
   /** Text right of the control; the whole label is the hit area. */
   label?: ReactNode;
-  /** Required when there is no visible `label`. */
+  /** Required when there is no visible `label` and no enclosing form row. */
   "aria-label"?: string;
+  /** Defaults to the enclosing form row's label cell. */
+  "aria-labelledby"?: string;
   /** Id of the element that describes the control (a settings row description). */
   "aria-describedby"?: string;
   /** `switch` (28x16 pill) takes effect immediately; `checkbox` (14px) collects a choice. */
@@ -30,12 +33,14 @@ export function Toggle({
   onChange,
   label,
   "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
   variant = "switch",
   disabled = false,
   className = "",
   previewState,
 }: ToggleProps) {
+  const row = useFieldRow();
   const classes = ["toggle", `toggle--${variant}`, className].filter(Boolean).join(" ");
   return (
     <label className={classes} data-preview={previewState}>
@@ -46,7 +51,8 @@ export function Toggle({
         checked={checked}
         disabled={disabled}
         aria-label={ariaLabel}
-        aria-describedby={ariaDescribedBy}
+        aria-labelledby={ariaLabelledBy ?? row?.labelledBy}
+        aria-describedby={ariaDescribedBy ?? row?.describedBy}
         onChange={(event) => onChange(event.currentTarget.checked)}
       />
       <span className="toggle__control" aria-hidden="true" />

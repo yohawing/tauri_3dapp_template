@@ -34,17 +34,10 @@
   pointer-events: none;
 }
 
-.scalar-field__label,
 .scalar-field__value,
 .scalar-field__unit,
 .scalar-field__input {
   position: relative;
-}
-
-.scalar-field__label {
-  flex: none;
-  color: var(--ink-2);
-  font-size: var(--font-size-caption);
 }
 
 .scalar-field__value,

@@ -1,8 +1,7 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Toggle } from "../components/controls/Toggle";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { FormSurface } from "../components/form";
 import { Icon } from "../components/icons";
-import { ScalarField } from "../components/property";
-import { Dialog, DialogCloseButton, DialogTitle, Select } from "../components/primitives";
+import { Dialog, DialogCloseButton, DialogTitle } from "../components/primitives";
 import { useT } from "../i18n";
 import type { SettingsMessageKey } from "../i18n/messages/settings";
 import { boundSearchQuery } from "../searchQuery";
@@ -13,7 +12,7 @@ import {
   restoreCategoryDefaults,
   searchSettings,
   type SettingsCategory,
-  type SettingsItem,
+  type SettingsSection,
 } from "./registry";
 
 export interface SettingsModalProps {
@@ -40,8 +39,8 @@ function isEditableTarget(target: EventTarget | null): boolean {
 
 /**
  * A two-pane settings window on the Dialog primitive: a category sidebar with
- * search, and a content pane of grouped cards rendered from
- * `SETTINGS_REGISTRY`. Every control applies immediately. Esc clears the
+ * search, and a content pane of grouped cards: the registry's typed form
+ * sections drawn by FormSurface (`[heading]` / `[Label | Control]` rows). Every control applies immediately. Esc clears the
  * search first and closes the dialog second; "/" focuses the search.
  */
 export function SettingsModal({ open, settings, onChange, onClose }: SettingsModalProps) {
@@ -133,16 +132,10 @@ export function SettingsModal({ open, settings, onChange, onClose }: SettingsMod
     else navGroups.push({ groupKey: entry.groupKey, categories: [entry] });
   }
 
-  const renderRow = (item: SettingsItem) => (
-    <SettingsRow
-      key={item.id}
-      item={item}
-      settings={settings}
-      idPrefix={baseId}
-      text={text}
-      onCommit={commitSettings}
-    />
-  );
+  // Search results are drawn as one section per matching category.
+  const sections: readonly SettingsSection[] = searching
+    ? results.map((group) => ({ id: group.category.id, titleKey: group.category.titleKey, fields: group.items }))
+    : category.sections;
 
   return (
     <Dialog
@@ -253,105 +246,21 @@ export function SettingsModal({ open, settings, onChange, onClose }: SettingsMod
             aria-label={searching ? t.searchSettings : undefined}
           >
             <div className="settings-modal__content">
-              {searching ? (
-                results.length === 0 ? (
-                  <p className="settings-modal__empty">{t.noResults}</p>
-                ) : (
-                  results.map((group) => (
-                    <SettingsGroup key={group.category.id} title={t[group.category.titleKey]}>
-                      {group.items.map(renderRow)}
-                    </SettingsGroup>
-                  ))
-                )
+              {searching && results.length === 0 ? (
+                <p className="settings-modal__empty">{t.noResults}</p>
               ) : (
-                category.sections.map((section) => (
-                  <SettingsGroup key={section.id} title={t[section.titleKey]}>
-                    {section.items.map(renderRow)}
-                  </SettingsGroup>
-                ))
+                <FormSurface
+                  form={sections}
+                  value={settings}
+                  variant="settings"
+                  text={text}
+                  onChange={(next) => commitSettings(() => next)}
+                />
               )}
             </div>
           </div>
         </section>
       </div>
     </Dialog>
-  );
-}
-
-function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="settings-modal__section">
-      <h2 className="settings-modal__section-title">{title}</h2>
-      <div className="settings-modal__card">{children}</div>
-    </section>
-  );
-}
-
-interface SettingsRowProps {
-  item: SettingsItem;
-  settings: Settings;
-  idPrefix: string;
-  text: (key: SettingsMessageKey) => string;
-  onCommit: (update: (current: Settings) => Settings) => void;
-}
-
-/** Title and description on the left, the control on the right. */
-function SettingsRow({ item, settings, idPrefix, text, onCommit }: SettingsRowProps) {
-  const title = text(item.titleKey);
-  const descriptionId = `${idPrefix}-${item.id}-description`;
-  let control: ReactNode;
-  switch (item.kind) {
-    case "select":
-      control = (
-        <Select
-          className="settings-modal__select"
-          size="md"
-          ariaLabel={title}
-          ariaDescribedBy={descriptionId}
-          value={item.get(settings)}
-          onValueChange={(value) => onCommit((current) => item.set(current, value))}
-          options={item.options.map((option) => ({
-            value: option.value,
-            label: "key" in option.label ? text(option.label.key) : option.label.text,
-          }))}
-        />
-      );
-      break;
-    case "toggle":
-      control = (
-        <Toggle
-          variant="switch"
-          aria-label={title}
-          aria-describedby={descriptionId}
-          checked={item.get(settings)}
-          onChange={(value) => onCommit((current) => item.set(current, value))}
-        />
-      );
-      break;
-    case "scalar":
-      control = (
-        <ScalarField
-          className="settings-modal__scalar"
-          size="md"
-          aria-label={title}
-          aria-describedby={descriptionId}
-          value={item.get(settings)}
-          min={item.min}
-          max={item.max}
-          step={item.step}
-          unit={item.unit}
-          onChange={(value) => onCommit((current) => item.set(current, value))}
-        />
-      );
-      break;
-  }
-  return (
-    <div className="settings-modal__row" data-setting={item.id}>
-      <div className="settings-modal__row-text">
-        <span className="settings-modal__row-title">{title}</span>
-        <p id={descriptionId} className="settings-modal__row-description">{text(item.descriptionKey)}</p>
-      </div>
-      <div className="settings-modal__row-control">{control}</div>
-    </div>
   );
 }

@@ -1,3 +1,12 @@
+import {
+  defineForm,
+  formFields,
+  formValuesEqual,
+  lensSection,
+  type FormField,
+  type FormSection,
+  type OptionLabel,
+} from "../components/form";
 import type { IconName } from "../components/icons";
 import type { SettingsMessageKey } from "../i18n/messages/settings";
 import { normalizeSearchQuery } from "../searchQuery";
@@ -6,66 +15,28 @@ import {
   DEFAULT_SETTINGS,
   LANGUAGE_SETTINGS,
   UI_SCALES,
-  isUiScale,
   type Settings,
   type ViewportLightingSettings,
 } from "./model";
 
 /*
  * The settings dialog renders only from this registry: categories hold
- * sections, sections hold items, and each item maps onto one field of
- * `Settings` through a pure get / set pair. A new setting is one entry here
- * plus its strings in `i18n/messages/settings.ts`.
+ * sections, sections hold fields, and every field is declared with
+ * `defineForm` against the settings struct it edits (`Settings["ui"]`,
+ * `ViewportLightingSettings`, ...), then lensed into `Settings`. A field's
+ * kind is checked against the struct field's type, so a toggle cannot edit a
+ * number. The dialog draws the sections with FormSurface (the "settings"
+ * variant). A new setting is one field here plus its strings in
+ * `i18n/messages/settings.ts`.
  */
 
 /** An option label: a message key, or literal text that reads the same in every locale (80%, 45°). */
-export type SettingsOptionLabel = { key: SettingsMessageKey } | { text: string };
+export type SettingsOptionLabel = OptionLabel<SettingsMessageKey>;
 
-export interface SettingsSelectOption {
-  value: string;
-  label: SettingsOptionLabel;
-}
+/** One setting: a compiled form field over `Settings`, with an id like `viewport.lighting.exposure`. */
+export type SettingsItem = FormField<Settings, SettingsMessageKey>;
 
-interface SettingsItemBase {
-  id: string;
-  titleKey: SettingsMessageKey;
-  descriptionKey: SettingsMessageKey;
-  /** Extra search terms (any language); title and description are always searched. */
-  keywords?: readonly string[];
-}
-
-export interface SettingsSelectItem extends SettingsItemBase {
-  kind: "select";
-  options: readonly SettingsSelectOption[];
-  get: (settings: Settings) => string;
-  /** Returns `settings` unchanged for a value outside `options`. */
-  set: (settings: Settings, value: string) => Settings;
-}
-
-export interface SettingsToggleItem extends SettingsItemBase {
-  kind: "toggle";
-  get: (settings: Settings) => boolean;
-  set: (settings: Settings, value: boolean) => Settings;
-}
-
-export interface SettingsScalarItem extends SettingsItemBase {
-  kind: "scalar";
-  min: number;
-  max: number;
-  step: number;
-  unit?: string;
-  get: (settings: Settings) => number;
-  /** Clamps to [min, max]; a non-finite value leaves `settings` unchanged. */
-  set: (settings: Settings, value: number) => Settings;
-}
-
-export type SettingsItem = SettingsSelectItem | SettingsToggleItem | SettingsScalarItem;
-
-export interface SettingsSection {
-  id: string;
-  titleKey: SettingsMessageKey;
-  items: readonly SettingsItem[];
-}
+export type SettingsSection = FormSection<Settings, SettingsMessageKey>;
 
 export interface SettingsCategory {
   id: string;
@@ -76,66 +47,232 @@ export interface SettingsCategory {
   sections: readonly SettingsSection[];
 }
 
-// ---------- field helpers ----------
+// ---------- forms over each settings struct ----------
 
-function withUi(settings: Settings, patch: Partial<Settings["ui"]>): Settings {
-  return { ...settings, ui: { ...settings.ui, ...patch } };
-}
-
-function withViewport(settings: Settings, patch: Partial<Settings["viewport"]>): Settings {
-  return { ...settings, viewport: { ...settings.viewport, ...patch } };
-}
-
-function withLighting(settings: Settings, patch: Partial<ViewportLightingSettings>): Settings {
-  return withViewport(settings, { lighting: { ...settings.viewport.lighting, ...patch } });
-}
-
-function withConsole(settings: Settings, patch: Partial<Settings["console"]>): Settings {
-  return { ...settings, console: { ...settings.console, ...patch } };
-}
-
-/** A select over a closed set of values; anything else leaves the settings unchanged. */
-function selectItem<V extends string | number>(spec: SettingsItemBase & {
-  values: readonly V[];
-  label: (value: V) => SettingsOptionLabel;
-  get: (settings: Settings) => V;
-  set: (settings: Settings, value: V) => Settings;
-}): SettingsSelectItem {
-  const { values, label, get, set, ...base } = spec;
-  const byText = new Map(values.map((value) => [String(value), value] as const));
-  return {
-    ...base,
-    kind: "select",
-    options: values.map((value) => ({ value: String(value), label: label(value) })),
-    get: (settings) => String(get(settings)),
-    set: (settings, text) => {
-      const value = byText.get(text);
-      return value === undefined ? settings : set(settings, value);
-    },
-  };
-}
-
-function scalarItem(spec: SettingsItemBase & {
-  min: number;
-  max: number;
-  step: number;
-  unit?: string;
-  get: (settings: Settings) => number;
-  set: (settings: Settings, value: number) => Settings;
-}): SettingsScalarItem {
-  const { set, ...rest } = spec;
-  return {
-    ...rest,
-    kind: "scalar",
-    set: (settings, value) => {
-      if (!Number.isFinite(value)) return settings;
-      return set(settings, Math.min(spec.max, Math.max(spec.min, value)));
-    },
-  };
-}
-
+const LANGUAGE_LABELS = { system: "languageSystem", en: "languageEnglish", ja: "languageJapanese" } as const;
+const LEVEL_LABELS = { info: "levelInfo", warn: "levelWarn", error: "levelError" } as const;
 const FOVS = [30, 45, 60, 90] as const;
 const SHADOW_RESOLUTIONS = [512, 1024, 2048] as const;
+
+const UI_FORM = defineForm<Settings["ui"], SettingsMessageKey>({
+  sections: [
+    {
+      id: "appearance",
+      title: "sectionAppearance",
+      fields: [
+        {
+          key: "language",
+          kind: "select",
+          label: "language",
+          description: "languageDescription",
+          keywords: ["locale", "language", "言語", "English", "日本語"],
+          options: LANGUAGE_SETTINGS.map((language) => ({ value: language, label: { key: LANGUAGE_LABELS[language] } })),
+        },
+        {
+          key: "scale",
+          kind: "select",
+          label: "uiScale",
+          description: "uiScaleDescription",
+          keywords: ["zoom", "size", "font", "ズーム", "サイズ", "文字"],
+          options: UI_SCALES.map((scale) => ({ value: scale, label: { text: `${Math.round(scale * 100)}%` } })),
+        },
+      ],
+    },
+  ],
+});
+
+const VIEWPORT_FORM = defineForm<Settings["viewport"], SettingsMessageKey>({
+  sections: [
+    {
+      id: "display",
+      title: "sectionDisplay",
+      fields: [
+        {
+          key: "displayMode",
+          kind: "select",
+          label: "displayMode",
+          description: "displayModeDescription",
+          keywords: ["shading", "シェーディング"],
+          options: [
+            { value: "lit", label: { key: "displayLit" } },
+            { value: "wireframe", label: { key: "displayWireframe" } },
+          ],
+        },
+        { key: "showGrid", kind: "toggle", label: "showGrid", description: "showGridDescription" },
+        {
+          key: "showBones",
+          kind: "toggle",
+          label: "showBones",
+          description: "showBonesDescription",
+          keywords: ["skeleton", "スケルトン"],
+        },
+        {
+          key: "debugOverlay",
+          kind: "toggle",
+          label: "debugOverlay",
+          description: "debugOverlayDescription",
+          keywords: ["hud", "diagnostics", "診断"],
+        },
+      ],
+    },
+    {
+      id: "camera",
+      title: "sectionCamera",
+      fields: [
+        {
+          key: "projection",
+          kind: "select",
+          label: "projection",
+          description: "projectionDescription",
+          keywords: ["camera", "カメラ"],
+          options: [
+            { value: "perspective", label: { key: "projectionPerspective" } },
+            { value: "orthographic", label: { key: "projectionOrthographic" } },
+          ],
+        },
+        {
+          key: "fov",
+          kind: "select",
+          label: "fov",
+          description: "fovDescription",
+          keywords: ["field of view", "camera", "カメラ"],
+          options: FOVS.map((fov) => ({ value: fov, label: { text: `${fov}°` } })),
+        },
+      ],
+    },
+  ],
+});
+
+const LIGHTING_FORM = defineForm<ViewportLightingSettings, SettingsMessageKey>({
+  sections: [
+    {
+      id: "lighting",
+      title: "sectionLighting",
+      fields: [
+        {
+          key: "exposure",
+          kind: "scalar",
+          label: "exposure",
+          description: "exposureDescription",
+          keywords: ["brightness", "明るさ"],
+          min: 0,
+          max: 16,
+          step: 0.1,
+          unit: "×",
+        },
+        {
+          key: "tonemap",
+          kind: "select",
+          label: "tonemap",
+          description: "tonemapDescription",
+          keywords: ["hdr"],
+          options: [
+            { value: "none", label: { key: "tonemapNone" } },
+            { value: "reinhard", label: { key: "tonemapReinhard" } },
+            { value: "aces", label: { key: "tonemapAces" } },
+          ],
+        },
+        {
+          key: "ambientIntensity",
+          kind: "scalar",
+          label: "ambient",
+          description: "ambientDescription",
+          keywords: ["light", "intensity", "ライト", "強度"],
+          min: 0,
+          max: 4,
+          step: 0.1,
+        },
+        {
+          key: "shadowsEnabled",
+          kind: "toggle",
+          label: "shadows",
+          description: "shadowsDescription",
+          keywords: ["shadow", "影"],
+        },
+        {
+          key: "shadowResolution",
+          kind: "select",
+          label: "shadowResolution",
+          description: "shadowResolutionDescription",
+          keywords: ["shadow map", "影"],
+          options: SHADOW_RESOLUTIONS.map((resolution) => ({ value: resolution, label: { text: `${resolution} px` } })),
+        },
+        {
+          key: "shadowSoftness",
+          kind: "scalar",
+          label: "shadowSoftness",
+          description: "shadowSoftnessDescription",
+          keywords: ["blur", "影"],
+          min: 0,
+          max: 8,
+          step: 0.1,
+        },
+        {
+          key: "backgroundMode",
+          kind: "select",
+          label: "backgroundMode",
+          description: "backgroundModeDescription",
+          keywords: ["clear color", "background", "背景色"],
+          options: [
+            { value: "transparent", label: { key: "backgroundDefault" } },
+            { value: "solid", label: { key: "backgroundSolid" } },
+          ],
+        },
+      ],
+    },
+  ],
+});
+
+const CONSOLE_FORM = defineForm<Settings["console"], SettingsMessageKey>({
+  sections: [
+    {
+      id: "log",
+      title: "sectionLog",
+      fields: [
+        {
+          key: "minimumLevel",
+          kind: "select",
+          label: "minimumLevel",
+          description: "minimumLevelDescription",
+          keywords: ["filter", "log level", "フィルター"],
+          options: CONSOLE_LEVELS.map((level) => ({ value: level, label: { key: LEVEL_LABELS[level] } })),
+        },
+        {
+          key: "autoScroll",
+          kind: "toggle",
+          label: "autoScroll",
+          description: "autoScrollDescription",
+          keywords: ["follow", "scroll", "スクロール"],
+        },
+      ],
+    },
+  ],
+});
+
+// ---------- lenses into Settings ----------
+
+const uiLens = {
+  get: (settings: Settings) => settings.ui,
+  set: (settings: Settings, ui: Settings["ui"]): Settings => ({ ...settings, ui }),
+};
+
+const viewportLens = {
+  get: (settings: Settings) => settings.viewport,
+  set: (settings: Settings, viewport: Settings["viewport"]): Settings => ({ ...settings, viewport }),
+};
+
+const lightingLens = {
+  get: (settings: Settings) => settings.viewport.lighting,
+  set: (settings: Settings, lighting: ViewportLightingSettings): Settings => ({
+    ...settings,
+    viewport: { ...settings.viewport, lighting },
+  }),
+};
+
+const consoleLens = {
+  get: (settings: Settings) => settings.console,
+  set: (settings: Settings, log: Settings["console"]): Settings => ({ ...settings, console: log }),
+};
 
 // ---------- the registry ----------
 
@@ -145,36 +282,7 @@ export const SETTINGS_REGISTRY: readonly SettingsCategory[] = [
     titleKey: "categoryGeneral",
     icon: "sliders-horizontal",
     groupKey: "groupApplication",
-    sections: [
-      {
-        id: "appearance",
-        titleKey: "sectionAppearance",
-        items: [
-          selectItem({
-            id: "ui.language",
-            titleKey: "language",
-            descriptionKey: "languageDescription",
-            keywords: ["locale", "language", "言語", "English", "日本語"],
-            values: LANGUAGE_SETTINGS,
-            label: (language) => ({
-              key: ({ system: "languageSystem", en: "languageEnglish", ja: "languageJapanese" } as const)[language],
-            }),
-            get: (settings) => settings.ui.language,
-            set: (settings, language) => withUi(settings, { language }),
-          }),
-          selectItem({
-            id: "ui.scale",
-            titleKey: "uiScale",
-            descriptionKey: "uiScaleDescription",
-            keywords: ["zoom", "size", "font", "ズーム", "サイズ", "文字"],
-            values: UI_SCALES,
-            label: (scale) => ({ text: `${Math.round(scale * 100)}%` }),
-            get: (settings) => settings.ui.scale,
-            set: (settings, scale) => (isUiScale(scale) ? withUi(settings, { scale }) : settings),
-          }),
-        ],
-      },
-    ],
+    sections: UI_FORM.sections.map((section) => lensSection(section, uiLens, { idPrefix: "ui." })),
   },
   {
     id: "viewport",
@@ -182,157 +290,8 @@ export const SETTINGS_REGISTRY: readonly SettingsCategory[] = [
     icon: "box",
     groupKey: "groupEditor",
     sections: [
-      {
-        id: "display",
-        titleKey: "sectionDisplay",
-        items: [
-          selectItem({
-            id: "viewport.displayMode",
-            titleKey: "displayMode",
-            descriptionKey: "displayModeDescription",
-            keywords: ["shading", "シェーディング"],
-            values: ["lit", "wireframe"] as const,
-            label: (mode) => ({ key: mode === "lit" ? "displayLit" : "displayWireframe" }),
-            get: (settings) => settings.viewport.displayMode,
-            set: (settings, displayMode) => withViewport(settings, { displayMode }),
-          }),
-          {
-            id: "viewport.showGrid",
-            kind: "toggle",
-            titleKey: "showGrid",
-            descriptionKey: "showGridDescription",
-            get: (settings) => settings.viewport.showGrid,
-            set: (settings, showGrid) => withViewport(settings, { showGrid }),
-          },
-          {
-            id: "viewport.showBones",
-            kind: "toggle",
-            titleKey: "showBones",
-            descriptionKey: "showBonesDescription",
-            keywords: ["skeleton", "スケルトン"],
-            get: (settings) => settings.viewport.showBones,
-            set: (settings, showBones) => withViewport(settings, { showBones }),
-          },
-          {
-            id: "viewport.debugOverlay",
-            kind: "toggle",
-            titleKey: "debugOverlay",
-            descriptionKey: "debugOverlayDescription",
-            keywords: ["hud", "diagnostics", "診断"],
-            get: (settings) => settings.viewport.debugOverlay,
-            set: (settings, debugOverlay) => withViewport(settings, { debugOverlay }),
-          },
-        ],
-      },
-      {
-        id: "camera",
-        titleKey: "sectionCamera",
-        items: [
-          selectItem({
-            id: "viewport.projection",
-            titleKey: "projection",
-            descriptionKey: "projectionDescription",
-            keywords: ["camera", "カメラ"],
-            values: ["perspective", "orthographic"] as const,
-            label: (projection) => ({
-              key: projection === "perspective" ? "projectionPerspective" : "projectionOrthographic",
-            }),
-            get: (settings) => settings.viewport.projection,
-            set: (settings, projection) => withViewport(settings, { projection }),
-          }),
-          selectItem({
-            id: "viewport.fov",
-            titleKey: "fov",
-            descriptionKey: "fovDescription",
-            keywords: ["field of view", "camera", "カメラ"],
-            values: FOVS,
-            label: (fov) => ({ text: `${fov}°` }),
-            get: (settings) => settings.viewport.fov,
-            set: (settings, fov) => withViewport(settings, { fov }),
-          }),
-        ],
-      },
-      {
-        id: "lighting",
-        titleKey: "sectionLighting",
-        items: [
-          scalarItem({
-            id: "viewport.lighting.exposure",
-            titleKey: "exposure",
-            descriptionKey: "exposureDescription",
-            keywords: ["brightness", "明るさ"],
-            min: 0,
-            max: 16,
-            step: 0.1,
-            unit: "×",
-            get: (settings) => settings.viewport.lighting.exposure,
-            set: (settings, exposure) => withLighting(settings, { exposure }),
-          }),
-          selectItem({
-            id: "viewport.lighting.tonemap",
-            titleKey: "tonemap",
-            descriptionKey: "tonemapDescription",
-            keywords: ["hdr"],
-            values: ["none", "reinhard", "aces"] as const,
-            label: (tonemap) => ({
-              key: ({ none: "tonemapNone", reinhard: "tonemapReinhard", aces: "tonemapAces" } as const)[tonemap],
-            }),
-            get: (settings) => settings.viewport.lighting.tonemap,
-            set: (settings, tonemap) => withLighting(settings, { tonemap }),
-          }),
-          scalarItem({
-            id: "viewport.lighting.ambientIntensity",
-            titleKey: "ambient",
-            descriptionKey: "ambientDescription",
-            keywords: ["light", "intensity", "ライト", "強度"],
-            min: 0,
-            max: 4,
-            step: 0.1,
-            get: (settings) => settings.viewport.lighting.ambientIntensity,
-            set: (settings, ambientIntensity) => withLighting(settings, { ambientIntensity }),
-          }),
-          {
-            id: "viewport.lighting.shadowsEnabled",
-            kind: "toggle",
-            titleKey: "shadows",
-            descriptionKey: "shadowsDescription",
-            keywords: ["shadow", "影"],
-            get: (settings) => settings.viewport.lighting.shadowsEnabled,
-            set: (settings, shadowsEnabled) => withLighting(settings, { shadowsEnabled }),
-          },
-          selectItem({
-            id: "viewport.lighting.shadowResolution",
-            titleKey: "shadowResolution",
-            descriptionKey: "shadowResolutionDescription",
-            keywords: ["shadow map", "影"],
-            values: SHADOW_RESOLUTIONS,
-            label: (resolution) => ({ text: `${resolution} px` }),
-            get: (settings) => settings.viewport.lighting.shadowResolution,
-            set: (settings, shadowResolution) => withLighting(settings, { shadowResolution }),
-          }),
-          scalarItem({
-            id: "viewport.lighting.shadowSoftness",
-            titleKey: "shadowSoftness",
-            descriptionKey: "shadowSoftnessDescription",
-            keywords: ["blur", "影"],
-            min: 0,
-            max: 8,
-            step: 0.1,
-            get: (settings) => settings.viewport.lighting.shadowSoftness,
-            set: (settings, shadowSoftness) => withLighting(settings, { shadowSoftness }),
-          }),
-          selectItem({
-            id: "viewport.lighting.backgroundMode",
-            titleKey: "backgroundMode",
-            descriptionKey: "backgroundModeDescription",
-            keywords: ["clear color", "background", "背景色"],
-            values: ["transparent", "solid"] as const,
-            label: (mode) => ({ key: mode === "transparent" ? "backgroundDefault" : "backgroundSolid" }),
-            get: (settings) => settings.viewport.lighting.backgroundMode,
-            set: (settings, backgroundMode) => withLighting(settings, { backgroundMode }),
-          }),
-        ],
-      },
+      ...VIEWPORT_FORM.sections.map((section) => lensSection(section, viewportLens, { idPrefix: "viewport." })),
+      ...LIGHTING_FORM.sections.map((section) => lensSection(section, lightingLens, { idPrefix: "viewport.lighting." })),
     ],
   },
   {
@@ -340,68 +299,28 @@ export const SETTINGS_REGISTRY: readonly SettingsCategory[] = [
     titleKey: "categoryConsole",
     icon: "terminal",
     groupKey: "groupEditor",
-    sections: [
-      {
-        id: "log",
-        titleKey: "sectionLog",
-        items: [
-          selectItem({
-            id: "console.minimumLevel",
-            titleKey: "minimumLevel",
-            descriptionKey: "minimumLevelDescription",
-            keywords: ["filter", "log level", "フィルター"],
-            values: CONSOLE_LEVELS,
-            label: (level) => ({
-              key: ({ info: "levelInfo", warn: "levelWarn", error: "levelError" } as const)[level],
-            }),
-            get: (settings) => settings.console.minimumLevel,
-            set: (settings, minimumLevel) => withConsole(settings, { minimumLevel }),
-          }),
-          {
-            id: "console.autoScroll",
-            kind: "toggle",
-            titleKey: "autoScroll",
-            descriptionKey: "autoScrollDescription",
-            keywords: ["follow", "scroll", "スクロール"],
-            get: (settings) => settings.console.autoScroll,
-            set: (settings, autoScroll) => withConsole(settings, { autoScroll }),
-          },
-        ],
-      },
-    ],
+    sections: CONSOLE_FORM.sections.map((section) => lensSection(section, consoleLens, { idPrefix: "console." })),
   },
 ];
 
 // ---------- queries ----------
 
 export function categoryItems(category: SettingsCategory): SettingsItem[] {
-  return category.sections.flatMap((section) => section.items);
+  return formFields(category.sections);
 }
 
 export function allSettingsItems(registry: readonly SettingsCategory[] = SETTINGS_REGISTRY): SettingsItem[] {
   return registry.flatMap(categoryItems);
 }
 
-/** Writes one item's value from `source` into `settings`. */
-function copyItem(item: SettingsItem, settings: Settings, source: Settings): Settings {
-  switch (item.kind) {
-    case "select":
-      return item.set(settings, item.get(source));
-    case "toggle":
-      return item.set(settings, item.get(source));
-    case "scalar":
-      return item.set(settings, item.get(source));
-  }
-}
-
 /** Resets only the items of `category` to `DEFAULT_SETTINGS`; every other field is kept. */
 export function restoreCategoryDefaults(settings: Settings, category: SettingsCategory): Settings {
-  return categoryItems(category).reduce((next, item) => copyItem(item, next, DEFAULT_SETTINGS), settings);
+  return categoryItems(category).reduce((next, item) => item.set(next, item.get(DEFAULT_SETTINGS)), settings);
 }
 
 /** Whether every item of `category` already holds its default value. */
 export function isCategoryAtDefaults(settings: Settings, category: SettingsCategory): boolean {
-  return categoryItems(category).every((item) => item.get(settings) === item.get(DEFAULT_SETTINGS));
+  return categoryItems(category).every((item) => formValuesEqual(item.get(settings), item.get(DEFAULT_SETTINGS)));
 }
 
 export interface SettingsSearchGroup {
@@ -426,10 +345,10 @@ export function searchSettings(
   for (const category of registry) {
     const items = categoryItems(category).filter((item) => {
       const haystack = [
-        text(item.titleKey),
-        text(item.descriptionKey),
-        ...(item.keywords ?? []),
-        ...(item.kind === "select"
+        text(item.labelKey),
+        item.descriptionKey ? text(item.descriptionKey) : "",
+        ...item.keywords,
+        ...(item.kind === "select" || item.kind === "segmented"
           ? item.options.map((option) => ("key" in option.label ? text(option.label.key) : option.label.text))
           : []),
       ].join("\n").toLocaleLowerCase();

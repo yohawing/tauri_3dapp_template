@@ -155,9 +155,9 @@ export function ShellComponentsPage() {
               <div className="controls-preview__item"><Toggle variant="checkbox" checked={checkPreview} onChange={setCheckPreview} label="Cast shadows" /></div>
               <div className="controls-preview__item"><span>Select</span><Select ariaLabel="Shading" value={shadingPreview} onValueChange={setShadingPreview} options={[{ value: "smooth", label: "Smooth" }, { value: "flat", label: "Flat" }]} /></div>
               <div className="controls-preview__item"><span>Disabled</span><ScalarBar aria-label="Disabled preview" value={0.35} onChange={() => undefined} disabled /><Toggle variant="checkbox" checked={false} onChange={() => undefined} aria-label="Disabled checkbox" disabled /></div>
-              <div className="controls-preview__item"><span>ScrubField</span><ScrubField label="Blend" value={scrubPreview} onChange={setScrubPreview} step={0.01} decimals={2} min={0} max={1} /></div>
-              <div className="controls-preview__item"><span>ScrubField</span><ScrubField label="Fov" value={50} onChange={() => undefined} unit="°" decimals={1} disabled /></div>
-              <div className="controls-preview__item"><span>ScrubField</span><ScrubField label="Length" value={1.8} onChange={() => undefined} unit="m" decimals={2} selected /></div>
+              <div className="controls-preview__item"><span>ScrubField</span><ScrubField aria-label="Blend" value={scrubPreview} onChange={setScrubPreview} step={0.01} decimals={2} min={0} max={1} /></div>
+              <div className="controls-preview__item"><span>ScrubField</span><ScrubField aria-label="Fov" value={50} onChange={() => undefined} unit="°" decimals={1} disabled /></div>
+              <div className="controls-preview__item"><span>ScrubField</span><ScrubField aria-label="Length" value={1.8} onChange={() => undefined} unit="m" decimals={2} selected /></div>
               <div className="controls-preview__item controls-preview__item--wide"><span>AxisField</span><AxisField label="Position" value={positionPreview} onChange={setPositionPreview} step={0.01} decimals={3} selectedAxis={1} /></div>
               <div className="controls-preview__item"><span>AxisField</span><AxisField label="Rotation" value={rotationPreview} onChange={setRotationPreview} step={0.5} decimals={1} unit="°" /></div>
             </div>

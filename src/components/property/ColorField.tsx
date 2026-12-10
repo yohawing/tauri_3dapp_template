@@ -5,8 +5,9 @@ import {
   type PointerEvent,
 } from "react";
 import { Popover } from "../primitives";
-import { hexToHsv, hsvToHex, normalizeHex, rgbToHex, type Hsv } from "./color";
+import { hexToHsv, hsvToHex, normalizeHex, rgbToHex, type HexColor, type Hsv } from "./color";
 import type { FieldPreviewState } from "./ScalarField";
+import { useFieldRow } from "../form/fieldRowContext";
 import "./ColorField.css";
 
 export interface ColorPickerLabels {
@@ -34,7 +35,7 @@ function fraction(clientPosition: number, start: number, size: number): number {
 
 interface HexInputProps {
   value: string;
-  onCommit: (hex: string) => void;
+  onCommit: (hex: HexColor) => void;
   ariaLabel: string;
   disabled?: boolean;
   className?: string;
@@ -83,7 +84,7 @@ function HexInput({ value, onCommit, ariaLabel, disabled, className = "", editin
 export interface ColorPickerProps {
   /** `#rrggbb` sRGB. */
   value: string;
-  onChange: (hex: string) => void;
+  onChange: (hex: HexColor) => void;
   labels?: Partial<ColorPickerLabels>;
   className?: string;
 }
@@ -211,9 +212,11 @@ export function ColorPicker({ value, onChange, labels, className = "" }: ColorPi
 export interface ColorFieldProps {
   /** `#rrggbb` sRGB (display encoded; convert linear renderer colours with `color.ts`). */
   value: string;
-  onChange: (hex: string) => void;
-  /** Accessible name of the field ("Color"). */
+  onChange: (hex: HexColor) => void;
+  /** Accessible name of the field ("Color"); also the base of the swatch and hex names. */
   "aria-label"?: string;
+  /** Defaults to the enclosing form row's label cell. */
+  "aria-labelledby"?: string;
   disabled?: boolean;
   className?: string;
   pickerLabels?: Partial<ColorPickerLabels>;
@@ -229,6 +232,7 @@ export function ColorField({
   value,
   onChange,
   "aria-label": ariaLabel = "Color",
+  "aria-labelledby": ariaLabelledBy,
   disabled = false,
   className = "",
   pickerLabels,
@@ -237,6 +241,7 @@ export function ColorField({
   previewState,
 }: ColorFieldProps) {
   const [open, setOpen] = useState(false);
+  const row = useFieldRow();
   const hex = normalizeHex(value) ?? BLACK;
   const classes = ["color-field", open ? "is-open" : "", className].filter(Boolean).join(" ");
   const swatch = (
@@ -250,7 +255,14 @@ export function ColorField({
   );
 
   return (
-    <div className={classes} data-preview={previewState} aria-disabled={disabled || undefined}>
+    <div
+      className={classes}
+      role="group"
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy ?? row?.labelledBy}
+      data-preview={previewState}
+      aria-disabled={disabled || undefined}
+    >
       <Popover
         trigger={swatch}
         open={open && !disabled}

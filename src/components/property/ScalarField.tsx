@@ -14,6 +14,7 @@ import {
   parseScrubInput,
   roundScrubValue,
 } from "../controls/ScrubField";
+import { useFieldRow } from "../form/fieldRowContext";
 import "./ScalarField.css";
 
 export type FieldPreviewState = "hover" | "scrubbing" | "editing";
@@ -44,9 +45,13 @@ export interface ScalarFieldProps {
   step?: number;
   decimals?: number;
   unit?: string;
-  /** Caption inside the pill, left of the value. */
-  label?: string;
+  /**
+   * No caption prop: a field never carries its name inside the pill. The
+   * name is the form row's label cell (read from the row as
+   * `aria-labelledby`); outside a row pass `aria-label`.
+   */
   "aria-label"?: string;
+  "aria-labelledby"?: string;
   /** Id of the element that describes the field (a settings row description). */
   "aria-describedby"?: string;
   disabled?: boolean;
@@ -77,8 +82,8 @@ export function ScalarField({
   step = 0.01,
   decimals,
   unit,
-  label,
   "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
   disabled = false,
   size = "sm",
@@ -86,6 +91,8 @@ export function ScalarField({
   previewState,
 }: ScalarFieldProps) {
   const places = decimals ?? decimalsForStep(step);
+  const row = useFieldRow();
+  const labelledBy = ariaLabelledBy ?? row?.labelledBy;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const sessionRef = useRef<PointerSession | null>(null);
@@ -204,8 +211,9 @@ export function ScalarField({
       style={style}
       role="slider"
       tabIndex={disabled || editing ? -1 : 0}
-      aria-label={ariaLabel ?? label}
-      aria-describedby={ariaDescribedBy}
+      aria-label={ariaLabel}
+      aria-labelledby={labelledBy}
+      aria-describedby={ariaDescribedBy ?? row?.describedBy}
       aria-valuemin={min}
       aria-valuemax={max}
       aria-valuenow={value}
@@ -220,14 +228,14 @@ export function ScalarField({
       onKeyDown={handleKeyDown}
     >
       <span className="scalar-field__fill" aria-hidden="true" />
-      {label && <span className="scalar-field__label" aria-hidden="true">{label}</span>}
       {editing ? (
         <input
           ref={inputRef}
           className="scalar-field__input"
           type="text"
           inputMode="decimal"
-          aria-label={ariaLabel ?? label ?? "Value"}
+          aria-label={labelledBy ? undefined : (ariaLabel ?? "Value")}
+          aria-labelledby={labelledBy}
           value={draft}
           onChange={(event) => setDraft(event.currentTarget.value)}
           onBlur={commit}

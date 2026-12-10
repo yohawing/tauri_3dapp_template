@@ -11,33 +11,29 @@ import {
 } from "./registry";
 
 /** Every value an item can take that differs from the default (and the default itself). */
-function sampleValues(item: SettingsItem): (string | boolean | number)[] {
+function sampleValues(item: SettingsItem): unknown[] {
   switch (item.kind) {
     case "select":
+    case "segmented":
       return item.options.map((option) => option.value);
     case "toggle":
       return [true, false];
     case "scalar":
       return [item.min, item.max, (item.min + item.max) / 2, item.get(DEFAULT_SETTINGS)];
+    default:
+      throw new Error(`settings do not use the ${item.kind} kind`);
   }
 }
 
-function setValue(item: SettingsItem, settings: Settings, value: string | boolean | number): Settings {
-  switch (item.kind) {
-    case "select":
-      return item.set(settings, value as string);
-    case "toggle":
-      return item.set(settings, value as boolean);
-    case "scalar":
-      return item.set(settings, value as number);
-  }
+function setValue(item: SettingsItem, settings: Settings, value: unknown): Settings {
+  return item.set(settings, value);
 }
 
 function keysOf(item: SettingsItem): SettingsMessageKey[] {
-  const optionKeys = item.kind === "select"
+  const optionKeys = item.kind === "select" || item.kind === "segmented"
     ? item.options.flatMap((option) => ("key" in option.label ? [option.label.key] : []))
     : [];
-  return [item.titleKey, item.descriptionKey, ...optionKeys];
+  return [item.labelKey, ...(item.descriptionKey ? [item.descriptionKey] : []), ...optionKeys];
 }
 
 const en = (key: SettingsMessageKey) => settingsMessages.en[key];
@@ -101,12 +97,16 @@ describe("settings registry", () => {
     expect(JSON.stringify(DEFAULT_SETTINGS)).toBe(before);
   });
 
+  it("describes every item (the settings rows carry a description)", () => {
+    for (const item of allSettingsItems()) expect(item.descriptionKey, item.id).toBeDefined();
+  });
+
   it("names every string in both en and ja", () => {
     const keys = [
       ...SETTINGS_REGISTRY.flatMap((category) => [
         category.titleKey,
         category.groupKey,
-        ...category.sections.map((section) => section.titleKey),
+        ...category.sections.flatMap((section) => (section.titleKey ? [section.titleKey] : [])),
       ]),
       ...allSettingsItems().flatMap(keysOf),
     ];

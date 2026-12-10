@@ -32,6 +32,8 @@ const en = {
   perspectiveView: "Perspective",
   lighting: "Lighting",
   lightingSettings: "Lighting settings",
+  /** Lighting popover section of exposure and tonemap. */
+  sectionTone: "Tone",
   exposure: "Exposure",
   tonemap: "Tonemap",
   tonemapNone: "None",
@@ -47,6 +49,11 @@ const en = {
   backgroundDefault: "Default",
   backgroundSolid: "Solid",
   backgroundColor: "Background color",
+  /** Row labels under a section heading (Ambient, Background) that already names the subject. */
+  color: "Color",
+  mode: "Mode",
+  /** Environment popover row of the HDRI file (path, Browse, Clear). */
+  hdri: "HDRI",
   hdriBackgroundNote: "HDRI background takes precedence while Environment is enabled.",
   environment: "Environment",
   environmentSettings: "Environment settings",
@@ -113,6 +120,7 @@ const ja = {
   perspectiveView: "透視",
   lighting: "ライティング",
   lightingSettings: "ライティングの設定",
+  sectionTone: "トーン",
   exposure: "露出",
   tonemap: "トーンマップ",
   tonemapNone: "なし",
@@ -127,6 +135,9 @@ const ja = {
   backgroundDefault: "既定",
   backgroundSolid: "単色",
   backgroundColor: "背景カラー",
+  color: "カラー",
+  mode: "モード",
+  hdri: "HDRI",
   hdriBackgroundNote: "環境が有効な間は HDRI 背景が優先されます。",
   environment: "環境",
   environmentSettings: "環境の設定",
@@ -160,3 +171,6 @@ const ja = {
 } satisfies typeof en;
 
 export const viewportMessages = { en, ja };
+
+/** Keys of the plain-string viewport messages (what a form schema may name). */
+export type ViewportMessageKey = { [K in keyof typeof en]: (typeof en)[K] extends string ? K : never }[keyof typeof en];

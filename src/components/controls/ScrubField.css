@@ -55,12 +55,6 @@
 .scrub-field__key--y { color: var(--axis-y); }
 .scrub-field__key--z { color: var(--axis-z); }
 
-.scrub-field__label {
-  flex: none;
-  color: var(--ink-3);
-  font-size: var(--font-size-caption);
-}
-
 .scrub-field__input {
   flex: 1;
   min-width: 0;

@@ -11,6 +11,13 @@
 
 export type Rgb = readonly [number, number, number];
 
+/**
+ * A display sRGB colour as `#rrggbb` text. A template literal type rather than
+ * `string`, so a form schema can tell a colour field from a plain string field
+ * (`components/form/defineForm.ts`); a literal like `"#ffffff"` is one already.
+ */
+export type HexColor = `#${string}`;
+
 /** Hue in degrees [0, 360), saturation and value in [0, 1]. */
 export interface Hsv {
   h: number;
@@ -25,7 +32,7 @@ function clamp01(value: number): number {
 }
 
 /** Accepts `#rgb`, `#rrggbb`, with or without `#`, any case; returns `#rrggbb` or null. */
-export function normalizeHex(text: string): string | null {
+export function normalizeHex(text: string): HexColor | null {
   const match = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text.trim());
   if (!match) return null;
   const digits = match[1].toLowerCase();
@@ -45,7 +52,7 @@ function channelToHex(value: number): string {
 }
 
 /** Channels are clamped to [0, 1] and rounded to 8 bits. */
-export function rgbToHex(rgb: Rgb): string {
+export function rgbToHex(rgb: Rgb): HexColor {
   return `#${channelToHex(rgb[0])}${channelToHex(rgb[1])}${channelToHex(rgb[2])}`;
 }
 
@@ -90,7 +97,7 @@ export function hexToHsv(hex: string): Hsv {
   return rgbToHsv(hexToRgb(hex));
 }
 
-export function hsvToHex(hsv: Hsv): string {
+export function hsvToHex(hsv: Hsv): HexColor {
   return rgbToHex(hsvToRgb(hsv));
 }
 
@@ -115,6 +122,6 @@ export function hexToLinear(hex: string, curve: TransferCurve = "srgb"): [number
 }
 
 /** Linear channels -> display hex, for showing a renderer colour in the inspector. */
-export function linearToHex(rgb: Rgb, curve: TransferCurve = "srgb"): string {
+export function linearToHex(rgb: Rgb, curve: TransferCurve = "srgb"): HexColor {
   return rgbToHex([linearToSrgb(rgb[0], curve), linearToSrgb(rgb[1], curve), linearToSrgb(rgb[2], curve)]);
 }

@@ -33,6 +33,8 @@ const COLUMNS: StateColumn[] = ["rest", "hover", "scrubbing", "editing", "disabl
 interface CellOptions {
   preview?: ScrubPreviewState;
   disabled: boolean;
+  /** Inside a field row (the error column): one control only, as the row rule requires. */
+  single?: boolean;
 }
 
 interface FieldSpecimen {
@@ -96,20 +98,20 @@ const SPECIMENS: FieldSpecimen[] = [
   {
     name: "Switch",
     supports: NO_POINTER,
-    render: ({ preview, disabled }) => (
+    render: ({ preview, disabled, single }) => (
       <span className="prop-seams__pair">
         <Toggle checked onChange={noop} aria-label="Enabled" disabled={disabled} previewState={preview === "hover" ? "hover" : undefined} />
-        <Toggle checked={false} onChange={noop} aria-label="Disabled" disabled={disabled} previewState={preview === "hover" ? "hover" : undefined} />
+        {!single && <Toggle checked={false} onChange={noop} aria-label="Disabled" disabled={disabled} previewState={preview === "hover" ? "hover" : undefined} />}
       </span>
     ),
   },
   {
     name: "Checkbox",
     supports: NO_POINTER,
-    render: ({ preview, disabled }) => (
+    render: ({ preview, disabled, single }) => (
       <span className="prop-seams__pair">
         <Toggle variant="checkbox" checked onChange={noop} aria-label="On" disabled={disabled} previewState={preview === "hover" ? "hover" : undefined} />
-        <Toggle variant="checkbox" checked={false} onChange={noop} aria-label="Off" disabled={disabled} previewState={preview === "hover" ? "hover" : undefined} />
+        {!single && <Toggle variant="checkbox" checked={false} onChange={noop} aria-label="Off" disabled={disabled} previewState={preview === "hover" ? "hover" : undefined} />}
       </span>
     ),
   },
@@ -132,7 +134,7 @@ function StateCell({ specimen, column }: { specimen: FieldSpecimen; column: Stat
     return <span className="prop-seams__na" aria-hidden="true">—</span>;
   }
   const preview = column === "hover" || column === "scrubbing" || column === "editing" ? column : undefined;
-  const field = specimen.render({ preview, disabled: column === "disabled" });
+  const field = specimen.render({ preview, disabled: column === "disabled", single: column === "error" });
   if (column !== "error") return <>{field}</>;
   return (
     <PropertyPanel className="prop-seams__error-panel">
@@ -220,11 +222,11 @@ function SamplePanel({ labels }: { labels: SampleLabels }) {
   const [position, setPosition] = useState<[number, number, number]>([0, 1.2, 0]);
   const [rotation, setRotation] = useState<[number, number, number, number]>(ROTATION);
   const [scale, setScale] = useState<[number, number, number]>([1, 1, 1]);
-  const [color, setColor] = useState(CLAY);
+  const [color, setColor] = useState<string>(CLAY);
   const [metallic, setMetallic] = useState(0);
   const [roughness, setRoughness] = useState(0.5);
   const [lightType, setLightType] = useState("directional");
-  const [lightColor, setLightColor] = useState(WARM);
+  const [lightColor, setLightColor] = useState<string>(WARM);
   const [intensity, setIntensity] = useState(3);
   const [enabled, setEnabled] = useState(true);
   const [shadows, setShadows] = useState(false);

@@ -1,0 +1,64 @@
+/* Segmented, design system v2: a quiet trough as tall as every other field
+   (22px). Segments sit 2px inside it with --radius-xs, size to their text and
+   share the leftover width; the chosen one is pressed layer-3 + ink. No mint:
+   a chosen option is a value, not a selection marker (v4 accent rule). */
+
+.segmented {
+  display: flex;
+  gap: 0;
+  min-width: 0;
+  height: var(--control-height-sm);
+  padding: var(--space-1);
+  border-radius: var(--radius-control);
+  background: var(--layer-1);
+}
+
+.segmented__option {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--space-3);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-xs);
+  outline: none;
+  background: transparent;
+  color: var(--ink-2);
+  font: 500 var(--font-size-label)/1 var(--font-ui);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segmented__option:hover:not(:disabled) {
+  background: var(--layer-2);
+  color: var(--ink);
+}
+
+.segmented__option[aria-checked="true"],
+.segmented__option[aria-checked="true"]:hover:not(:disabled) {
+  background: var(--layer-3);
+  color: var(--ink);
+}
+
+.segmented__option:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.segmented__option:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+:root:lang(ja) .segmented__option {
+  font-feature-settings: "palt";
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .segmented__option {
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+}

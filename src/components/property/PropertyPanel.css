@@ -48,6 +48,18 @@
   background: var(--layer-1);
 }
 
+/* A static heading (popovers): no disclosure, a quiet caption-size title. */
+.property-section__head--static {
+  height: var(--row-height);
+  color: var(--ink-2);
+  font-size: var(--font-size-caption);
+  cursor: default;
+}
+
+.property-section__head--static:hover {
+  background: transparent;
+}
+
 /* Inset ring: the header row is flush with the panel edges. */
 .property-section__head:focus-visible {
   outline: 0;
@@ -137,6 +149,43 @@
 
 .property-row__error {
   grid-column: 2;
+}
+
+/* Settings rows: the same two cells with a richer label cell (title over a
+   description); the control cell keeps a fixed width on the right. */
+.property-row--described {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-7);
+  min-height: 0;
+}
+
+.property-row__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.property-row--described .property-row__label {
+  color: var(--ink);
+  font-size: var(--font-size-body);
+  font-weight: 500;
+  letter-spacing: normal;
+}
+
+.property-row__description {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--font-size-label);
+  line-height: var(--leading-multiline);
+}
+
+.property-row--described .property-row__value {
+  justify-content: flex-end;
+}
+
+.property-row--described .property-row__value > * {
+  flex: none;
 }
 
 :root:lang(ja) .property-section__head,
