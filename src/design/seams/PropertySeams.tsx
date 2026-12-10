@@ -98,20 +98,26 @@ const SPECIMENS: FieldSpecimen[] = [
   {
     name: "Switch",
     supports: NO_POINTER,
-    render: ({ preview, disabled, single }) => (
+    // In a row (the error column) the toggle is the cell's only child, so it sits flush right as in a real row.
+    render: ({ preview, disabled, single }) => single ? (
+      <Toggle checked onChange={noop} aria-label="Enabled" disabled={disabled} previewState={preview === "hover" ? "hover" : undefined} />
+    ) : (
       <span className="prop-seams__pair">
         <Toggle checked onChange={noop} aria-label="Enabled" disabled={disabled} previewState={preview === "hover" ? "hover" : undefined} />
-        {!single && <Toggle checked={false} onChange={noop} aria-label="Disabled" disabled={disabled} previewState={preview === "hover" ? "hover" : undefined} />}
+        <Toggle checked={false} onChange={noop} aria-label="Disabled" disabled={disabled} previewState={preview === "hover" ? "hover" : undefined} />
       </span>
     ),
   },
   {
     name: "Checkbox",
     supports: NO_POINTER,
-    render: ({ preview, disabled, single }) => (
+    // In a row (the error column) the toggle is the cell's only child, so it sits flush right as in a real row.
+    render: ({ preview, disabled, single }) => single ? (
+      <Toggle variant="checkbox" checked onChange={noop} aria-label="On" disabled={disabled} previewState={preview === "hover" ? "hover" : undefined} />
+    ) : (
       <span className="prop-seams__pair">
         <Toggle variant="checkbox" checked onChange={noop} aria-label="On" disabled={disabled} previewState={preview === "hover" ? "hover" : undefined} />
-        {!single && <Toggle variant="checkbox" checked={false} onChange={noop} aria-label="Off" disabled={disabled} previewState={preview === "hover" ? "hover" : undefined} />}
+        <Toggle variant="checkbox" checked={false} onChange={noop} aria-label="Off" disabled={disabled} previewState={preview === "hover" ? "hover" : undefined} />
       </span>
     ),
   },

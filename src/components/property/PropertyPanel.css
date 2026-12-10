@@ -169,8 +169,13 @@
   min-width: 0;
 }
 
+/* A switch or checkbox sits flush right in the control cell, like a
+   settings list; the label stays in the label cell. Only the toggle's own
+   box moves (margin, not a stretched hit area), so its click target and
+   tab stop are unchanged. */
 .property-row__value > .toggle {
   flex: 0 1 auto;
+  margin-left: auto;
 }
 
 .property-row__error {

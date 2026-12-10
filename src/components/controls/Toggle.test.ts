@@ -29,4 +29,14 @@ describe("Toggle", () => {
     expect(checkedRules.length).toBeGreaterThan(0);
     for (const rule of checkedRules) expect(rule).not.toMatch(/--mint|--on-mint/);
   });
+
+  it("sits flush right in a property row's control cell, and only there", () => {
+    const strip = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const panel = strip("../property/PropertyPanel.css");
+    const rowRule = panel.split("}").find((rule) => /\.property-row__value\s*>\s*\.toggle\s*\{/.test(rule));
+    expect(rowRule).toBeDefined();
+    expect(rowRule).toMatch(/margin-left:\s*auto/);
+    // Standalone toggles (toolbars, catalog) keep their own left-aligned box.
+    expect(strip("./Toggle.css")).not.toMatch(/margin-left:\s*auto|justify-content:\s*flex-end/);
+  });
 });
