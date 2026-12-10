@@ -112,11 +112,12 @@ function Node({
   const hidden = node.data.uiHidden === true;
   const meta = kindMeta[node.data.kind];
   const supportsVisibility = node.data.kind !== "bone";
+  const selected = useContext(OutlinerSelectedNodeId) === node.data.id;
   return (
     <div
       ref={dragHandle}
       style={style}
-      className={`outliner-row${node.isSelected ? " outliner-row--selected" : ""}${hidden ? " outliner-row--hidden" : ""}`}
+      className={`outliner-row${selected ? " outliner-row--selected" : ""}${hidden ? " outliner-row--hidden" : ""}`}
       onClick={() => {
         node.select();
         onSelect(node.data.id);
@@ -192,6 +193,16 @@ function Cursor({ top, left, indent }: CursorProps) {
     />
   );
 }
+
+/**
+ * The scene store's selected node id. Rows read the highlight from here, not
+ * from react-arborist's own selection. Arborist's select() skips a node that
+ * is not visible yet, then scrollTo() opens its parents: on first mount (store
+ * selects Cube, Scene collapsed) Cube was revealed but never highlighted while
+ * the Inspector showed it. The `selection` prop still drives the reveal and
+ * scroll-into-view.
+ */
+const OutlinerSelectedNodeId = createContext<string | null>(null);
 
 /** Lets the drag preview (rendered by react-arborist outside any row) look up
  * the dragged node's label and kind. */
@@ -370,28 +381,30 @@ export function OutlinerView({
           <p className="outliner-panel__empty">{emptyMessage}</p>
         ) : size && size.width > 0 && size.height > 0 && (
           <OutlinerNodeLookup.Provider value={nodeLookup}>
-            <Tree<SceneNode>
-              data={tree}
-              aria-label={t.sceneNodes}
-              className="t3-arborist"
-              width={size.width}
-              height={size.height}
-              rowHeight={OUTLINER_ROW_HEIGHT * uiScale}
-              indent={OUTLINER_INDENT * uiScale}
-              openByDefault={defaultOpen}
-              initialOpenState={effectiveOpenState}
-              onToggle={handleToggle}
-              disableEdit
-              disableDrag={!onMove}
-              disableDrop={!onMove}
-              onMove={onMove}
-              renderRow={Row}
-              renderCursor={Cursor}
-              renderDragPreview={DragPreview}
-              selection={selectedNodeId ?? undefined}
-            >
-              {(props) => <Node {...props} onSelect={onSelect} />}
-            </Tree>
+            <OutlinerSelectedNodeId.Provider value={selectedNodeId}>
+              <Tree<SceneNode>
+                data={tree}
+                aria-label={t.sceneNodes}
+                className="t3-arborist"
+                width={size.width}
+                height={size.height}
+                rowHeight={OUTLINER_ROW_HEIGHT * uiScale}
+                indent={OUTLINER_INDENT * uiScale}
+                openByDefault={defaultOpen}
+                initialOpenState={effectiveOpenState}
+                onToggle={handleToggle}
+                disableEdit
+                disableDrag={!onMove}
+                disableDrop={!onMove}
+                onMove={onMove}
+                renderRow={Row}
+                renderCursor={Cursor}
+                renderDragPreview={DragPreview}
+                selection={selectedNodeId ?? undefined}
+              >
+                {(props) => <Node {...props} onSelect={onSelect} />}
+              </Tree>
+            </OutlinerSelectedNodeId.Provider>
           </OutlinerNodeLookup.Provider>
         )}
       </div>
