@@ -91,6 +91,25 @@ describe("Timeline editor labels and tooltips", () => {
     expect(timelineEditorLabels(messagesFor("timeline", "ja")).playPause).toBe("再生 / 一時停止");
   });
 
+  it("renders no English in ja apart from shortcut keys, units and product names", () => {
+    const ja = timelineEditorLabels(messagesFor("timeline", "ja"));
+    // Values that stay as the editor renders them in every locale.
+    const kept = new Set(["muted", "locked", "framesPerSecond"]);
+    const english = Object.entries(ja).flatMap(([key, value]) => {
+      if (kept.has(key)) return [];
+      const text = typeof value === "function" ? (value as (arg: never) => string)("x" as never) : value;
+      // Strip key names (Alt, Shift, Ctrl, Left/Right) and the argument before looking for words.
+      const rest = String(text).replace(/\b(?:Alt|Shift|Ctrl|Left|Right|x)\b/g, "");
+      return /[A-Za-z]{2,}/.test(rest) ? [`${key}: ${text}`] : [];
+    });
+    expect(english).toEqual([]);
+    expect(ja.framesPerSecond(30)).toBe("30 fps");
+    expect(ja.operationPresetName("default")).toBe("デフォルト");
+    expect(ja.operationPresetName("maya")).toBe("Maya");
+    expect(ja.expandRow("Cube")).toBe("Cube を展開");
+    expect(ja.clip("Spin")).toBe("クリップ Spin");
+  });
+
   it("splits the preset shortcut off a toolbar tooltip", () => {
     expect(splitTimelineTooltip("Play / Pause (Space)")).toEqual({ label: "Play / Pause", shortcut: "Space" });
     expect(splitTimelineTooltip("Snap to frames: On · Alt-drag to bypass")).toEqual({

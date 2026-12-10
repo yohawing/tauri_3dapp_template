@@ -132,8 +132,12 @@ export function formatTimelinePlaybackStatus(
   }
 }
 
-/** The editor's user-visible strings from the `timeline` namespace. */
-export function timelineEditorLabels(t: TimelineMessages): Partial<TimelineEditorLabels> {
+/**
+ * The editor's user-visible strings from the `timeline` namespace. Every key
+ * is supplied (`satisfies Required<...>`), so a label upstream adds fails the
+ * type check instead of showing English in another locale.
+ */
+export function timelineEditorLabels(t: TimelineMessages): TimelineEditorLabels {
   return {
     editor: t.timelineEditor,
     title: t.timeline,
@@ -148,6 +152,10 @@ export function timelineEditorLabels(t: TimelineMessages): Partial<TimelineEdito
     loop: t.loop,
     toggleLoop: t.toggleLoop,
     snap: t.snap,
+    snapOn: t.snapOn,
+    snapOff: t.snapOff,
+    snapBypassHint: t.snapBypassHint,
+    snapBypassHintUnity: t.snapBypassHintUnity,
     playbackRate: t.playbackRate,
     enterPlaybackRate: t.enterPlaybackRate,
     currentTime: t.currentTime,
@@ -155,12 +163,60 @@ export function timelineEditorLabels(t: TimelineMessages): Partial<TimelineEdito
     currentSeconds: t.currentSeconds,
     enterCurrentTime: t.enterCurrentTime,
     settings: t.timelineSettings,
+    settingsControls: t.settingsControls,
+    operationPreset: t.operationPreset,
+    operationPresetName: t.operationPresetName,
+    autoScroll: t.autoScroll,
+    settingsDisplay: t.settingsDisplay,
+    timeDisplay: t.timeDisplay,
+    frames: t.frames,
+    seconds: t.seconds,
+    frameRate: t.frameRate,
+    framesPerSecond: t.framesPerSecond,
+    settingsPlayback: t.settingsPlayback,
+    rangeStart: t.rangeStart,
+    rangeEnd: t.rangeEnd,
+    playbackStartTime: t.playbackStartTime,
+    playbackEndTime: t.playbackEndTime,
+    speed: t.speed,
+    playbackSpeed: t.playbackSpeed,
     tracks: t.tracks,
     empty: t.empty,
+    trackPanelWidth: t.trackPanelWidth,
+    ungroupDropHint: t.ungroupDropHint,
     selectTarget: t.selectPlaybackTarget,
+    selectRow: t.selectRow,
+    expandGroup: t.expandGroup,
+    collapseGroup: t.collapseGroup,
+    expandRow: t.expandRow,
+    collapseRow: t.collapseRow,
+    trackName: t.trackName,
+    renameHint: t.renameHint,
     muted: t.mutedBadge,
     locked: t.lockedBadge,
-  };
+    seekTimeline: t.seekTimeline,
+    timelineScrubber: t.timelineScrubber,
+    loopRange: t.loopRange,
+    loopRangeHint: t.loopRangeHint,
+    clearLoopRange: t.clearLoopRange,
+    playbackStart: t.playbackStart,
+    playbackEnd: t.playbackEnd,
+    playbackRangeStart: t.playbackRangeStart,
+    playbackRangeEnd: t.playbackRangeEnd,
+    playbackRangeHint: t.playbackRangeHint,
+    viewRange: t.viewRange,
+    viewRangeHint: t.viewRangeHint,
+    clip: t.clip,
+    clipDisabled: t.clipDisabled,
+    trimClipStart: t.trimClipStart,
+    trimClipEnd: t.trimClipEnd,
+    audioWaveform: t.audioWaveform,
+    event: t.event,
+    eventPropertiesHint: t.eventPropertiesHint,
+    toggleSidebar: t.toggleSidebar,
+    closeSidebar: t.closeSidebar,
+    resizeSidebar: t.resizeSidebar,
+  } satisfies Required<TimelineEditorLabels>;
 }
 
 /**
