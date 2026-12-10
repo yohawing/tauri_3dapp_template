@@ -1,8 +1,8 @@
 :root {
   /* Tauri3D Shell design tokens — v2 "mint signal on a neutral black", v4
-     accent rule: mint is rare. It marks only the selected scene object (the
-     Outliner bar), selected timeline keys / items / target rows, and the
-     viewport HUD live dot. Focus, typing, live scrub / drag states, checked
+     accent rule: mint is rare. It marks only selected timeline keys / items /
+     rows and the viewport HUD live dot. The Outliner's selected row is a
+     neutral layer-3 band (2026-12-10). Focus, typing, live scrub / drag states, checked
      boxes and drop targets are neutral and quiet (ink / layer / hairline). The style guard keeps
      mint references to an allowlist.
      Spec: the Design System artifact (tokens.json / README). Keep the viewport

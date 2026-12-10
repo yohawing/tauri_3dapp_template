@@ -104,7 +104,7 @@
 
   /* Tabs: flush with the `ground` strip. The visible tab is ink on `panel`
    * (it joins the content below) with an ink underline; the others are
-   * ink-3. Never mint: mint is reserved for scene-object and timeline
+   * ink-3. Never mint: mint is reserved for timeline
    * selection. */
   --dv-activegroup-visiblepanel-tab-background-color: var(--panel);
   --dv-activegroup-hiddenpanel-tab-background-color: transparent;

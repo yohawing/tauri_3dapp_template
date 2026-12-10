@@ -1,6 +1,6 @@
 /* Toggle, design system v2: switch (28x16 pill) and checkbox (14px). Off is a
    layer-3 track with an ink-3 knob; on is an ink fill with a ground knob or
-   tick. Never mint: mint marks only scene-object and timeline selection and the
+   tick. Never mint: mint marks only timeline selection and the
    HUD live dot (tokens.css, v4 accent rule). */
 
 .toggle {

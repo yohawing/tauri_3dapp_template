@@ -84,8 +84,8 @@
   --timeline-playhead: var(--ink);
   /* A selected row (host selection `.is-selected`, or the editor's own
      playback-target `.is-target-selected`): neutral layer-3 fill and a mint
-     2px edge (the same marker as the Outliner's selected row; the third mint
-     spot). The
+     2px edge (the third mint spot; the Outliner's selected row is a plain
+     layer-3 band with no edge). The
      editor draws that edge in --timeline-focus, so the edge has its own
      variable here and the row rule below swaps it in. */
   --timeline-row-selected: var(--layer-3);
