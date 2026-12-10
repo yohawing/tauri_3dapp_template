@@ -2,9 +2,12 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   useSyncExternalStore,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -19,7 +22,13 @@ import { createSelfTestTimerBag } from "../selfTestTimers";
 import { runtimeTimelineDataSource } from "../timeline/adapters/gltfProjectionDataSource";
 import {
   type TimelineDataSource,
+  type TimelineItem,
 } from "../timeline/core/contracts";
+import {
+  createTimelineSelectionGesture,
+  timelineItemRef,
+  timelineSelectionReducer,
+} from "../timeline/selection";
 import {
   createTimelinePlaybackDispatcher,
   createTimelinePlaybackListener,
@@ -181,6 +190,23 @@ const TIMELINE_EDITOR_SLOTS = {
   loopIcon: <Icon name="repeat" size={16} />,
   tooltip: renderTimelineTooltip,
 };
+
+/** A press on the editor's Canvas area (where clips and keys are hit-tested). */
+function isTimelineCanvasTarget(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(".timeline-editor__viewport") !== null;
+}
+
+/**
+ * Item selection without editing. The editor reports an item press only
+ * through `editing.onSelect`, and with `editing` set it also previews a move
+ * on drag and proposes the edit on release. Neither data source here can
+ * apply an edit (the native glTF projection is read-only, the catalog fixture
+ * is static), so the proposal is dropped and the host stops pointer moves of
+ * an item press before they reach the editor: a press selects, nothing moves.
+ */
+function ignoreTimelineItemEdit(): void {
+  // Read-only projections: no edit to apply.
+}
 
 export interface TimelineProps {
   dataSource?: TimelineDataSource;
@@ -550,6 +576,34 @@ export function Timeline({
     return () => window.removeEventListener("keydown", handleKeyDown, true);
   }, [dispatchNativeCommand, playbackSnapshot.available, playbackSnapshot.playing, runtime]);
 
+  const [selectedItem, dispatchSelection] = useReducer(timelineSelectionReducer, null);
+  const selectionGesture = useMemo(() => createTimelineSelectionGesture(dispatchSelection), []);
+  // A different projection has different items; drop a selection into the old one.
+  useEffect(() => dispatchSelection({ type: "clear" }), [dataSource]);
+  const itemSelection = useMemo(() => ({
+    onSelect: (item: TimelineItem) => selectionGesture.select(timelineItemRef(item)),
+    onCommit: ignoreTimelineItemEdit,
+  }), [selectionGesture]);
+  const onSelectionPointerDownCapture = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    if (event.button !== 0) return;
+    selectionGesture.pointerDownCapture(event.pointerId, isTimelineCanvasTarget(event.target));
+  }, [selectionGesture]);
+  const onSelectionPointerDown = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    if (event.button !== 0) return;
+    selectionGesture.pointerDownBubble(event.pointerId);
+  }, [selectionGesture]);
+  const onSelectionPointerMoveCapture = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    if (selectionGesture.blocksMove(event.pointerId)) event.stopPropagation();
+  }, [selectionGesture]);
+  const onSelectionPointerEnd = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    selectionGesture.pointerEnd(event.pointerId);
+  }, [selectionGesture]);
+  // The editor's convention: Esc cancels a drag and clears the selection.
+  const onSelectionKeyDown = useCallback((event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Escape" || !isTimelineCanvasTarget(event.target)) return;
+    dispatchSelection({ type: "clear" });
+  }, []);
+
   const onDiagnostic = useCallback((diagnostic: { level: "info" | "warning" | "error"; message: string; error?: unknown }) => {
     const level = diagnostic.level === "warning" ? "warn" : diagnostic.level;
     const message = diagnostic.error
@@ -573,6 +627,13 @@ export function Timeline({
       // adapter stylesheet hides the editor's rate and loop-range controls
       // under this attribute, so they never send a command Rust rejects.
       data-playback={runtime ? "native" : "preview"}
+      onPointerDownCapture={onSelectionPointerDownCapture}
+      onPointerDown={onSelectionPointerDown}
+      onPointerMoveCapture={onSelectionPointerMoveCapture}
+      onPointerUp={onSelectionPointerEnd}
+      onPointerCancel={onSelectionPointerEnd}
+      onLostPointerCapture={onSelectionPointerEnd}
+      onKeyDown={onSelectionKeyDown}
     >
       <span className="timeline-host__status" role="status" aria-live="polite" aria-atomic="true">
         {playbackStatus}
@@ -587,6 +648,10 @@ export function Timeline({
         onPerformanceSummary={onPerformanceSummary}
         labels={labels}
         slots={TIMELINE_EDITOR_SLOTS}
+        // Host-owned selection: the editor draws `selectedItem` mint and
+        // reports presses through `editing.onSelect` (see itemSelection).
+        selectedItem={selectedItem ?? undefined}
+        editing={itemSelection}
         // Dockview hides every group header (App.tsx onDidAddGroup), so the
         // editor's title tab (inline at the start of its toolbar) is the
         // panel's only title. Phase 3 moves the title to native dock tabs and

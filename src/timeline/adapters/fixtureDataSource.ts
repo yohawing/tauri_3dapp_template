@@ -124,7 +124,6 @@ const items: TimelineItem[] = [
     label: "Turn",
     range: { start: 4.55, end: 7.1 },
     color: "#7b6ee6",
-    selected: true,
   },
   {
     kind: "clip",
@@ -198,7 +197,6 @@ const keys: TimelineKey[] = [
     rowId: rootRow,
     channelId: channels[0].id,
     time,
-    selected: time === 4.55,
   })),
   ...[0.8, 1.7, 2.8, 4.1, 5.5, 7.2, 8.8].map((time, index) => ({
     kind: "key" as const,
