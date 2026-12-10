@@ -861,8 +861,8 @@ export function AssetBrowserView({
                     ) : (
                       <>
                         <span className={`asset-tile__icon asset-kind--${entry.kind}`}>
-                          {/* Drawn at 2rem by CSS; stroke 0.75 at size 16 is 1.5px there. */}
-                          <Icon name={icon} size={16} stroke={0.75} aria-label={kindLabel[entry.kind]} />
+                          {/* Drawn at 2rem by CSS; stroke 0.625 at size 16 is 1.25px there, matching the 1.25 body stroke. */}
+                          <Icon name={icon} size={16} stroke={0.625} aria-label={kindLabel[entry.kind]} />
                         </span>
                         <span className="asset-tile__label">{entry.name}</span>
                       </>

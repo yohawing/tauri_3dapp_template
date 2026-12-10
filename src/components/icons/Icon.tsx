@@ -142,9 +142,9 @@ export const ICON_NAMES = Object.keys(ICONS) as IconName[];
 /** 16 = rails / transport (--icon-md), 14 = rows / fields / menus (--icon-sm), 12 = chevrons. */
 export type IconSize = 12 | 14 | 16;
 
-export const ICON_STROKE = 1.5;
-/** Window caption buttons (min / max / restore / close): 14 px at 1.25. */
-export const CAPTION_ICON = { size: 14, stroke: 1.25 } as const;
+export const ICON_STROKE = 1.25;
+/** Window caption buttons (min / max / restore / close): 14 px at 1.0, a hair under the 1.25 body stroke. */
+export const CAPTION_ICON = { size: 14, stroke: 1 } as const;
 
 /** Glyphs drawn solid rather than outlined. */
 const FILLED: ReadonlySet<IconName> = new Set<IconName>(["play", "pause"]);

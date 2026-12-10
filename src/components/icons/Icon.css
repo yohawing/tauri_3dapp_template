@@ -1,5 +1,5 @@
 /* Icon sizes come from the icon tokens so UI scale reaches them; the numeric
-   size prop still drives absoluteStrokeWidth (stroke stays 1.5 px at 1x). */
+   size prop still drives absoluteStrokeWidth (stroke stays 1.25 px at 1x). */
 
 .t3-icon {
   display: inline-block;

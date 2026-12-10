@@ -19,8 +19,8 @@ describe("Icon", () => {
     const html = render({ name, size: 16 });
     expect(html).toMatch(/^<svg[\s>]/);
     expect(html).toContain('stroke="currentColor"');
-    // absoluteStrokeWidth: 1.5 * 24 / 16
-    expect(html).toContain('stroke-width="2.25"');
+    // absoluteStrokeWidth: 1.25 * 24 / 16
+    expect(html).toContain('stroke-width="1.875"');
     expect(html).toContain('width="16"');
     expect(html).toContain(`data-icon="${name}"`);
   });
@@ -43,8 +43,8 @@ describe("Icon", () => {
     expect(render({ name: "chevron-right", size: 12 })).toContain("t3-icon--12");
     const caption = render({ name: "x", size: CAPTION_ICON.size, stroke: CAPTION_ICON.stroke });
     expect(caption).toContain("t3-icon--14");
-    // 1.25 * 24 / 14
-    expect(caption).toMatch(/stroke-width="2\.142857/);
+    // 1.0 * 24 / 14
+    expect(caption).toMatch(/stroke-width="1\.714285/);
   });
 
   it("draws the shaded cube with a translucent filled top face", () => {
