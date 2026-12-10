@@ -50,6 +50,8 @@ export interface ScalarFieldProps {
   /** Id of the element that describes the field (a settings row description). */
   "aria-describedby"?: string;
   disabled?: boolean;
+  /** sm = 22px (property rows, default), md = 28px (settings rows beside an md Select). */
+  size?: "sm" | "md";
   className?: string;
   /** Design-catalog specimens only: draw a pointer state without a pointer. */
   previewState?: FieldPreviewState;
@@ -79,6 +81,7 @@ export function ScalarField({
   "aria-label": ariaLabel,
   "aria-describedby": ariaDescribedBy,
   disabled = false,
+  size = "sm",
   className = "",
   previewState,
 }: ScalarFieldProps) {
@@ -186,6 +189,7 @@ export function ScalarField({
   const shownEditing = editing || previewState === "editing";
   const classes = [
     "scalar-field",
+    size === "md" ? "scalar-field--md" : "",
     shownScrubbing ? "is-scrubbing" : "",
     shownEditing ? "is-editing" : "",
     className,

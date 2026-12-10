@@ -21,6 +21,10 @@
   transition: box-shadow 120ms ease;
 }
 
+.scalar-field--md {
+  height: var(--control-height);
+}
+
 .scalar-field__fill {
   position: absolute;
   inset: 0 auto 0 0;

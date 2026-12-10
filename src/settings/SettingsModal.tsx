@@ -332,6 +332,7 @@ function SettingsRow({ item, settings, idPrefix, text, onCommit }: SettingsRowPr
       control = (
         <ScalarField
           className="settings-modal__scalar"
+          size="md"
           aria-label={title}
           aria-describedby={descriptionId}
           value={item.get(settings)}
