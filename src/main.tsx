@@ -36,6 +36,12 @@ class ShellComponentsErrorBoundary extends React.Component<
   }
 }
 
+// Dev only: `window.__t3SizeAudit()` checks rendered heights against the
+// height scale (src/design/sizeAudit.ts), in the browser and the Tauri WebView.
+if (import.meta.env.DEV) {
+  void import("./design/sizeAudit").then(({ installSizeAudit }) => installSizeAudit());
+}
+
 const shellMode = new URLSearchParams(window.location.search).get("shell");
 const content = shellMode === "components"
   ? (

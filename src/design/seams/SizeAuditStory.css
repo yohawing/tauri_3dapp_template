@@ -1,0 +1,63 @@
+/* Size audit story (catalog only). */
+
+.size-audit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+}
+
+.size-audit__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.size-audit__button {
+  height: var(--control-height);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  background: transparent;
+  font-size: var(--font-size-label);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.size-audit__button:hover:not(:disabled) {
+  background: var(--layer-2);
+}
+
+.size-audit__summary {
+  color: var(--ink-3);
+  font: var(--font-size-caption) var(--font-mono);
+}
+
+.size-audit__table {
+  border-collapse: collapse;
+  font: var(--font-size-label) var(--font-mono);
+}
+
+.size-audit__table th,
+.size-audit__table td {
+  padding: var(--space-2) var(--space-5) var(--space-2) 0;
+  border-bottom: 1px solid var(--hairline);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.size-audit__table th {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+
+.size-audit__table td {
+  color: var(--ink-2);
+}
+
+.size-audit__table tr[data-flagged] td {
+  color: var(--warning);
+}

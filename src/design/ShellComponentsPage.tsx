@@ -19,6 +19,7 @@ import { ViewportHost } from "../viewport/ViewportHost";
 import { IconSheet } from "./seams/IconSheet";
 import { PrimitivesSeams } from "./seams/PrimitivesSeams";
 import { PropertySeams } from "./seams/PropertySeams";
+import { SizeAuditStory } from "./seams/SizeAuditStory";
 import "./shellComponents.css";
 
 function makeActions(): readonly EditorAction[] {
@@ -74,6 +75,7 @@ const storyLinks = [
   ["seams-icons", "Icons"],
   ["seams-primitives", "Primitives"],
   ["seams-property", "Property panel"],
+  ["size-audit", "Size audit"],
 ] as const;
 
 const LOCALES: readonly { locale: Locale; label: string }[] = [
@@ -176,6 +178,7 @@ export function ShellComponentsPage() {
           <Story id="seams-icons" title="Icons" note="Lucide set at 16 / 14 / 12 on panel and raised"><IconSheet /></Story>
           <Story id="seams-primitives" title="Primitives" note="Base UI floating layer: menubar, menu, select, tooltip, popover, dialog"><PrimitivesSeams /></Story>
           <Story id="seams-property" title="Property panel" note="field kinds and states, sample sections"><PropertySeams /></Story>
+          <Story id="size-audit" title="Size audit" note="rendered heights per component class against the height scale (also window.__t3SizeAudit() in dev)"><SizeAuditStory /></Story>
         </div>
       </main>
     </I18nProvider>
