@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   createTimelineSelectionGesture,
+  selectedTimelineItem,
+  selectedTimelineKeyIds,
   timelineItemRef,
+  timelineKeyRef,
   timelineSelectionReducer,
   type TimelineSelection,
   type TimelineSelectionAction,
 } from "./selection";
-import { timelineId, type TimelineItem } from "./core/contracts";
+import { timelineId, type TimelineItem, type TimelineKey } from "./core/contracts";
 
 const clip: TimelineItem = {
   kind: "clip",
@@ -23,6 +26,13 @@ const marker: TimelineItem = {
   label: "Beat",
   time: 2,
   color: "#000",
+};
+const key: TimelineKey = {
+  kind: "key",
+  id: timelineId<"key">("key-a"),
+  rowId: timelineId<"row">("row-a"),
+  channelId: timelineId<"channel">("channel-a"),
+  time: 1.5,
 };
 
 describe("timeline selection reducer", () => {
@@ -52,6 +62,54 @@ describe("timeline selection reducer", () => {
 
   it("copies only id and kind from an editor item", () => {
     expect(timelineItemRef(clip)).toEqual({ id: "clip-a", kind: "clip" });
+  });
+});
+
+describe("timeline selection reducer: keys", () => {
+  it("copies only the id from an editor key", () => {
+    expect(timelineKeyRef(key)).toEqual({ id: "key-a", kind: "key" });
+  });
+
+  it("selects a key and replaces it on the next key", () => {
+    const first = timelineSelectionReducer(null, { type: "select", item: timelineKeyRef(key) });
+    expect(first).toEqual({ id: "key-a", kind: "key" });
+    const second = timelineSelectionReducer(first, { type: "select", item: { id: "key-b", kind: "key" } });
+    expect(second).toEqual({ id: "key-b", kind: "key" });
+  });
+
+  it("keeps the same object when the selected key is selected again", () => {
+    const first = timelineSelectionReducer(null, { type: "select", item: timelineKeyRef(key) });
+    expect(timelineSelectionReducer(first, { type: "select", item: { id: "key-a", kind: "key" } })).toBe(first);
+  });
+
+  it("shares one selection: a key replaces an item and an item replaces a key", () => {
+    const item = timelineSelectionReducer(null, { type: "select", item: timelineItemRef(clip) });
+    const keySelected = timelineSelectionReducer(item, { type: "select", item: timelineKeyRef(key) });
+    expect(keySelected).toEqual({ id: "key-a", kind: "key" });
+    expect(selectedTimelineItem(keySelected)).toBeUndefined();
+    const itemAgain = timelineSelectionReducer(keySelected, { type: "select", item: timelineItemRef(marker) });
+    expect(itemAgain).toEqual({ id: "marker-a", kind: "marker" });
+    expect(selectedTimelineKeyIds(itemAgain)).toEqual([]);
+  });
+
+  it("does not confuse a key with an item of the same id", () => {
+    const item = timelineSelectionReducer(null, { type: "select", item: { id: "x", kind: "clip" } });
+    expect(timelineSelectionReducer(item, { type: "select", item: { id: "x", kind: "key" } }))
+      .toEqual({ id: "x", kind: "key" });
+  });
+
+  it("clears a key", () => {
+    const selected = timelineSelectionReducer(null, { type: "select", item: timelineKeyRef(key) });
+    expect(timelineSelectionReducer(selected, { type: "clear" })).toBeNull();
+  });
+
+  it("splits the selection into the editor's selectedItem and selectedKeyIds", () => {
+    expect(selectedTimelineItem(null)).toBeUndefined();
+    expect(selectedTimelineKeyIds(null)).toEqual([]);
+    expect(selectedTimelineKeyIds(null)).toBe(selectedTimelineKeyIds({ id: "clip-a", kind: "clip" }));
+    expect(selectedTimelineItem({ id: "clip-a", kind: "clip" })).toEqual({ id: "clip-a", kind: "clip" });
+    expect(selectedTimelineItem({ id: "key-a", kind: "key" })).toBeUndefined();
+    expect(selectedTimelineKeyIds({ id: "key-a", kind: "key" })).toEqual(["key-a"]);
   });
 });
 
@@ -122,5 +180,29 @@ describe("timeline selection gesture", () => {
     gesture.select(timelineItemRef(marker));
     expect(state()).toEqual({ id: "marker-a", kind: "marker" });
     expect(gesture.blocksMove(1)).toBe(false);
+  });
+
+  it("a key press keeps the key: the bubble does not clear it, and nothing is held", () => {
+    const { gesture, state } = recordingGesture();
+    gesture.pointerDownCapture(1, true);
+    gesture.select(timelineItemRef(clip));
+    gesture.pointerDownBubble(1);
+    gesture.pointerEnd(1);
+
+    gesture.pointerDownCapture(2, true);
+    gesture.select(timelineKeyRef(key));
+    gesture.pointerDownBubble(2);
+    expect(state()).toEqual({ id: "key-a", kind: "key" });
+    expect(gesture.blocksMove(2)).toBe(false);
+  });
+
+  it("an empty canvas press after a key clears it", () => {
+    const { gesture, state } = recordingGesture();
+    gesture.pointerDownCapture(1, true);
+    gesture.select(timelineKeyRef(key));
+    gesture.pointerDownBubble(1);
+    gesture.pointerDownCapture(2, true);
+    gesture.pointerDownBubble(2);
+    expect(state()).toBeNull();
   });
 });

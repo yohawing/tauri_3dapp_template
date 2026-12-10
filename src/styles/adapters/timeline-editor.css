@@ -82,8 +82,10 @@
 
   /* DOM states. */
   --timeline-playhead: var(--ink);
-  /* A selected target row: neutral layer-3 fill and a mint 2px edge (the
-     same marker as the Outliner's selected row; the third mint spot). The
+  /* A selected row (host selection `.is-selected`, or the editor's own
+     playback-target `.is-target-selected`): neutral layer-3 fill and a mint
+     2px edge (the same marker as the Outliner's selected row; the third mint
+     spot). The
      editor draws that edge in --timeline-focus, so the edge has its own
      variable here and the row rule below swaps it in. */
   --timeline-row-selected: var(--layer-3);
@@ -366,12 +368,17 @@
 .timeline-editor__row-label { font-size: inherit; }
 
 /* ---------- Rows ---------- */
-.timeline-editor__row--target:focus-visible {
+.timeline-editor__row--target:focus-visible,
+.timeline-editor__row--selectable:focus-visible {
   outline: none;
   box-shadow: inset 0 0 0 1px var(--timeline-focus);
 }
 
-.timeline-editor__row--target.is-target-selected {
+/* `.is-selected` is the host-owned row selection (Timeline passes
+   selectedRowIds derived from the scene selection); `.is-target-selected` is
+   the editor's own playback-target highlight, used when it does not. */
+.timeline-editor__row--target.is-target-selected,
+.timeline-editor__row.is-selected {
   box-shadow: inset 2px 0 0 var(--timeline-selection-edge);
 }
 

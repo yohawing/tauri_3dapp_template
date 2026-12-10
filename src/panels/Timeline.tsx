@@ -23,12 +23,22 @@ import { runtimeTimelineDataSource } from "../timeline/adapters/gltfProjectionDa
 import {
   type TimelineDataSource,
   type TimelineItem,
+  type TimelineKey,
 } from "../timeline/core/contracts";
 import {
   createTimelineSelectionGesture,
+  selectedTimelineItem,
+  selectedTimelineKeyIds,
   timelineItemRef,
+  timelineKeyRef,
   timelineSelectionReducer,
 } from "../timeline/selection";
+import {
+  indexTimelineSceneNodes,
+  sceneNodeForTimelineRow,
+  timelineRowIdsForNode,
+} from "../timeline/sceneNodeRows";
+import { selectSceneNode, useSceneProjection } from "../scene/adapters/sceneProjectionDataSource";
 import {
   createTimelinePlaybackDispatcher,
   createTimelinePlaybackListener,
@@ -632,7 +642,10 @@ export function Timeline({
     return () => window.removeEventListener("keydown", handleKeyDown, true);
   }, [dispatchNativeCommand, playbackSnapshot.available, playbackSnapshot.playing, runtime]);
 
-  const [selectedItem, dispatchSelection] = useReducer(timelineSelectionReducer, null);
+  // Items and keys share one single selection (see timeline/selection.ts).
+  const [selection, dispatchSelection] = useReducer(timelineSelectionReducer, null);
+  const selectedItem = selectedTimelineItem(selection);
+  const selectedKeyIds = selectedTimelineKeyIds(selection);
   const selectionGesture = useMemo(() => createTimelineSelectionGesture(dispatchSelection), []);
   // A different projection has different items; drop a selection into the old one.
   useEffect(() => dispatchSelection({ type: "clear" }), [dataSource]);
@@ -640,6 +653,27 @@ export function Timeline({
     onSelect: (item: TimelineItem) => selectionGesture.select(timelineItemRef(item)),
     onCommit: ignoreTimelineItemEdit,
   }), [selectionGesture]);
+  // A key click (no seek) selects the key; Escape reports null and clears,
+  // like the host's own Escape below. `additive` is ignored: single selection.
+  const onSelectKey = useCallback((key: TimelineKey | null) => {
+    if (key) selectionGesture.select(timelineKeyRef(key));
+    else dispatchSelection({ type: "clear" });
+  }, [selectionGesture]);
+
+  // Rows <-> scene nodes. The scene store's selectedNodeId is the only row
+  // selection: the highlighted rows are derived from it, and a row press
+  // selects the row's node there (Outliner, Inspector and Canvas follow).
+  const sceneSelectedNodeId = useSceneProjection().selectedNodeId;
+  const sceneNodeIndex = useMemo(() => indexTimelineSceneNodes(dataSource), [dataSource, revision]);
+  const bindsSceneNodes = sceneNodeIndex.rowToNode.size > 0;
+  const selectedRowIds = timelineRowIdsForNode(sceneNodeIndex, sceneSelectedNodeId);
+  // The scene store is single-select and has no "clear", so `additive` is
+  // ignored and a press on a row without a node (or on empty track-list
+  // space) leaves the scene selection as it is.
+  const onSelectRow = useCallback((rowId: string | null) => {
+    const nodeId = sceneNodeForTimelineRow(sceneNodeIndex, rowId);
+    if (nodeId !== null) selectSceneNode(nodeId);
+  }, [sceneNodeIndex]);
   const onSelectionPointerDownCapture = useCallback((event: ReactPointerEvent<HTMLElement>) => {
     if (event.button !== 0) return;
     selectionGesture.pointerDownCapture(event.pointerId, isTimelineCanvasTarget(event.target));
@@ -706,8 +740,15 @@ export function Timeline({
         slots={TIMELINE_EDITOR_SLOTS}
         // Host-owned selection: the editor draws `selectedItem` mint and
         // reports presses through `editing.onSelect` (see itemSelection).
-        selectedItem={selectedItem ?? undefined}
+        selectedItem={selectedItem}
         editing={itemSelection}
+        selectedKeyIds={selectedKeyIds}
+        onSelectKey={onSelectKey}
+        // Only a projection whose rows bind scene nodes hands the row
+        // highlight to the host; otherwise (native glTF rows) the editor keeps
+        // its playback-target highlight.
+        selectedRowIds={bindsSceneNodes ? selectedRowIds : undefined}
+        onSelectRow={bindsSceneNodes ? onSelectRow : undefined}
         // Dockview hides every group header (App.tsx onDidAddGroup), so the
         // editor's title tab (inline at the start of its toolbar) is the
         // panel's only title. Phase 3 moves the title to native dock tabs and

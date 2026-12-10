@@ -98,8 +98,18 @@ describe("timeline-editor adapter", () => {
     for (const name of MINT_VARS) expect(mapped.get(name)).toBe("var(--mint)");
     // The row fill stays neutral; the mint edge is drawn from its own variable.
     expect(mapped.get("--timeline-row-selected")).toBe("var(--layer-3)");
-    expect(stripComments(adapter)).toMatch(
-      /\.is-target-selected\s*\{[^}]*box-shadow:\s*inset 2px 0 0 var\(--timeline-selection-edge\)/,
+    // Both row highlights get the mint edge: the editor's playback-target
+    // `.is-target-selected` and the host-owned `.is-selected` (selectedRowIds).
+    const edgeRule = /([^{}]+)\{[^}]*box-shadow:\s*inset 2px 0 0 var\(--timeline-selection-edge\)/.exec(
+      stripComments(adapter),
+    );
+    expect(edgeRule).not.toBeNull();
+    const selectors = edgeRule![1].split(",").map((selector) => selector.trim());
+    expect(selectors).toContain(".timeline-editor__row--target.is-target-selected");
+    expect(selectors).toContain(".timeline-editor__row.is-selected");
+    // Upstream fills both from --timeline-row-selected (layer-3 above).
+    expect(stripComments(editorCss)).toMatch(
+      /\.timeline-editor__row\.is-selected\s*\{[^}]*background:\s*var\(--timeline-row-selected\)/,
     );
   });
 
