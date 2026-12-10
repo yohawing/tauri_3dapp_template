@@ -86,7 +86,21 @@ const TS_COLOR_ALLOWLIST: Record<string, string> = {
   "selfTestFixtures.ts": "background colour the dev lighting self-test sends to the renderer",
 };
 
-const MINT_REF = /var\(--mint[\w-]*\)|79,\s*227,\s*193|#4fe3c1|#8af0d8/i;
+/**
+ * Corners are subtle (`--radius-control` and the xs–lg scale). The fully round
+ * pill is reserved for a few spots where the shape itself carries meaning.
+ */
+const PILL = /var\(--radius-pill\)|\b9{3,}px\b/;
+const PILL_ALLOWLIST: Record<string, string> = {
+  "components/controls/Toggle.css": "the switch track: a pill reads as an on/off switch",
+  "styles/base.css": "scrollbar thumbs",
+};
+
+function usesPill(file: SourceFile): boolean {
+  return cssDeclarations(file.text).some(({ property, value }) => !property.startsWith("--radius-pill") && PILL.test(value));
+}
+
+const MINT_REF =/var\(--mint[\w-]*\)|79,\s*227,\s*193|#4fe3c1|#8af0d8/i;
 const LENGTH = /^-?(?:\d+|\d*\.\d+)(?:px|rem|em)?$/;
 
 function splitTopLevelCommas(value: string): string[] {
@@ -157,6 +171,22 @@ describe("style guard", () => {
       const file = tsFiles.find((candidate) => candidate.path === path);
       expect(file, path).toBeDefined();
       expect(TS_COLOR_LITERAL.test(stripTsComments(file!.text)), path).toBe(true);
+    }
+  });
+
+  it("uses the pill radius only in the allowlisted spots", () => {
+    const found = offenders(
+      cssFiles.filter((file) => file.path !== TOKENS && !(file.path in PILL_ALLOWLIST)),
+      usesPill,
+    );
+    expect(found).toEqual([]);
+  });
+
+  it("keeps the pill allowlist honest (every entry exists and still needs it)", () => {
+    for (const path of Object.keys(PILL_ALLOWLIST)) {
+      const file = cssFiles.find((candidate) => candidate.path === path);
+      expect(file, path).toBeDefined();
+      expect(usesPill(file!), path).toBe(true);
     }
   });
 

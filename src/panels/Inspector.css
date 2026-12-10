@@ -35,7 +35,7 @@
   min-width: 0;
   padding: 0 var(--space-4);
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   color: var(--ink-2);
   background: transparent;
   font: 500 var(--font-size-label)/1 var(--font-sans);

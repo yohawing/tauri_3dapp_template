@@ -38,7 +38,7 @@
   height: 1.5rem;
   padding: 0 var(--space-4);
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   color: var(--ink-2);
   background: transparent;
   font: 500 var(--font-size-label)/1 var(--font-sans);
@@ -99,7 +99,7 @@
   min-width: 0;
   padding: 0 var(--space-4) 0 calc(var(--space-3) + var(--icon-sm) + var(--space-2));
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   outline: none;
   color: var(--ink);
   background: var(--layer-1);
@@ -181,7 +181,7 @@
   height: var(--icon-md);
   padding: 0;
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   color: var(--ink-3);
   background: transparent;
   line-height: 0;
@@ -243,7 +243,7 @@
   margin-right: var(--space-1);
   padding: 0;
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   outline: none;
   color: var(--ink-3);
   background: transparent;

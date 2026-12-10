@@ -13,7 +13,7 @@
   height: var(--row-height);
   padding: 0 var(--space-4);
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--ink-2);
   font-size: var(--font-size-body);

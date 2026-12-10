@@ -101,7 +101,7 @@
 .timeline-editor__tab {
   height: 1.5rem;
   padding: 0 var(--space-4);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   font-size: var(--font-size-label);
   font-weight: 500;
 }
@@ -125,7 +125,7 @@
 .timeline-editor__button,
 .timeline-editor__readout {
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
 }
 
 .timeline-editor__button {
@@ -210,7 +210,7 @@
   left: -0.25rem;
   width: 0.5rem;
   height: 0.5rem;
-  border-radius: 0 0 var(--radius-pill) var(--radius-pill);
+  border-radius: 0 0 var(--radius-xs) var(--radius-xs);
 }
 
 /* ---------- Scrollbars ---------- */

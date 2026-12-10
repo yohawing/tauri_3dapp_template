@@ -98,7 +98,7 @@
   --dv-tabs-and-actions-container-background-color: var(--panel);
   --dv-tab-font-size: inherit;
   --dv-tab-margin: 0;
-  --dv-tab-border-radius: var(--radius-pill);
+  --dv-tab-border-radius: var(--radius-control);
   --dv-tab-close-icon-size: var(--icon-sm);
   --dv-tab-divider-color: transparent;
 
@@ -160,7 +160,7 @@
   --dv-tab-group-color-cyan: var(--ink-3);
   --dv-tab-group-color-orange: var(--ink-3);
   --dv-tab-group-chip-padding: var(--space-1) var(--space-3);
-  --dv-tab-group-chip-border-radius: var(--radius-pill);
+  --dv-tab-group-chip-border-radius: var(--radius-control);
   --dv-tab-group-chip-font-size: var(--font-size-caption);
   --dv-tab-group-line-height: 1px;
   --dv-tab-group-line-opacity: 1;
@@ -191,7 +191,7 @@
   align-items: center;
   height: 1.5rem;
   padding: 0 var(--space-4);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   font-weight: 500;
 }
 
@@ -263,7 +263,7 @@
   align-items: center;
   height: 1.5rem;
   padding: 0 var(--space-4);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   font-weight: 500;
 }
 

@@ -8,7 +8,7 @@
   max-width: 100%;
   padding: 0 var(--space-3) 0 var(--space-4);
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   background: var(--layer-1);
   box-shadow: var(--rim);
   color: var(--ink);

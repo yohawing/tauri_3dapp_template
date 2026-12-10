@@ -63,7 +63,7 @@
   display: inline-flex;
   gap: var(--space-1);
   padding: var(--space-1);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   background: var(--layer-1);
   box-shadow: var(--rim);
 }
@@ -79,7 +79,7 @@
   height: var(--control-height-sm);
   padding: 0 var(--space-4);
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   color: var(--ink-2);
   background: transparent;
   font-size: var(--font-size-label);

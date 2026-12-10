@@ -111,7 +111,7 @@
   height: var(--control-height);
   padding: 0;
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--ink-2);
   cursor: pointer;

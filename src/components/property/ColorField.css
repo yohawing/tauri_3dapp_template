@@ -16,7 +16,7 @@
   height: var(--control-height-sm);
   padding: 0;
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   background: var(--swatch-color);
   box-shadow: inset 0 0 0 1px var(--hairline-strong);
   cursor: pointer;
@@ -50,7 +50,7 @@
   height: var(--control-height-sm);
   padding: 0 var(--space-4);
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   outline: 0;
   background: var(--layer-1);
   box-shadow: var(--rim);
@@ -98,7 +98,7 @@
 .color-picker__hue {
   position: relative;
   height: 0.75rem;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   box-shadow: var(--rim);
   cursor: ew-resize;
   touch-action: none;
@@ -142,7 +142,7 @@
   flex: none;
   width: 2.25rem;
   height: var(--control-height-sm);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   background: var(--picker-color);
   box-shadow: inset 0 0 0 1px var(--hairline-strong);
 }
