@@ -131,7 +131,7 @@ const CONTROLS = [
 export const AUDIT_SELECTOR = [...STRIPS, ...TABS, ...ROWS, ...CONTROLS].join(", ");
 
 /** The catalog's own chrome is not a shell component. */
-const CATALOG_PREFIXES = ["components-page", "component-story", "controls-preview", "prop-seams", "prim-seams", "icon-sheet", "feedback-seams", "size-audit"];
+const CATALOG_PREFIXES = ["components-page", "component-story", "controls-preview", "prop-seams", "prim-seams", "icon-sheet", "feedback-seams", "notice-seams", "size-audit"];
 
 /** Inputs that are the text inside a field wrapper, measured via the wrapper. */
 const INNER_INPUT_HOSTS = ".scrub-field, .scalar-field, .scalar-bar";

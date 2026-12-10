@@ -19,6 +19,7 @@ import { fixtureTimelineDataSource } from "../timeline/adapters/fixtureDataSourc
 import { ViewportHost } from "../viewport/ViewportHost";
 import { FeedbackSeams } from "./seams/FeedbackSeams";
 import { IconSheet } from "./seams/IconSheet";
+import { NoticeSeams } from "./seams/NoticeSeams";
 import { PrimitivesSeams } from "./seams/PrimitivesSeams";
 import { PropertySeams } from "./seams/PropertySeams";
 import { SizeAuditStory } from "./seams/SizeAuditStory";
@@ -78,6 +79,7 @@ const storyLinks = [
   ["seams-primitives", "Primitives"],
   ["seams-property", "Property panel"],
   ["seams-feedback", "Data and feedback"],
+  ["seams-notices", "Notices and fields"],
   ["size-audit", "Size audit"],
 ] as const;
 
@@ -184,6 +186,7 @@ export function ShellComponentsPage() {
           <Story id="seams-primitives" title="Primitives" note="Base UI floating layer: menubar, menu, select, tooltip, popover, dialog"><PrimitivesSeams /></Story>
           <Story id="seams-property" title="Property panel" note="field kinds and states, sample sections"><PropertySeams /></Story>
           <Story id="seams-feedback" title="Data and feedback" note="Button, Badge, ProgressBar / Spinner, DataTable, FileDropSlot and a consent dialog"><FeedbackSeams /></Story>
+          <Story id="seams-notices" title="Notices and fields" note="Banner, ErrorBlock, TextField / TextArea, Disclosure and EmptyState in every tone and state"><NoticeSeams /></Story>
           <Story id="size-audit" title="Size audit" note="rendered heights per component class against the height scale (also window.__t3SizeAudit() in dev)"><SizeAuditStory /></Story>
         </div>
       </main>
