@@ -61,3 +61,14 @@
 .size-audit__table tr[data-flagged] td {
   color: var(--warning);
 }
+
+.size-audit__heading {
+  margin: var(--space-6) 0 0;
+  color: var(--ink);
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+p.size-audit__summary {
+  margin: 0;
+}

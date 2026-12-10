@@ -119,6 +119,22 @@ function usesMint(file: SourceFile): boolean {
     ? cssDeclarations(file.text).some(({ value }) => MINT_REF.test(value))
     : MINT_REF.test(stripTsComments(file.text)) || /["'`]--(?:on-)?mint[\w-]*["'`]/.test(stripTsComments(file.text));
 }
+/**
+ * Field-row rule ("Label | Input"): a labelled control lives in a field row
+ * drawn by FormSurface / SchemaPropertyPanel (components/form,
+ * components/property). Outside components/ and design/ (the catalog), no
+ * TSX builds a row by hand: no row / label-cell classes or attributes, no
+ * direct PropertyRow / PropertySection, no captioned Toggle. The live DOM is
+ * checked by design/formAudit.ts.
+ */
+const HAND_BUILT_ROW =
+  /\b(?:property-row|property-section|data-field-row|data-field-label|[\w-]*__field-row|[\w-]*__field-label|[\w-]*__row-title|[\w-]*__row-control)\b|<Property(?:Row|Section)\b|<Toggle\b[^>]*(?<![\w-])label=/;
+const FIELD_ROW_ALLOWLIST: Record<string, string> = {};
+
+function buildsFieldRowByHand(file: SourceFile): boolean {
+  return HAND_BUILT_ROW.test(stripTsComments(file.text));
+}
+
 const LENGTH = /^-?(?:\d+|\d*\.\d+)(?:px|rem|em)?$/;
 
 function splitTopLevelCommas(value: string): string[] {
@@ -224,6 +240,24 @@ describe("style guard", () => {
     }
   });
 
+  it("builds field rows only through the form components", () => {
+    const found = offenders(
+      tsFiles.filter((file) => file.path.endsWith(".tsx"))
+        .filter((file) => !file.path.startsWith("components/") && !file.path.startsWith("design/"))
+        .filter((file) => !(file.path in FIELD_ROW_ALLOWLIST)),
+      buildsFieldRowByHand,
+    );
+    expect(found).toEqual([]);
+  });
+
+  it("keeps the field-row allowlist honest (every entry exists and still needs it)", () => {
+    for (const path of Object.keys(FIELD_ROW_ALLOWLIST)) {
+      const file = tsFiles.find((candidate) => candidate.path === path);
+      expect(file, path).toBeDefined();
+      expect(buildsFieldRowByHand(file!), path).toBe(true);
+    }
+  });
+
   it("draws keyboard focus as one quiet 1px neutral ring", () => {
     const tokens = cssFiles.find((file) => file.path === TOKENS)!;
     const declarations = cssDeclarations(tokens.text);
@@ -300,6 +334,18 @@ describe("style guard", () => {
 });
 
 describe("style guard helpers", () => {
+  it("finds hand-built field rows, not mentions in comments", () => {
+    const tsx = (text: string) => buildsFieldRowByHand({ path: "panels/X.tsx", text });
+    expect(tsx('<div className="property-row">')).toBe(true);
+    expect(tsx('<div className="viewport-host__field-row">')).toBe(true);
+    expect(tsx("<span data-field-label>")).toBe(true);
+    expect(tsx("<PropertyRow label={x}>")).toBe(true);
+    expect(tsx('<Toggle checked label="Grid" onChange={f} />')).toBe(true);
+    expect(tsx("// a property-row in a comment")).toBe(false);
+    expect(tsx("<FormSurface form={FORM} />")).toBe(false);
+    expect(tsx('<Toggle checked aria-label="Grid" onChange={f} />')).toBe(false);
+  });
+
   it("detects blurred mint shadows and ignores crisp rings", () => {
     expect(hasBlurredMintShadow("0 0 18px rgba(79, 227, 193, 0.45)")).toBe(true);
     expect(hasBlurredMintShadow("0 0 0 1px var(--mint), 0 0 6px var(--mint-line)")).toBe(true);

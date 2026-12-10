@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
+import { auditForm, type FormViolation } from "../formAudit";
 import { runSizeAudit, type SizeAuditReport } from "../sizeAudit";
 import "./SizeAuditStory.css";
 
 /**
  * Live size audit of the whole catalog page: one row per component class with
  * its rendered heights against the height scale. Off-scale and inconsistent
- * groups are listed first.
+ * groups are listed first. Below it, the form audit ("Label | Input" field
+ * rows) over every form surface on the page.
  */
 export function SizeAuditStory() {
   const [report, setReport] = useState<SizeAuditReport | null>(null);
+  const [violations, setViolations] = useState<FormViolation[] | null>(null);
   const [copied, setCopied] = useState(false);
 
   const run = useCallback(() => {
     setReport(runSizeAudit(document));
+    setViolations(auditForm(document));
     setCopied(false);
   }, []);
 
@@ -62,6 +66,28 @@ export function SizeAuditStory() {
           ))}
         </tbody>
       </table>
+      <h3 className="size-audit__heading">Form audit</h3>
+      {violations && (
+        <p className="size-audit__summary">
+          {document.querySelectorAll("[data-form-surface]").length} form surfaces ·{" "}
+          {document.querySelectorAll("[data-field-row]").length} field rows · {violations.length} violations
+        </p>
+      )}
+      {violations && violations.length > 0 && (
+        <table className="size-audit__table">
+          <thead>
+            <tr><th>Rule</th><th>Finding</th></tr>
+          </thead>
+          <tbody>
+            {violations.map((violation, index) => (
+              <tr key={index} data-flagged="">
+                <td>{violation.rule}</td>
+                <td>{violation.message}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }
