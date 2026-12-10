@@ -11,7 +11,9 @@ import {
   rollbackRejectedCommand,
   shouldAcceptSceneProjection,
   validNodeTree,
+  MINIMAL_FIXTURE,
 } from "./sceneProjectionDataSource";
+import { DEMO_FIXTURE, DEMO_MATERIAL_REJECT_ERROR, DEMO_NODE_IDS } from "../fixtures/demoScene";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 
@@ -303,6 +305,46 @@ describe("scene projection synchronization", () => {
 
     expect(source.getSnapshot().nodes.map((node) => node.id)).toEqual(["scene", "key-light", "cube"]);
     expect(source.getSnapshot().selected?.id).toBe("cube");
+  });
+
+  it("keeps three nodes with the default fixture and the demo scene when asked", () => {
+    expect(new SceneProjectionDataSource(false, MINIMAL_FIXTURE).getSnapshot().nodes).toHaveLength(3);
+    expect(new SceneProjectionDataSource(false).getSnapshot().nodes).toHaveLength(3);
+    expect(new SceneProjectionDataSource(false, DEMO_FIXTURE).getSnapshot().nodes.length).toBeGreaterThan(60);
+  });
+
+  it("keeps a browser edit across a selection round-trip", async () => {
+    const source = new SceneProjectionDataSource(false, DEMO_FIXTURE);
+    await source.select("sphere-0");
+    await source.dispatch({ type: "setRoughness", nodeId: "sphere-0", value: 0.8 });
+    expect(source.getSnapshot().selected?.material?.roughness).toBe(0.8);
+    await source.select("cube");
+    expect(source.getSnapshot().selected?.id).toBe("cube");
+    await source.select("sphere-0");
+    expect(source.getSnapshot().selected?.material?.roughness).toBe(0.8);
+  });
+
+  it("returns applied: false for a fixture-rejected material command", async () => {
+    const source = new SceneProjectionDataSource(false, DEMO_FIXTURE);
+    await source.select(DEMO_NODE_IDS.materialReject);
+    const before = source.getSnapshot().selected?.material;
+    await source.dispatch({ type: "setRoughness", nodeId: DEMO_NODE_IDS.materialReject, value: 0.9 });
+    const snapshot = source.getSnapshot();
+    expect(snapshot.selected?.material).toEqual(before);
+    expect(snapshot.commandResults.at(-1)).toMatchObject({
+      nodeId: DEMO_NODE_IDS.materialReject,
+      property: "roughness",
+      applied: false,
+      error: DEMO_MATERIAL_REJECT_ERROR,
+    });
+  });
+
+  it("returns applied: false for a fixture-rejected visibility command", async () => {
+    const source = new SceneProjectionDataSource(false, DEMO_FIXTURE);
+    await source.dispatch({ type: "setVisibility", nodeId: DEMO_NODE_IDS.visibilityReject, visible: false });
+    const snapshot = source.getSnapshot();
+    expect(snapshot.nodes.find((node) => node.id === DEMO_NODE_IDS.visibilityReject)?.visible).toBe(true);
+    expect(snapshot.commandResults.at(-1)).toMatchObject({ property: "visibility", applied: false });
   });
 
   it("continues notifying subscribers when one subscriber throws", async () => {
