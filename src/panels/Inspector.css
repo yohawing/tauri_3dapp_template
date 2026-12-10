@@ -1,4 +1,4 @@
-/* Inspector, design system v2: the panel frame, a pill tab, a raised
+/* Inspector, design system v2: the panel frame, a flush tab strip, a raised
  * selection bar, and empty/error states. Fields and sections are styled by
  * the property module (src/components/property). */
 .inspector-panel {
@@ -15,15 +15,17 @@
   font-size: var(--font-size-body);
 }
 
+/* Tab strip: `ground` with a hairline under it. The tab fills the strip
+ * height and overlaps the hairline, so the active tab's `panel` face runs
+ * straight into the content below; a 1.5px ink line marks it. */
 .inspector-panel__header {
   flex: 0 0 var(--panel-header-height);
   height: var(--panel-header-height);
   display: flex;
-  align-items: center;
-  gap: var(--space-1);
+  align-items: stretch;
   min-width: 0;
-  padding: 0 var(--space-3);
-  background: var(--panel);
+  padding: 0;
+  background: var(--ground);
   border-bottom: 1px solid var(--hairline);
 }
 
@@ -31,28 +33,32 @@
   appearance: none;
   display: inline-flex;
   align-items: center;
-  height: 1.5rem;
   min-width: 0;
-  padding: 0 var(--space-4);
+  margin-bottom: -1px;
+  padding: 0 var(--space-5);
   border: 0;
-  border-radius: var(--radius-control);
-  color: var(--ink-2);
+  border-radius: 0;
+  color: var(--ink-3);
   background: transparent;
   font: 500 var(--font-size-label)/1 var(--font-sans);
   cursor: default;
 }
 
 .inspector-panel__tab:hover:not(.inspector-panel__tab--active) {
-  color: var(--ink);
-  background: var(--layer-1);
+  color: var(--ink-2);
 }
 .inspector-panel__tab--active {
   color: var(--ink);
-  background: var(--layer-2);
+  background: var(--panel);
+  box-shadow: inset 0 -1.5px 0 var(--ink);
 }
+/* Inset ring: the tab is flush with the strip edges. */
 .inspector-panel__tab:focus-visible {
   outline: none;
-  box-shadow: var(--focus-ring);
+  box-shadow: inset 0 0 0 1.5px var(--mint);
+}
+.inspector-panel__tab--active:focus-visible {
+  box-shadow: inset 0 -1.5px 0 var(--ink), inset 0 0 0 1.5px var(--mint);
 }
 
 .inspector-selection {
@@ -105,8 +111,9 @@
   background: var(--panel);
 }
 
+/* Sections run edge to edge; the property module pads the rows. */
 .inspector-properties {
-  padding: var(--space-3);
+  padding: 0;
 }
 
 .inspector-empty,

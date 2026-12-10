@@ -89,27 +89,39 @@
 
 .timeline-editor__body { grid-template-rows: var(--row-height) minmax(0, 1fr); }
 
-/* Tabs: pill tabs on the panel strip, no top line. */
+/* Tabs: flush tabs on a `ground` strip with a hairline under it (the editor
+   draws that border). A tab fills the strip and overlaps the hairline; the
+   active one is ink on `panel` with a 1.5px ink line on its bottom edge in
+   place of the editor's top accent line. The others are ink-3, ink-2 on
+   hover. */
 .timeline-editor__tabs {
-  align-items: center;
-  gap: var(--space-1);
+  align-items: stretch;
+  gap: 0;
   height: var(--panel-header-height);
   flex-basis: var(--panel-header-height);
-  padding: 0 var(--space-3);
+  padding: 0;
+  background: var(--ground);
 }
 
 .timeline-editor__tab {
-  height: 1.5rem;
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-control);
+  margin-bottom: -1px;
+  padding: 0 var(--space-5);
+  border-radius: 0;
+  color: var(--ink-3);
   font-size: var(--font-size-label);
   font-weight: 500;
+  line-height: 1;
 }
 
-.timeline-editor__tab--active {
+.timeline-editor__tab:hover {
+  color: var(--ink-2);
+}
+
+.timeline-editor__tab--active,
+.timeline-editor__tab--active:hover {
   color: var(--ink);
-  background: var(--layer-2);
-  box-shadow: none;
+  background: var(--panel);
+  box-shadow: inset 0 -1.5px 0 var(--ink);
 }
 
 .timeline-editor__toolbar {

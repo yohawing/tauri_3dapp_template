@@ -95,23 +95,24 @@
   /* Group header (tab strip): one panel header tall, label-size text. */
   --dv-tabs-and-actions-container-height: var(--panel-header-height);
   --dv-tabs-and-actions-container-font-size: var(--font-size-label);
-  --dv-tabs-and-actions-container-background-color: var(--panel);
+  --dv-tabs-and-actions-container-background-color: var(--ground);
   --dv-tab-font-size: inherit;
   --dv-tab-margin: 0;
-  --dv-tab-border-radius: var(--radius-control);
+  --dv-tab-border-radius: 0;
   --dv-tab-close-icon-size: var(--icon-sm);
   --dv-tab-divider-color: transparent;
 
-  /* Tabs: the visible tab is ink on layer-2, the others ink-2. Never mint:
-   * static mint is reserved for selection. */
-  --dv-activegroup-visiblepanel-tab-background-color: var(--layer-2);
+  /* Tabs: flush with the `ground` strip. The visible tab is ink on `panel`
+   * (it joins the content below) with an ink underline; the others are
+   * ink-3. Never mint: static mint is reserved for selection. */
+  --dv-activegroup-visiblepanel-tab-background-color: var(--panel);
   --dv-activegroup-hiddenpanel-tab-background-color: transparent;
-  --dv-inactivegroup-visiblepanel-tab-background-color: var(--layer-2);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--panel);
   --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
   --dv-activegroup-visiblepanel-tab-color: var(--ink);
-  --dv-activegroup-hiddenpanel-tab-color: var(--ink-2);
+  --dv-activegroup-hiddenpanel-tab-color: var(--ink-3);
   --dv-inactivegroup-visiblepanel-tab-color: var(--ink);
-  --dv-inactivegroup-hiddenpanel-tab-color: var(--ink-2);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--ink-3);
   --dv-icon-hover-background-color: var(--layer-2);
   --dv-tabs-container-scrollbar-color: var(--layer-3);
   --dv-scrollbar-background-color: var(--layer-3);
@@ -179,36 +180,45 @@
 }
 
 .dockview-theme-t3 .dv-tabs-container {
-  align-items: center;
-  gap: var(--space-1);
-  padding: 0 var(--space-3);
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
 }
 
-/* Tabs: sentence case as written, 24px pills; the active one is ink on
- * layer-2 (from the variables above), with no underline. */
+/* Tabs: sentence case as written, full strip height, flush (no chip, no
+ * radius). The visible tab is ink on `panel` (from the variables above) with
+ * a 1.5px ink line on its bottom edge; the others are ink-3, ink-2 on hover. */
 .dockview-theme-t3 .dv-tab {
   display: flex;
   align-items: center;
-  height: 1.5rem;
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-control);
+  height: 100%;
+  padding: 0 var(--space-5);
+  border-radius: 0;
   font-weight: 500;
+  line-height: 1;
+}
+
+.dockview-theme-t3 .dv-tab.dv-active-tab {
+  box-shadow: inset 0 -1.5px 0 var(--ink);
 }
 
 .dockview-theme-t3 .dv-tab.dv-inactive-tab:hover {
-  color: var(--ink);
-  background-color: var(--layer-1);
+  color: var(--ink-2);
 }
 
 /* dockview draws tab focus as an outline on an ::after box in the divider
- * colour; use the design-system focus ring on the pill instead. */
+ * colour; use an inset mint ring on the flush tab instead. */
 .dockview-theme-t3 .dv-tab:focus-within::after,
 .dockview-theme-t3 .dv-tab:focus::after {
   content: none;
 }
 
 .dockview-theme-t3 .dv-tab:focus-visible {
-  box-shadow: var(--focus-ring);
+  box-shadow: inset 0 0 0 1.5px var(--mint);
+}
+
+.dockview-theme-t3 .dv-tab.dv-active-tab:focus-visible {
+  box-shadow: inset 0 -1.5px 0 var(--ink), inset 0 0 0 1.5px var(--mint);
 }
 
 /* Same as themeAbyss: the drop-target anchor does not animate in from the
@@ -233,15 +243,15 @@
 .dockview-theme-abyss {
   --dv-tabs-and-actions-container-height: var(--panel-header-height);
   --dv-tabs-and-actions-container-font-size: var(--font-size-label);
-  --dv-tabs-and-actions-container-background-color: var(--panel);
-  --dv-activegroup-visiblepanel-tab-background-color: var(--layer-2);
+  --dv-tabs-and-actions-container-background-color: var(--ground);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--panel);
   --dv-activegroup-hiddenpanel-tab-background-color: transparent;
-  --dv-inactivegroup-visiblepanel-tab-background-color: var(--layer-2);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--panel);
   --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
   --dv-activegroup-visiblepanel-tab-color: var(--ink);
-  --dv-activegroup-hiddenpanel-tab-color: var(--ink-2);
+  --dv-activegroup-hiddenpanel-tab-color: var(--ink-3);
   --dv-inactivegroup-visiblepanel-tab-color: var(--ink);
-  --dv-inactivegroup-hiddenpanel-tab-color: var(--ink-2);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--ink-3);
   --dv-tab-divider-color: transparent;
   --dv-icon-hover-background-color: var(--layer-2);
   --dv-tabs-container-scrollbar-color: var(--layer-3);
@@ -253,23 +263,27 @@
 }
 
 .dockview-theme-abyss .dv-tabs-container {
-  align-items: center;
-  gap: var(--space-1);
-  padding: 0 var(--space-3);
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
 }
 
 .dockview-theme-abyss .dv-tab {
   display: flex;
   align-items: center;
-  height: 1.5rem;
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-control);
+  height: 100%;
+  padding: 0 var(--space-5);
+  border-radius: 0;
   font-weight: 500;
+  line-height: 1;
+}
+
+.dockview-theme-abyss .dv-tab.dv-active-tab {
+  box-shadow: inset 0 -1.5px 0 var(--ink);
 }
 
 .dockview-theme-abyss .dv-tab.dv-inactive-tab:hover {
-  color: var(--ink);
-  background-color: var(--layer-1);
+  color: var(--ink-2);
 }
 
 .dockview-theme-abyss .dv-tab:focus-within::after,
@@ -278,7 +292,11 @@
 }
 
 .dockview-theme-abyss .dv-tab:focus-visible {
-  box-shadow: var(--focus-ring);
+  box-shadow: inset 0 0 0 1.5px var(--mint);
+}
+
+.dockview-theme-abyss .dv-tab.dv-active-tab:focus-visible {
+  box-shadow: inset 0 -1.5px 0 var(--ink), inset 0 0 0 1.5px var(--mint);
 }
 
 .dockview-theme-abyss .dv-tab .dv-default-tab .dv-default-tab-action {
