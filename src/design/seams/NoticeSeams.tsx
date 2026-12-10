@@ -108,7 +108,7 @@ export function NoticeSeams() {
       <section className="notice-seams__section">
         <h3 className="notice-seams__title">ErrorBlock</h3>
         <p className="notice-seams__note">
-          The error hue marks the edge, glyph and title only. The raw text is a collapsible mono block that
+          The error hue marks the glyph and title only, with no edge bar. The raw text is a collapsible mono block that
           scrolls past 12rem; Copy is left out where the clipboard API is unavailable.
         </p>
         <div className="notice-seams__grid">

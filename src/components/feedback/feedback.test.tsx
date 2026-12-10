@@ -231,13 +231,13 @@ describe("ErrorBlock", () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it("uses the error hue on the edge, glyph and title only", () => {
+  it("uses the error hue on the glyph and title only, with no edge bar", () => {
     const text = css("ErrorBlock.css");
     expect(text).toMatch(/\.error-block\s*\{[^}]*background:\s*var\(--layer-1\)/);
-    expect(text).toMatch(/\.error-block\s*\{[^}]*border-left:\s*2px solid var\(--error\)/);
+    expect(text).not.toMatch(/border(-left)?:[^;]*var\(--error\)/);
     expect(text).toMatch(/\.error-block__pre\s*\{[^}]*max-height:[^;]+;[^}]*overflow:\s*auto/);
     expect(text).not.toMatch(/-wash\)/);
-    expect(text.match(/var\(--error\)/g)).toHaveLength(3);
+    expect(text.match(/var\(--error\)/g)).toHaveLength(2);
   });
 });
 
