@@ -1,3 +1,4 @@
+mod asset_dir;
 mod camera;
 #[cfg(target_os = "macos")]
 mod macos_view;
@@ -732,7 +733,9 @@ pub fn run() {
             scene_file::new_scene_file,
             scene_file::open_scene_file,
             scene_file::import_scene_asset,
-            scene_file::save_scene_file
+            scene_file::save_scene_file,
+            asset_dir::list_asset_dir,
+            asset_dir::reveal_asset_path
         ])
         .setup(|app| {
             let window = app.get_webview_window("main").ok_or_else(|| {
