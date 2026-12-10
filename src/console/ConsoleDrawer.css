@@ -27,6 +27,10 @@
   min-height: 0;
   max-height: none;
   border-top: 0;
+  /* The 1100 above lifts the floating drawer over the shell. Docked in the
+     bottom panel it must stay under dockview's group sash (z 99), as the
+     Timeline view does, or the sash stops working over the Console view. */
+  z-index: auto;
 }
 
 .console-drawer__resize-handle {
@@ -64,64 +68,6 @@
   min-height: calc(var(--panel-header-height) + var(--toolbar-height));
   background: var(--panel);
   border-bottom: 1px solid var(--hairline);
-}
-
-/* PanelTabs: a `ground` strip with a hairline under it (an inset shadow, so
-   tabs fill the full height and the active `panel` face covers it and joins
-   the controls row below); a 1.5px ink line marks the active tab. */
-.console-drawer__tabs {
-  display: flex;
-  align-items: stretch;
-  height: var(--panel-header-height);
-  flex: 0 0 var(--panel-header-height);
-  padding: 0;
-  background: var(--ground);
-  box-shadow: inset 0 -1px 0 var(--hairline);
-}
-
-.console-drawer__tab {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 0 var(--space-5);
-  border: 0;
-  border-radius: 0;
-  color: var(--ink-3);
-  background: transparent;
-  font-size: var(--font-size-label);
-  font-weight: 500;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.console-drawer__tab:hover {
-  color: var(--ink-2);
-}
-
-.console-drawer__tab--active,
-.console-drawer__tab--active:hover {
-  color: var(--ink);
-  background: var(--panel);
-  box-shadow: inset 0 -1.5px 0 var(--ink);
-}
-
-.console-drawer__tab:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 1px var(--focus-color);
-}
-
-.console-drawer__tab--active:focus-visible {
-  box-shadow: inset 0 -1.5px 0 var(--ink), inset 0 0 0 1px var(--focus-color);
-}
-
-.console-drawer__count {
-  align-self: center;
-  min-width: 1.125rem;
-  color: var(--ink-3);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-caption);
-  text-align: center;
 }
 
 .console-drawer__controls {

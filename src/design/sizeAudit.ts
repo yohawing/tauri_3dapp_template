@@ -72,9 +72,8 @@ const STRIPS = [
   ".asset-browser__toolbar",
   ".asset-browser__columns",
   ".asset-browser__footer",
-  ".console-drawer__tabs",
+  ".bottom-panel-tabs",
   ".console-drawer__controls",
-  ".timeline-editor__tabs",
   ".timeline-editor__toolbar",
   ".dv-tabs-and-actions-container",
   ".viewport-host__rail",
@@ -86,8 +85,7 @@ const STRIPS = [
 const TABS = [
   ".outliner-panel__tab",
   ".inspector-panel__tab",
-  ".console-drawer__tab",
-  ".timeline-editor__tab",
+  ".bottom-panel-tabs__tab",
   ".dv-tab",
 ];
 

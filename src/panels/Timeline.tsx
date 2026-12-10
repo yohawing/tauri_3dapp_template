@@ -16,6 +16,7 @@ import { createLocalPlaybackController } from "@yohawing/timeline-editor/core";
 import "@yohawing/timeline-editor/styles.css";
 import { Icon } from "../components/icons";
 import { Tooltip } from "../components/primitives";
+import { BottomPanelTabs } from "../console/BottomPanelTabs";
 import { boundedDiagnosticText, safeDiagnosticText } from "../console/contracts";
 import { messagesFor, useT } from "../i18n";
 import { createSelfTestTimerBag } from "../selfTestTimers";
@@ -728,6 +729,7 @@ export function Timeline({
       <span className="timeline-host__status" role="status" aria-live="polite" aria-atomic="true">
         {playbackStatus}
       </span>
+      <BottomPanelTabs active="timeline" />
       <TimelineEditor
         dataSource={dataSource}
         playbackController={playbackController}
@@ -749,12 +751,13 @@ export function Timeline({
         // its playback-target highlight.
         selectedRowIds={bindsSceneNodes ? selectedRowIds : undefined}
         onSelectRow={bindsSceneNodes ? onSelectRow : undefined}
-        // Dockview hides every group header (App.tsx onDidAddGroup), so the
-        // editor's title tab (inline at the start of its toolbar) is the
-        // panel's only title. Phase 3 moves the title to native dock tabs and
-        // turns this off. Canvas colours and fonts need no locale key: the
-        // editor repaints when `lang` on <html> or a stylesheet changes.
-        showTitle
+        // The editor's own title would sit inline at the start of its
+        // toolbar, sharing the row with the transport. The bottom panel's
+        // tab strip above (BottomPanelTabs) is the panel's title instead, so
+        // the tabs keep their own row in both the Timeline and Console views.
+        // Canvas colours and fonts need no locale key: the editor repaints
+        // when `lang` on <html> or a stylesheet changes.
+        showTitle={false}
       />
     </section>
   );

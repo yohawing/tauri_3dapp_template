@@ -11,10 +11,10 @@ import {
   formatConsoleEntries,
 } from "./state";
 import { boundSearchQuery, normalizeSearchQuery } from "../searchQuery";
-import { focusLazyPanelHost } from "../components/LazyPanelBoundary";
 import { Icon } from "../components/icons";
 import { Tooltip } from "../components/primitives";
 import { useT } from "../i18n";
+import { BottomPanelTabs } from "./BottomPanelTabs";
 import { consoleMessages } from "../i18n/messages/console";
 
 type ConsoleMessages = typeof consoleMessages.en;
@@ -290,25 +290,7 @@ export function ConsoleDrawer(props: ConsoleDrawerProps) {
         onKeyDown={handleResizeKeyDown}
       />
       <header className="console-drawer__header">
-        <div className="console-drawer__tabs" role="group" aria-label={t.bottomPanel}>
-          <button
-            className="console-drawer__tab"
-            type="button"
-            aria-pressed="false"
-            onClick={(event) => {
-              focusLazyPanelHost(event.currentTarget);
-              window.dispatchEvent(new CustomEvent("tauri3d:console-toggle", { detail: { open: false } }));
-            }}
-          >
-            {t.timeline}
-          </button>
-          <button className="console-drawer__tab console-drawer__tab--active" type="button" aria-pressed="true">
-            {t.console}
-          </button>
-          <span className="console-drawer__count" aria-label={t.entries(state.entries.length)}>
-            {state.entries.length}
-          </span>
-        </div>
+        <BottomPanelTabs active="console" count={state.entries.length} />
         <div className="console-drawer__controls">
           <div className="console-drawer__filter" role="group" aria-label={t.levelFilter}>
             {CONSOLE_FILTERS.map((filter) => (
