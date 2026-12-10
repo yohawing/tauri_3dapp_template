@@ -137,13 +137,20 @@ function RowLabel({ id, children }: { id: string; children: ReactNode }) {
   );
 }
 
-const FOCUSABLE = "input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex='-1'])";
+const FOCUSABLE = ["input", "button", "select", "[tabindex]"]
+  .map((selector) => `${selector}:not([disabled]):not([tabindex='-1'])`)
+  .join(", ");
 
-/** After a reset the arrow disappears, so focus moves to the row's control. */
+/**
+ * After a reset the arrow disappears, so focus moves to the row's control:
+ * its first tab stop (for a segmented control, the now-checked segment), so
+ * looked up once React has rendered the default.
+ */
 function focusRowControl(event: MouseEvent<HTMLElement>) {
   const cell = event.currentTarget.closest("[data-field-row]")?.querySelector("[data-field-value]");
-  const control = cell?.querySelector<HTMLElement>(FOCUSABLE);
-  control?.focus();
+  if (!cell) return;
+  // Committed synchronously for a discrete event, so the DOM shows the default by now.
+  queueMicrotask(() => cell.querySelector<HTMLElement>(FOCUSABLE)?.focus());
 }
 
 /** The reset arrow after the label text: an icon-only ghost button, shown only while the value is not the default. */

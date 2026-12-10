@@ -136,6 +136,29 @@ describe("reset to default on every form surface", () => {
     await roundTrip(popup, "Enabled", () => lighting.shadowsEnabled, true, "Reset Enabled to default");
   });
 
+  it("viewport popover (camera): FOV 60, reset lands focus on the checked 45 degree segment", async () => {
+    let fov = DEFAULT_SETTINGS.viewport.fov;
+    function Host() {
+      const [value, setValue] = useState(fov);
+      fov = value;
+      return <ViewportHost mode="native" fov={value} onCameraSettingsChange={(patch) => patch.fov !== undefined && setValue(patch.fov)} />;
+    }
+    await render(<Host />);
+    const trigger = [...document.querySelectorAll<HTMLElement>("[aria-label]")].find((element) =>
+      element.getAttribute("aria-label")!.startsWith("Camera settings: "),
+    );
+    await click(trigger!);
+    const popup = () => document.querySelector('[aria-label="Camera settings"][data-viewport-ui]')!;
+    const segment = (text: string) => [...rowOf(popup(), "FOV").querySelectorAll<HTMLElement>("[role='radio']")].find((radio) => radio.textContent === text)!;
+    await click(segment("60°"));
+    expect(fov).toBe(60);
+    await click(arrowOf(rowOf(popup(), "FOV"))!);
+    expect(fov).toBe(DEFAULT_SETTINGS.viewport.fov);
+    expect(arrowOf(rowOf(popup(), "FOV"))).toBeNull();
+    expect(document.activeElement).toBe(segment("45°"));
+    expect(audit(popup())).toEqual([]);
+  });
+
   it("viewport popover (display, ja): grid off, then reset", async () => {
     let showGrid = DEFAULT_SETTINGS.viewport.showGrid;
     function Host() {

@@ -22,7 +22,7 @@
 }
 
 /* A disabled row dims its label with its control. */
-.property-row[data-disabled] > .property-row__label,
+.property-row[data-disabled] .property-row__label,
 .property-row[data-disabled] > .property-row__text {
   opacity: 0.55;
 }
