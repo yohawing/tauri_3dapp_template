@@ -27,6 +27,18 @@ import {
 
 export type SceneCommandDispatch = (command: SceneCommand) => void;
 
+/**
+ * Per inspector group, the sequence of the latest refused command (from the
+ * projection's `commandResults`). A new value drops that group's held edits
+ * at once, so a refused edit snaps back without waiting for the buffer's
+ * quiet-period release.
+ */
+export interface SceneNodeRejections {
+  transform?: number;
+  light?: number;
+  material?: number;
+}
+
 type InspectorText = (typeof inspectorMessages)["en"];
 type Vector3 = [number, number, number];
 type Rgba = [number, number, number, number];
@@ -85,6 +97,7 @@ export function sceneNodeGroups(
   t: InspectorText,
   dispatch: SceneCommandDispatch,
   materialError?: string,
+  rejections: SceneNodeRejections = {},
 ): PropertyGroup[] {
   const nodeId = selected.id;
   const current = selected.transform;
@@ -98,6 +111,7 @@ export function sceneNodeGroups(
     {
       id: "transform",
       title: t.transform,
+      rejectedSequence: rejections.transform,
       fields: [
         {
           kind: "vector3",
@@ -192,7 +206,7 @@ export function sceneNodeGroups(
         onChange: (castsShadows) => dispatch({ type: "setLightCastsShadows", nodeId, castsShadows }),
       },
     );
-    groups.push({ id: "light", title: t.light, fields });
+    groups.push({ id: "light", title: t.light, rejectedSequence: rejections.light, fields });
   }
 
   const material = selected.material;
@@ -204,6 +218,7 @@ export function sceneNodeGroups(
       id: "material",
       title: t.material,
       error: materialError,
+      rejectedSequence: rejections.material,
       fields: [
         {
           kind: "color",
@@ -246,6 +261,8 @@ export interface SceneNodeInspectorProps {
   selected: SelectedSceneNode;
   /** Latest refused material command, shown on the Material section. */
   materialError?: string;
+  /** Latest refused command per group; a change snaps that group's fields back at once. */
+  rejections?: SceneNodeRejections;
   /** Where edits go. The host owns the transport (Tauri IPC, fixture, etc). */
   onCommand: SceneCommandDispatch;
 }
@@ -256,13 +273,19 @@ export interface SceneNodeInspectorProps {
  * each field's edit buffer keeps the user's value on screen until the
  * projection catches up. Key it on the node id so buffers reset per selection.
  */
-export function SceneNodeInspector({ selected, materialError, onCommand }: SceneNodeInspectorProps) {
+export function SceneNodeInspector({ selected, materialError, rejections, onCommand }: SceneNodeInspectorProps) {
   const t = useT("inspector");
   const onCommandRef = useRef(onCommand);
   onCommandRef.current = onCommand;
+  const { transform: transformRejection, light: lightRejection, material: materialRejection } = rejections ?? {};
   const groups = useMemo(
-    () => sceneNodeGroups(selected, t, (command) => onCommandRef.current(command), materialError),
-    [selected, t, materialError],
+    () =>
+      sceneNodeGroups(selected, t, (command) => onCommandRef.current(command), materialError, {
+        transform: transformRejection,
+        light: lightRejection,
+        material: materialRejection,
+      }),
+    [selected, t, materialError, transformRejection, lightRejection, materialRejection],
   );
   return (
     <SchemaPropertyPanel

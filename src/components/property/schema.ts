@@ -49,6 +49,12 @@ export interface PropertyGroup<F extends PropertyFieldBase = PropertyField> {
   title: string;
   defaultOpen?: boolean;
   error?: string;
+  /**
+   * The host's latest refused command for this group (any value that changes
+   * per refusal, e.g. its command sequence). A change drops the fields' held
+   * edits at once, so a refused value is never shown past the refusal.
+   */
+  rejectedSequence?: number;
   fields: F[];
 }
 

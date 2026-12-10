@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 /*
  * Edit buffer: the inspector's values come from a projection that polls every
@@ -6,8 +6,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
  * would jump back to a stale poll between ticks. The buffer holds the user's
  * last edit and shows it instead, then lets go once the external value has
  * caught up (equal to the edit) or the edit has gone quiet for `releaseMs`,
- * whichever comes first. A rejected or clamped edit therefore snaps to the
- * external value after the timeout.
+ * whichever comes first. A clamped edit therefore snaps to the external
+ * value after the timeout. A rejected one snaps at once when the host says
+ * so through `EditRejectionMarker` (see below).
  */
 
 export interface EditBufferOptions<T> {
@@ -92,6 +93,16 @@ export class EditBuffer<T> {
   }
 }
 
+/**
+ * A marker the host bumps whenever it learns that a command from the fields
+ * below was refused (SchemaPropertyPanel provides one per group from
+ * `PropertyGroup.rejectedSequence`). A change releases every held edit under
+ * it, so a refused value snaps back to the external one immediately instead
+ * of after `releaseMs`: the external value never changes on a refusal, so
+ * `sync` alone cannot notice. `undefined` means no host reports refusals.
+ */
+export const EditRejectionMarker = createContext<number | undefined>(undefined);
+
 export interface EditBufferHandle<T> {
   /** The value to show: the held edit while editing, otherwise `external`. */
   value: T;
@@ -122,6 +133,18 @@ export function useEditBuffer<T>(
   useEffect(() => {
     buffer.sync(external);
   }, [buffer, external]);
+
+  // Release on a change of the marker only, not on mount: a refusal reported
+  // before this field existed is not about its edits. Done while rendering
+  // (React's "adjust state when a prop changes" pattern), not in an effect,
+  // so the render that carries the refusal already shows the external value
+  // and the refused one is never painted. Releasing twice is a no-op.
+  const rejection = useContext(EditRejectionMarker);
+  const [seenRejection, setSeenRejection] = useState(rejection);
+  if (!Object.is(seenRejection, rejection)) {
+    setSeenRejection(rejection);
+    buffer.release();
+  }
 
   useEffect(() => () => buffer.dispose(), [buffer]);
 

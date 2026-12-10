@@ -184,6 +184,64 @@ describe("SchemaPropertyPanel", () => {
     await act(async () => vi.advanceTimersByTime(1000));
     expect(input.value).toBe("1.000");
   });
+
+  function roughnessGroups(onRoughness: (value: number) => void, rejectedSequence?: number): PropertyGroup[] {
+    return [{
+      id: "material",
+      title: "Material",
+      rejectedSequence,
+      fields: [{
+        kind: "scalar",
+        key: "roughness",
+        label: "Roughness",
+        value: 0.4,
+        reset: { default: 0.5 },
+        min: 0,
+        max: 1,
+        step: 0.01,
+        onChange: onRoughness,
+      }],
+    }];
+  }
+
+  it("drops a held edit at once when the host reports the group's command rejected", async () => {
+    vi.useFakeTimers();
+    const onRoughness = vi.fn();
+    await render(<SchemaPropertyPanel groups={roughnessGroups(onRoughness, 3)} />);
+    const slider = container.querySelector<HTMLElement>('[role="slider"]')!;
+    await act(async () => {
+      slider.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    const input = slider.querySelector("input")!;
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setValue.call(input, "0.9");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => input.blur());
+    expect(onRoughness).toHaveBeenCalledWith(0.9);
+    expect(slider.textContent).toBe("0.90");
+
+    // The host refuses: the value stays 0.4 and only the group's rejection
+    // marker moves. No timer is advanced.
+    await render(<SchemaPropertyPanel groups={roughnessGroups(onRoughness, 4)} />);
+    expect(slider.textContent).toBe("0.40");
+    expect(slider.getAttribute("aria-valuenow")).toBe("0.4");
+  });
+
+  it("keeps a held edit while the rejection marker stays put", async () => {
+    vi.useFakeTimers();
+    const onRoughness = vi.fn();
+    await render(<SchemaPropertyPanel groups={roughnessGroups(onRoughness, 3)} />);
+    const slider = container.querySelector<HTMLElement>('[role="slider"]')!;
+    await act(async () => {
+      slider.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    expect(onRoughness).toHaveBeenCalledWith(0.41);
+    expect(slider.textContent).toBe("0.41");
+    await render(<SchemaPropertyPanel groups={roughnessGroups(onRoughness, 3)} />);
+    expect(slider.textContent).toBe("0.41");
+  });
 });
 
 describe("useEditBuffer (hook)", () => {

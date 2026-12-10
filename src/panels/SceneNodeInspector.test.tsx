@@ -97,6 +97,14 @@ describe("sceneNodeGroups", () => {
     ]);
   });
 
+  it("hands each group its latest refused sequence so held edits snap back on refusal", () => {
+    const groups = sceneNodeGroups(CUBE, en, vi.fn(), undefined, { transform: 7, material: 9 });
+    expect(groups.map((group) => [group.id, group.rejectedSequence])).toEqual([
+      ["transform", 7],
+      ["material", 9],
+    ]);
+  });
+
   it("maps a light's type, colour, intensity, direction and toggles; a locked transform is read-only", () => {
     const groups = sceneNodeGroups(SUN, en, vi.fn());
     expect(groups.map((group) => group.id)).toEqual(["transform", "light"]);

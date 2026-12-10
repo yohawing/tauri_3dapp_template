@@ -17,7 +17,7 @@ import type {
   PropertyFieldRenderers,
   PropertyGroup,
 } from "./schema";
-import { editValuesEqual, useEditBuffer } from "./useEditBuffer";
+import { EditRejectionMarker, editValuesEqual, useEditBuffer } from "./useEditBuffer";
 
 type FieldOf<K extends PropertyField["kind"]> = Extract<PropertyField, { kind: K }>;
 type Vector3 = [number, number, number];
@@ -216,7 +216,9 @@ export function SchemaPropertyPanel<X extends PropertyFieldBase = never>({
     <PropertyPanel className={className} aria-label={ariaLabel}>
       {groups.map((group) => (
         <PropertySection key={group.id} title={group.title} defaultOpen={group.defaultOpen} error={group.error}>
-          {group.fields.map(renderField)}
+          <EditRejectionMarker.Provider value={group.rejectedSequence}>
+            {group.fields.map(renderField)}
+          </EditRejectionMarker.Provider>
         </PropertySection>
       ))}
     </PropertyPanel>
