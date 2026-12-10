@@ -5,7 +5,7 @@
    label column is a fixed width so every popover lines up the same way. */
 .form-surface--popover {
   --property-inset: 0;
-  --property-label-width: 5rem;
+  --property-label-width: 6rem; /* fits トーンマップ + the 18px reset arrow; 5rem truncated it */
 }
 
 .form-surface--popover .property-section + .property-section {
