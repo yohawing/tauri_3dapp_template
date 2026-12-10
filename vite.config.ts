@@ -3,6 +3,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import devtoolsJson from "vite-plugin-devtools-json";
 import { configDefaults } from "vitest/config";
+import { hostname } from "node:os";
 
 const host = process.env.TAURI_DEV_HOST;
 
@@ -28,6 +29,10 @@ export default defineConfig(async () => ({
     port: 1421,
     strictPort: true,
     host: host || false,
+    // Reached over Tailscale (`tailscale serve --http=1412 http://[::1]:1421`):
+    // allow MagicDNS names, both the full *.ts.net one and this machine's
+    // short hostname. Vite rejects any other Host header.
+    allowedHosts: [".ts.net", hostname().toLowerCase()],
     hmr: host
       ? {
           protocol: "ws",
