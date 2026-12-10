@@ -179,6 +179,75 @@ describe("AssetBrowserView", () => {
   });
 });
 
+describe("asset folder choice", () => {
+  function renderBrowser(source: AssetDataSource | null, onChooseRoot?: () => void) {
+    act(() => {
+      root.render(
+        <I18nProvider locale="en">
+          <AssetBrowserView source={source} onChooseRoot={onChooseRoot} />
+        </I18nProvider>,
+      );
+    });
+  }
+  const changeButton = () => container.querySelector<HTMLButtonElement>("button[aria-label='Change asset folder…']");
+  const chooseButton = () =>
+    Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find((button) => button.textContent === "Choose folder…");
+
+  it("offers Choose folder… with an explanation when no folder is set", () => {
+    let chosen = 0;
+    renderBrowser(null, () => { chosen += 1; });
+    expect(container.querySelector(".asset-browser__message")?.textContent).toBe("No asset folder yet");
+    expect(container.querySelector(".asset-browser__hint")?.textContent).toMatch(/^Choose a folder on disk/);
+    act(() => chooseButton()!.click());
+    expect(chosen).toBe(1);
+  });
+
+  it("keeps the fixture without folder controls", async () => {
+    renderBrowser(createFixtureAssetSource(undefined, 0));
+    await settle();
+    expect(changeButton()).toBeNull();
+    expect(chooseButton()).toBeUndefined();
+    renderBrowser(null);
+    expect(container.querySelector(".asset-browser__hint")).toBeNull();
+    expect(chooseButton()).toBeUndefined();
+  });
+
+  it("puts Change asset folder… last in the toolbar", async () => {
+    let chosen = 0;
+    renderBrowser(createFixtureAssetSource(undefined, 0), () => { chosen += 1; });
+    await settle();
+    const toolbar = container.querySelector(".asset-browser__toolbar")!;
+    const toolbarButtons = Array.from(toolbar.querySelectorAll("button"));
+    expect(toolbarButtons.at(-1)).toBe(changeButton());
+    expect(changeButton()!.querySelector("[data-icon='folder-open']")).not.toBeNull();
+    act(() => changeButton()!.click());
+    expect(chosen).toBe(1);
+  });
+
+  it("offers Choose folder… only when the root itself cannot be read", async () => {
+    const failing: AssetDataSource = {
+      rootLabel: "Gone",
+      list: (path) => (path === "" ? Promise.reject(new Error("the folder does not exist")) : Promise.resolve([])),
+    };
+    renderBrowser(failing, () => undefined);
+    await settle();
+    expect(container.querySelector("[role='alert']")?.textContent).toBe("Could not read this folder: the folder does not exist");
+    expect(chooseButton()).toBeDefined();
+
+    // A failing subfolder of a readable root keeps the plain error. Fresh
+    // mount, as the Outliner keys the view by root.
+    act(() => root.unmount());
+    root = createRoot(container);
+    renderBrowser(createFixtureAssetSource(undefined, 0), () => undefined);
+    await settle();
+    const share = Array.from(container.querySelectorAll<HTMLElement>("[role='option']")).find((item) => item.textContent === "Network Share")!;
+    act(() => share.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
+    await settle();
+    expect(container.querySelector("[role='alert']")).not.toBeNull();
+    expect(chooseButton()).toBeUndefined();
+  });
+});
+
 describe("asset browser helpers", () => {
   it("formats sizes in binary units", () => {
     expect(formatAssetSize(900, "en")).toBe("900 B");

@@ -413,7 +413,7 @@ function FolderTree({
 /* ---------- The browser ---------- */
 
 export interface AssetBrowserViewProps {
-  /** Null: no folder configured (the Tauri app until the read_dir adapter). */
+  /** Null: no folder configured (the Tauri app before a folder is chosen). */
   source: AssetDataSource | null;
   /** Navigation, view mode and sort; controlled when given. */
   state?: AssetBrowserState;
@@ -424,6 +424,10 @@ export interface AssetBrowserViewProps {
   onImport?: (nativePath: string) => void;
   /** Shows a native path in the OS file manager. Omit to disable Reveal. */
   onReveal?: (nativePath: string) => void;
+  /** Asks for a different root folder. Given, the no-folder and unreadable
+   * root states offer "Choose folder…" and the toolbar gets a change-folder
+   * button; the browser fixture has no folder to change, so it omits this. */
+  onChooseRoot?: () => void;
 }
 
 const SORT_KEYS: readonly AssetSortKey[] = ["name", "kind", "size", "modified"];
@@ -435,6 +439,7 @@ export function AssetBrowserView({
   uiScale = 1,
   onImport,
   onReveal,
+  onChooseRoot,
 }: AssetBrowserViewProps) {
   const t = useT("assets");
   const locale = useLocale();
@@ -654,10 +659,22 @@ export function AssetBrowserView({
     if (!selectedSet.has(entry.path)) dispatch({ type: "click", path: entry.path, items: itemPaths, mode: "replace" });
   };
 
+  const chooseFolderButton = onChooseRoot && (
+    <button type="button" className="asset-browser__action" onClick={onChooseRoot}>
+      {t.chooseFolder}
+    </button>
+  );
+
   if (!source) {
     return (
       <div className="asset-browser asset-browser--unset" ref={rootRef}>
         <p className="asset-browser__message">{t.noSource}</p>
+        {chooseFolderButton && (
+          <>
+            <p className="asset-browser__hint">{t.noSourceHint}</p>
+            <div className="asset-browser__actions">{chooseFolderButton}</div>
+          </>
+        )}
       </div>
     );
   }
@@ -693,6 +710,8 @@ export function AssetBrowserView({
   else if (listing.status === "error") message = t.loadFailed(listing.message);
   else if (listing.entries.length === 0) message = t.emptyFolder;
   else if (items.length === 0) message = t.noMatches(query.trim());
+  // The root itself cannot be read (deleted, unplugged): offer another one.
+  const rootUnreadable = listing?.status === "error" && listings.get("")?.status === "error";
 
   const headerCell = (key: AssetColumn | "name") => {
     const active = sort.key === key;
@@ -747,6 +766,11 @@ export function AssetBrowserView({
             </ToolButton>
           )}
         />
+        {onChooseRoot && (
+          <ToolButton tooltip={t.changeFolder} aria-label={t.changeFolder} onClick={onChooseRoot}>
+            <Icon name="folder-open" size={14} />
+          </ToolButton>
+        )}
       </div>
       <label className="outliner-panel__search">
         <span className="sr-only">{t.searchFolder}</span>
@@ -793,7 +817,12 @@ export function AssetBrowserView({
               }}
             >
               {message !== null ? (
-                <p className="asset-browser__message" role={listing?.status === "error" ? "alert" : undefined}>{message}</p>
+                <>
+                  <p className="asset-browser__message" role={listing?.status === "error" ? "alert" : undefined}>{message}</p>
+                  {rootUnreadable && chooseFolderButton && (
+                    <div className="asset-browser__actions">{chooseFolderButton}</div>
+                  )}
+                </>
               ) : items.map((entry, index) => {
                 const selected = selectedSet.has(entry.path);
                 const className = [
