@@ -21,6 +21,16 @@
   outline: none;
 }
 
+/* The tree (react-window's scroll element) scrolls vertically only. Rows
+ * stay at its width: the Row hook drops react-arborist's
+ * `min-width: max-content` and the label ellipsizes, so nothing overflows
+ * sideways and a focused row can never scroll the tree horizontally.
+ * react-window writes an inline `overflow: auto` on this element, so the
+ * horizontal clamp needs !important to apply at all. */
+.t3-arborist {
+  overflow-x: hidden !important;
+}
+
 /* Row wrapper: no browser outline. Keyboard focus is an inner ring on the
  * row content, and only on :focus-visible (a click never shows it). */
 .t3-arborist-row,

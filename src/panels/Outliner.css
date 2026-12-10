@@ -159,6 +159,7 @@
   height: var(--row-height);
   min-width: 0;
   margin: 0 var(--space-2);
+  overflow: hidden;
   border-radius: var(--radius-sm);
   color: var(--ink);
   font-size: var(--font-size-body);
@@ -211,6 +212,7 @@
 }
 
 .outliner-row__kind {
+  flex: 0 0 auto;
   color: var(--outliner-kind-color, var(--ink-3));
 }
 
@@ -222,11 +224,13 @@
 }
 
 .outliner-row--selected .outliner-row__kind {
+  flex: 0 0 auto;
   color: var(--ink-2);
 }
 
 .outliner-row--hidden .outliner-row__label,
 .outliner-row--hidden .outliner-row__kind {
+  flex: 0 0 auto;
   color: var(--ink-4);
 }
 

@@ -60,7 +60,10 @@ const kindMeta: Record<SceneNodeKind, { tag: string; icon: IconName }> = {
 // react-arborist positions virtual rows numerically, so this must match the
 // --row-height design token rather than relying on the CSS height alone.
 const OUTLINER_ROW_HEIGHT = 26;
-const OUTLINER_INDENT = 19;
+// Per-level indent: 12px keeps a child's caret clear of its parent's (the
+// caret is 16px) while a depth-9 bone row still shows its name in the
+// default 228px panel (19px left "Head Top" as "He…").
+const OUTLINER_INDENT = 12;
 
 function toTree(
   nodes: SceneNodeSummary[],
@@ -171,9 +174,13 @@ function Row({ node, attrs, innerRef, children }: RowRendererProps<SceneNode>) {
     node.willReceiveDrop ? "t3-arborist-row--drop-target" : "",
     node.isDragging ? "t3-arborist-row--dragging" : "",
   ].filter(Boolean).join(" ");
+  // react-arborist sets `min-width: max-content` on the wrapper so a wide row
+  // grows past the viewport; here the label ellipsizes instead, so the row
+  // stays at the tree's width and the eye column stays pinned at its edge.
   return (
     <div
       {...attrs}
+      style={{ ...attrs.style, minWidth: 0 }}
       ref={innerRef}
       className={className}
       onFocus={(event) => event.stopPropagation()}
