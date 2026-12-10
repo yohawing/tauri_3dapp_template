@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Badge, Banner, ProgressBar, Spinner } from "./index";
+import { Badge, Banner, COPIED_MS, ErrorBlock, ProgressBar, Spinner } from "./index";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -160,5 +160,83 @@ describe("Banner", () => {
     expect(text).toMatch(/\.banner__icon\s*\{[^}]*color:\s*var\(--banner-tone\)/);
     expect(text).not.toMatch(/-wash\)/);
     expect(text).not.toMatch(/--mint/);
+  });
+});
+
+describe("ErrorBlock", () => {
+  const LABELS = { detail: "Details", copy: "Copy", copied: "Copied" };
+  const RAW = "characterize: required slot LeftUpperLeg unmatched\n  at solve (retarget.wasm)";
+
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, "clipboard");
+    vi.useRealTimers();
+  });
+
+  function stubClipboard(writeText = vi.fn().mockResolvedValue(undefined)) {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    return writeText;
+  }
+
+  it("names the group by its title and announces title and message as an alert", async () => {
+    await render(<ErrorBlock title="Retarget failed" message="The source has no hips bone." />);
+    const block = host.querySelector(".error-block")!;
+    expect(block.getAttribute("role")).toBe("group");
+    expect(document.getElementById(block.getAttribute("aria-labelledby")!)?.textContent).toBe("Retarget failed");
+    const alert = block.querySelector("[role=alert]")!;
+    expect(alert.textContent).toBe("Retarget failedThe source has no hips bone.");
+    expect(block.querySelector(".error-block__icon")?.getAttribute("data-icon")).toBe("circle-x");
+    expect(block.querySelector(".disclosure")).toBeNull();
+    expect(block.querySelector(".error-block__actions")).toBeNull();
+  });
+
+  it("collapses the raw detail behind a disclosure and copies it", async () => {
+    const writeText = stubClipboard();
+    await render(<ErrorBlock title="Characterize failed" detail={RAW} labels={LABELS} />);
+    const toggle = host.querySelector<HTMLButtonElement>(".disclosure__summary")!;
+    expect(toggle.textContent).toBe("Details");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    const pre = host.querySelector<HTMLElement>(".error-block__pre")!;
+    expect(pre.textContent).toBe(RAW);
+    expect(pre.closest("[hidden]")).not.toBeNull();
+    await act(async () => toggle.click());
+    expect(pre.closest("[hidden]")).toBeNull();
+
+    vi.useFakeTimers();
+    const copy = host.querySelector<HTMLButtonElement>(".disclosure__actions button")!;
+    expect(copy.textContent).toBe("Copy");
+    await act(async () => copy.click());
+    expect(writeText).toHaveBeenCalledWith(RAW);
+    expect(copy.textContent).toBe("Copied");
+    await act(async () => vi.advanceTimersByTime(COPIED_MS));
+    expect(copy.textContent).toBe("Copy");
+  });
+
+  it("leaves Copy out when the clipboard is unavailable and keeps the label on a refused copy", async () => {
+    await render(<ErrorBlock title="Characterize failed" detail={RAW} labels={LABELS} defaultDetailOpen />);
+    expect(host.querySelector(".disclosure__actions")).toBeNull();
+    expect(host.querySelector(".disclosure__summary")!.getAttribute("aria-expanded")).toBe("true");
+
+    const writeText = stubClipboard(vi.fn().mockRejectedValue(new Error("denied")));
+    await render(<ErrorBlock title="Characterize failed" detail={`${RAW}\n`} labels={LABELS} />);
+    const copy = host.querySelector<HTMLButtonElement>(".disclosure__actions button")!;
+    await act(async () => copy.click());
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(copy.textContent).toBe("Copy");
+  });
+
+  it("renders actions", async () => {
+    const onRetry = vi.fn();
+    await render(<ErrorBlock title="Export failed" actions={<button type="button" onClick={onRetry}>Retry</button>} />);
+    await act(async () => host.querySelector<HTMLButtonElement>(".error-block__actions button")!.click());
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses the error hue on the edge, glyph and title only", () => {
+    const text = css("ErrorBlock.css");
+    expect(text).toMatch(/\.error-block\s*\{[^}]*background:\s*var\(--layer-1\)/);
+    expect(text).toMatch(/\.error-block\s*\{[^}]*box-shadow:\s*inset 2px 0 0 var\(--error\)/);
+    expect(text).toMatch(/\.error-block__pre\s*\{[^}]*max-height:[^;]+;[^}]*overflow:\s*auto/);
+    expect(text).not.toMatch(/-wash\)/);
+    expect(text.match(/var\(--error\)/g)).toHaveLength(3);
   });
 });
