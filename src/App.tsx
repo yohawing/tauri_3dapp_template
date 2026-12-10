@@ -66,6 +66,7 @@ import { LIGHTING_SELF_TEST_BACKGROUND } from "./selfTestFixtures";
 import { buildDefaultLayout, dockPanelTitles, type DockPanelId } from "./shell/layout";
 import { dockTheme } from "./shell/dockTheme";
 import { WindowControls } from "./shell/WindowControls";
+import { SceneAssetImportContext } from "./scene/sceneAssetImport";
 import { useSceneFileController } from "./scene/useSceneFileController";
 import { createSelfTestTimerBag, type SelfTestTimerBag } from "./selfTestTimers";
 import { focusLazyPanelHost, LazyPanelBoundary } from "./components/LazyPanelBoundary";
@@ -435,6 +436,7 @@ function App() {
     newScene: onNewScene,
     openScene: onOpenScene,
     importAsset: onImportAsset,
+    importAssetAtPath: onImportAssetAtPath,
     saveScene: onSaveScene,
     saveSceneAs: onSaveSceneAs,
   } = useSceneFileController({
@@ -1316,6 +1318,7 @@ function App() {
     <I18nProvider locale={locale}>
     <FieldResetTextProvider>
     <UiScaleContext.Provider value={settings.ui.scale}>
+    <SceneAssetImportContext.Provider value={onImportAssetAtPath}>
     <div className="app-shell">
       <MenuBar
         actions={actions}
@@ -1365,6 +1368,7 @@ function App() {
         onClose={() => setSettingsOpen(false)}
       />
     </div>
+    </SceneAssetImportContext.Provider>
     </UiScaleContext.Provider>
     </FieldResetTextProvider>
     </I18nProvider>

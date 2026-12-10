@@ -34,6 +34,8 @@ export interface SceneFileController {
   newScene: () => void;
   openScene: () => void;
   importAsset: () => void;
+  /** Imports the asset at a native path (the asset browser's Import). */
+  importAssetAtPath: (path: string) => void;
   saveScene: () => void;
   saveSceneAs: () => void;
 }
@@ -120,6 +122,12 @@ export function useSceneFileController({
   const importAsset = useCallback(() => {
     void runOperation("Import Asset", true, importSceneAsset);
   }, [runOperation]);
+  const importAssetAtPath = useCallback(
+    (path: string) => {
+      void runOperation("Import Asset", true, () => importSceneAssetAtPath(path));
+    },
+    [runOperation],
+  );
   const saveScene = useCallback(() => {
     void runOperation("Save Scene", false, () => saveSceneFile(status, false));
   }, [runOperation, status]);
@@ -254,5 +262,5 @@ export function useSceneFileController({
     };
   }, [runOperation]);
 
-  return { status, busy, newScene, openScene, importAsset, saveScene, saveSceneAs };
+  return { status, busy, newScene, openScene, importAsset, importAssetAtPath, saveScene, saveSceneAs };
 }

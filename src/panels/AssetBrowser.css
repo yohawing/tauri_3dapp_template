@@ -1,0 +1,444 @@
+/* Asset browser (the Outliner panel's Assets tab). Same surfaces as the
+   Outliner: panel body, a quiet search field (the Outliner's own classes),
+   26px rows inset from the panel edge, hover layer-2 and a neutral layer-3
+   selected band with ink text. No mint anywhere: a selected file is a
+   selection in a list, like a selected scene node. */
+
+.asset-browser {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--panel);
+}
+
+.asset-browser--unset {
+  justify-content: flex-start;
+}
+
+/* ---------- Toolbar: history buttons, breadcrumb, view and sort ---------- */
+
+.asset-browser__toolbar {
+  flex: 0 0 var(--panel-header-height);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 0 var(--space-2);
+  background: var(--panel);
+}
+
+/* Icon ghost button: transparent, ink-3, layer-2 on hover (the Viewport
+   rail's look at the 22px field height). */
+.asset-browser__tool {
+  appearance: none;
+  flex: 0 0 var(--control-height-sm);
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  outline: none;
+  color: var(--ink-3);
+  background: transparent;
+  line-height: 0;
+  cursor: pointer;
+}
+
+.asset-browser__tool:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--layer-2);
+}
+
+.asset-browser__tool[aria-pressed="true"],
+.asset-browser__tool[data-popup-open] {
+  color: var(--ink);
+  background: var(--layer-3);
+}
+
+.asset-browser__tool:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.asset-browser__tool:disabled {
+  color: var(--ink-4);
+  cursor: default;
+}
+
+.asset-browser__view-toggle {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0;
+}
+
+/* ---------- Breadcrumb ---------- */
+
+.asset-breadcrumb {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0 var(--space-2);
+}
+
+.asset-breadcrumb__row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.asset-breadcrumb__item {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* The current folder is the one that gives way: it ellipsizes last. */
+.asset-breadcrumb__row .asset-breadcrumb__item--current {
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+
+.asset-breadcrumb__separator {
+  flex: 0 0 auto;
+  color: var(--ink-4);
+}
+
+.asset-breadcrumb__segment {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  height: var(--control-height-sm);
+  padding: 0 var(--space-2);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-control);
+  outline: none;
+  color: var(--ink-2);
+  background: transparent;
+  font: 400 var(--font-size-label)/1 var(--font-sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.asset-breadcrumb__segment {
+  cursor: pointer;
+}
+
+button.asset-breadcrumb__segment:hover {
+  color: var(--ink);
+  background: var(--layer-2);
+}
+
+button.asset-breadcrumb__segment:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.asset-breadcrumb__segment--current {
+  display: block;
+  line-height: var(--control-height-sm);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* Off-screen copy of every segment, measured to decide the fold. */
+.asset-breadcrumb__measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  width: max-content;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ---------- Body: optional folder tree + contents ---------- */
+
+.asset-browser__body {
+  flex: 1 1 auto;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.asset-browser__tree {
+  flex: 0 0 clamp(9rem, 34%, 14rem);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-2) 0;
+  overflow: hidden;
+  border-right: 1px solid var(--hairline);
+}
+
+.asset-browser__contents {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Column header: the detail columns sit at fixed widths on the right of a
+   shrinking Name column, in rows and header alike. */
+.asset-browser__columns {
+  flex: 0 0 var(--control-height-sm);
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  margin: var(--space-2) var(--space-2) 0;
+  padding: 0 var(--space-3);
+  gap: var(--space-3);
+  /* An inset hairline, not a border, so the strip stays exactly 22px. */
+  box-shadow: inset 0 -1px 0 var(--hairline);
+}
+
+.asset-browser__column-head {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  height: var(--control-height-sm);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  color: var(--ink-3);
+  background: transparent;
+  font: 500 var(--font-size-caption)/1 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.asset-browser__column-head:hover,
+.asset-browser__column-head--active {
+  color: var(--ink-2);
+}
+
+.asset-browser__column-head:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.asset-browser__column-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.asset-browser__sort-mark {
+  flex: 0 0 auto;
+}
+
+.asset-browser__sort-mark--asc {
+  transform: rotate(180deg);
+}
+
+.asset-browser__cell--name {
+  flex: 1 1 auto;
+}
+
+.asset-browser__cell--kind {
+  flex: 0 0 4.5rem;
+}
+
+.asset-browser__cell--size {
+  flex: 0 0 4rem;
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.asset-browser__cell--modified {
+  flex: 0 0 5rem;
+}
+
+/* The listbox: scrolls vertically, never sideways. */
+.asset-browser__items {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-2) 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  outline: none;
+}
+
+.asset-browser__message {
+  margin: 0;
+  padding: var(--space-5) var(--space-4);
+  color: var(--ink-3);
+  font-size: var(--font-size-label);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.asset-browser--unset .asset-browser__message {
+  padding-top: var(--space-6);
+}
+
+/* ---------- List rows ---------- */
+
+.asset-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--row-height);
+  min-width: 0;
+  margin: 0 var(--space-2);
+  padding: 0 var(--space-3);
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-size: var(--font-size-body);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+}
+
+.asset-row:hover {
+  background: var(--layer-2);
+}
+
+.asset-row--selected,
+.asset-row--selected:hover {
+  color: var(--ink);
+  background: var(--layer-3);
+}
+
+/* Keyboard cursor: the 1px neutral ring, only while the list has keyboard focus. */
+.asset-browser__items:focus-visible .is-active {
+  box-shadow: inset 0 0 0 1px var(--focus-color);
+}
+
+.asset-row__name {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.asset-row__icon {
+  flex: 0 0 auto;
+  color: var(--ink-3);
+}
+
+.asset-row--selected .asset-row__icon,
+.asset-row--selected .asset-kind--folder {
+  color: var(--ink-2);
+}
+
+.asset-row__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Detail cells: mono-xs ink-3 (caption size, mono figures). */
+.asset-row__cell {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-3);
+  font: 400 var(--font-size-caption)/1 var(--font-mono);
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.asset-row .asset-browser__cell--kind {
+  font-family: var(--font-sans);
+}
+
+/* Folders read a step brighter than files, as in a file manager. */
+.asset-kind--folder {
+  color: var(--ink-2);
+}
+
+/* ---------- Grid tiles ---------- */
+
+.asset-browser__items--grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+
+.asset-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  cursor: default;
+  user-select: none;
+}
+
+.asset-tile:hover {
+  background: var(--layer-2);
+}
+
+.asset-tile--selected,
+.asset-tile--selected:hover {
+  background: var(--layer-3);
+}
+
+.asset-tile__icon {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: var(--radius-sm);
+  color: var(--ink-3);
+  background: var(--layer-1);
+}
+
+.asset-tile__icon .t3-icon {
+  width: 2rem;
+  height: 2rem;
+}
+
+.asset-tile__icon.asset-kind--folder,
+.asset-tile--selected .asset-tile__icon {
+  color: var(--ink-2);
+}
+
+.asset-tile__label {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--font-size-label);
+  line-height: var(--leading-multiline);
+  text-align: center;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* ---------- Footer status line ---------- */
+
+.asset-browser__footer {
+  flex: 0 0 var(--control-height-sm);
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 var(--space-4);
+  overflow: hidden;
+  border-top: 1px solid var(--hairline);
+  color: var(--ink-3);
+  font: 400 var(--font-size-caption)/1 var(--font-mono);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

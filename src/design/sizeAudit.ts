@@ -69,6 +69,9 @@ const STRIPS = [
   ".inspector-selection",
   ".outliner-panel__header",
   ".outliner-panel__search",
+  ".asset-browser__toolbar",
+  ".asset-browser__columns",
+  ".asset-browser__footer",
   ".console-drawer__tabs",
   ".console-drawer__controls",
   ".timeline-editor__tabs",
@@ -91,6 +94,7 @@ const TABS = [
 /** Rows of lists, trees, menus and property panels. */
 const ROWS = [
   ".outliner-row",
+  ".asset-row",
   ".timeline-editor__row",
   ".timeline-editor__tree-heading",
   ".console-drawer__entry",

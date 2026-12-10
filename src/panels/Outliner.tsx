@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { appAssetDataSource } from "../assetBrowser/adapters/assetDataSource";
+import { useSceneAssetImport } from "../scene/sceneAssetImport";
 import {
   dispatchSceneCommand,
   selectSceneNode,
@@ -10,7 +12,9 @@ import {
   MAX_OUTLINER_QUERY_BYTES,
   normalizeOutlinerQuery,
   type OutlinerOpenState,
+  type OutlinerTab,
 } from "./OutlinerView";
+import { AssetBrowserView, createAssetBrowserState, type AssetBrowserState } from "./AssetBrowserView";
 
 export { MAX_OUTLINER_QUERY_BYTES, normalizeOutlinerQuery };
 
@@ -21,6 +25,10 @@ export { MAX_OUTLINER_QUERY_BYTES, normalizeOutlinerQuery };
 // Scoped to the process/tab lifetime only: a full page reload resets it,
 // same as every other in-memory projection state this panel already reads.
 let sharedOutlinerOpenState: OutlinerOpenState = {};
+// Same lifetime for the selected tab and the asset browser's folder,
+// history, view mode and sort.
+let sharedOutlinerTab: OutlinerTab = "outliner";
+let sharedAssetBrowserState: AssetBrowserState = createAssetBrowserState();
 
 /**
  * Data-wired container: subscribes to the Native scene projection singleton
@@ -32,7 +40,20 @@ export function Outliner({ uiScale = 1 }: { uiScale?: number }) {
   const projection = useSceneProjection();
   const [query, setQuery] = useState("");
   const [openState, setOpenState] = useState<OutlinerOpenState>(sharedOutlinerOpenState);
+  const [activeTab, setActiveTab] = useState<OutlinerTab>(sharedOutlinerTab);
+  const [assetState, setAssetState] = useState<AssetBrowserState>(sharedAssetBrowserState);
+  const importAsset = useSceneAssetImport();
   const visibilityFailureRef = useRef<number | null>(null);
+
+  const handleActiveTabChange = useCallback((next: OutlinerTab) => {
+    sharedOutlinerTab = next;
+    setActiveTab(next);
+  }, []);
+
+  const handleAssetStateChange = useCallback((next: AssetBrowserState) => {
+    sharedAssetBrowserState = next;
+    setAssetState(next);
+  }, []);
 
   const handleOpenStateChange = useCallback((next: OutlinerOpenState) => {
     sharedOutlinerOpenState = next;
@@ -73,6 +94,17 @@ export function Outliner({ uiScale = 1 }: { uiScale?: number }) {
       onToggleVisibility={onToggleVisibility}
       openState={openState}
       onOpenStateChange={handleOpenStateChange}
+      activeTab={activeTab}
+      onActiveTabChange={handleActiveTabChange}
+      assets={(
+        <AssetBrowserView
+          source={appAssetDataSource}
+          state={assetState}
+          onStateChange={handleAssetStateChange}
+          uiScale={uiScale}
+          onImport={importAsset ?? undefined}
+        />
+      )}
     />
   );
 }

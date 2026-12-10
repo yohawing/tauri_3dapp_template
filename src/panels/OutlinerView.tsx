@@ -1,4 +1,15 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import {
   Tree,
   type CursorProps,
@@ -41,6 +52,11 @@ interface SceneNode extends SceneNodeSummary {
   uiHidden?: boolean;
   toggleVisibility?: (node: SceneNodeSummary) => void;
 }
+
+/** The panel's two pages. */
+export type OutlinerTab = "outliner" | "assets";
+
+const OUTLINER_TABS: readonly OutlinerTab[] = ["outliner", "assets"];
 
 export const MAX_OUTLINER_QUERY_BYTES = MAX_SEARCH_QUERY_BYTES;
 export const normalizeOutlinerQuery = normalizeSearchQuery;
@@ -306,6 +322,16 @@ export interface OutlinerViewProps {
    * default) to keep the tree drag-free; the component catalog passes one
    * to show the drag preview, drop cursor and drop-target states. */
   onMove?: (args: { dragIds: string[]; parentId: string | null; index: number }) => void;
+  /**
+   * Content of the Assets tab. Omit to keep that tab disabled (the
+   * presentational default; the catalog renders the tree alone).
+   */
+  assets?: ReactNode;
+  /** Selected tab. Like `openState`, a caller that wants it to survive this
+   * component unmounting (a dockview tab switch) keeps it outside and feeds
+   * it back; omit to let OutlinerView keep it while mounted. */
+  activeTab?: OutlinerTab;
+  onActiveTabChange?: (tab: OutlinerTab) => void;
 }
 
 /**
@@ -326,8 +352,43 @@ export function OutlinerView({
   defaultOpen = false,
   onOpenStateChange,
   onMove,
+  assets,
+  activeTab,
+  onActiveTabChange,
 }: OutlinerViewProps) {
   const t = useT("outliner");
+  const tabIds = useId();
+  const tabButtons = useRef<Partial<Record<OutlinerTab, HTMLButtonElement | null>>>({});
+  const [uncontrolledTab, setUncontrolledTab] = useState<OutlinerTab>("outliner");
+  const assetsAvailable = assets !== undefined;
+  const requestedTab = activeTab ?? uncontrolledTab;
+  // Without a tab strip (a host with its own tabs) or without assets content,
+  // only the tree can show.
+  const tab: OutlinerTab = showTabStrip && assetsAvailable ? requestedTab : "outliner";
+  const chooseTab = useCallback(
+    (next: OutlinerTab) => {
+      if (activeTab === undefined) setUncontrolledTab(next);
+      onActiveTabChange?.(next);
+    },
+    [activeTab, onActiveTabChange],
+  );
+  // Tablist keyboard (WAI-ARIA tabs, automatic activation): arrows move and
+  // select, Home/End jump; a disabled tab is skipped.
+  const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const enabled = OUTLINER_TABS.filter((candidate) => candidate === "outliner" || assetsAvailable);
+    const index = enabled.indexOf(tab);
+    let next: OutlinerTab | undefined;
+    if (event.key === "ArrowRight") next = enabled[(index + 1) % enabled.length];
+    else if (event.key === "ArrowLeft") next = enabled[(index - 1 + enabled.length) % enabled.length];
+    else if (event.key === "Home") next = enabled[0];
+    else if (event.key === "End") next = enabled[enabled.length - 1];
+    if (next === undefined) return;
+    event.preventDefault();
+    chooseTab(next);
+    tabButtons.current[next]?.focus();
+  };
+  const tabId = (which: OutlinerTab) => `${tabIds}-tab-${which}`;
+  const panelId = (which: OutlinerTab) => `${tabIds}-panel-${which}`;
   const { ref: bodyRef, size } = useElementSize<HTMLDivElement>();
   const tree = useMemo(
     () => toTree(nodes, onToggleVisibility, query),
@@ -364,57 +425,103 @@ export function OutlinerView({
     <div className="outliner-panel">
       {showTabStrip && (
         <div className="outliner-panel__header">
-          <button type="button" className="outliner-panel__tab outliner-panel__tab--active">{t.outliner}</button>
-          <button type="button" className="outliner-panel__tab" disabled>{t.assets}</button>
-          <span className="outliner-panel__actions" aria-hidden="true">
-            <Icon name="plus" size={14} />
-            <Icon name="ellipsis" size={14} />
-          </span>
+          <div className="outliner-panel__tabs" role="tablist" aria-label={t.panelTabs} onKeyDown={onTabKeyDown}>
+            {OUTLINER_TABS.map((which) => {
+              const selected = tab === which;
+              const disabled = which === "assets" && !assetsAvailable;
+              return (
+                <button
+                  key={which}
+                  ref={(element) => {
+                    tabButtons.current[which] = element;
+                  }}
+                  type="button"
+                  role="tab"
+                  id={tabId(which)}
+                  aria-selected={selected}
+                  aria-controls={disabled ? undefined : panelId(which)}
+                  tabIndex={selected ? 0 : -1}
+                  disabled={disabled}
+                  className={`outliner-panel__tab${selected ? " outliner-panel__tab--active" : ""}`}
+                  onClick={() => chooseTab(which)}
+                >
+                  {which === "outliner" ? t.outliner : t.assets}
+                </button>
+              );
+            })}
+          </div>
+          {tab === "outliner" && (
+            <span className="outliner-panel__actions" aria-hidden="true">
+              <Icon name="plus" size={14} />
+              <Icon name="ellipsis" size={14} />
+            </span>
+          )}
         </div>
       )}
-      <label className="outliner-panel__search">
-        <span className="sr-only">{t.searchSceneNodes}</span>
-        <Icon name="search" size={14} className="outliner-panel__search-icon" />
-        <input
-          type="search"
-          value={query}
-          placeholder={t.search}
-          aria-label={t.searchSceneNodes}
-          onChange={(event) => onQueryChange(boundSearchQuery(event.currentTarget.value))}
-        />
-      </label>
-      <div className="outliner-panel__body" ref={bodyRef}>
-        {emptyMessage !== null ? (
-          <p className="outliner-panel__empty">{emptyMessage}</p>
-        ) : size && size.width > 0 && size.height > 0 && (
-          <OutlinerNodeLookup.Provider value={nodeLookup}>
-            <OutlinerSelectedNodeId.Provider value={selectedNodeId}>
-              <Tree<SceneNode>
-                data={tree}
-                aria-label={t.sceneNodes}
-                className="t3-arborist"
-                width={size.width}
-                height={size.height}
-                rowHeight={OUTLINER_ROW_HEIGHT * uiScale}
-                indent={OUTLINER_INDENT * uiScale}
-                openByDefault={defaultOpen}
-                initialOpenState={effectiveOpenState}
-                onToggle={handleToggle}
-                disableEdit
-                disableDrag={!onMove}
-                disableDrop={!onMove}
-                onMove={onMove}
-                renderRow={Row}
-                renderCursor={Cursor}
-                renderDragPreview={DragPreview}
-                selection={selectedNodeId ?? undefined}
-              >
-                {(props) => <Node {...props} onSelect={onSelect} />}
-              </Tree>
-            </OutlinerSelectedNodeId.Provider>
-          </OutlinerNodeLookup.Provider>
-        )}
+      {/* The tree page stays mounted while Assets shows, so its scroll and
+          react-arborist state survive a tab switch; hidden, it measures 0
+          and renders no rows. */}
+      <div
+        className="outliner-panel__page"
+        hidden={tab !== "outliner"}
+        {...(showTabStrip
+          ? { role: "tabpanel", id: panelId("outliner"), "aria-labelledby": tabId("outliner") }
+          : null)}
+      >
+        <label className="outliner-panel__search">
+          <span className="sr-only">{t.searchSceneNodes}</span>
+          <Icon name="search" size={14} className="outliner-panel__search-icon" />
+          <input
+            type="search"
+            value={query}
+            placeholder={t.search}
+            aria-label={t.searchSceneNodes}
+            onChange={(event) => onQueryChange(boundSearchQuery(event.currentTarget.value))}
+          />
+        </label>
+        <div className="outliner-panel__body" ref={bodyRef}>
+          {emptyMessage !== null ? (
+            <p className="outliner-panel__empty">{emptyMessage}</p>
+          ) : size && size.width > 0 && size.height > 0 && (
+            <OutlinerNodeLookup.Provider value={nodeLookup}>
+              <OutlinerSelectedNodeId.Provider value={selectedNodeId}>
+                <Tree<SceneNode>
+                  data={tree}
+                  aria-label={t.sceneNodes}
+                  className="t3-arborist"
+                  width={size.width}
+                  height={size.height}
+                  rowHeight={OUTLINER_ROW_HEIGHT * uiScale}
+                  indent={OUTLINER_INDENT * uiScale}
+                  openByDefault={defaultOpen}
+                  initialOpenState={effectiveOpenState}
+                  onToggle={handleToggle}
+                  disableEdit
+                  disableDrag={!onMove}
+                  disableDrop={!onMove}
+                  onMove={onMove}
+                  renderRow={Row}
+                  renderCursor={Cursor}
+                  renderDragPreview={DragPreview}
+                  selection={selectedNodeId ?? undefined}
+                >
+                  {(props) => <Node {...props} onSelect={onSelect} />}
+                </Tree>
+              </OutlinerSelectedNodeId.Provider>
+            </OutlinerNodeLookup.Provider>
+          )}
+        </div>
       </div>
+      {tab === "assets" && (
+        <div
+          className="outliner-panel__page"
+          role="tabpanel"
+          id={panelId("assets")}
+          aria-labelledby={tabId("assets")}
+        >
+          {assets}
+        </div>
+      )}
     </div>
   );
 }

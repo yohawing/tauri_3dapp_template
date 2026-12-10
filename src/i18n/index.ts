@@ -1,4 +1,5 @@
 import { createI18n } from "./createI18n";
+import { assetsMessages } from "./messages/assets";
 import { consoleMessages } from "./messages/console";
 import { inspectorMessages } from "./messages/inspector";
 import { menuMessages } from "./messages/menu";
@@ -25,6 +26,7 @@ export const MESSAGES = {
   menu: menuMessages,
   viewport: viewportMessages,
   outliner: outlinerMessages,
+  assets: assetsMessages,
   inspector: inspectorMessages,
   timeline: timelineMessages,
   console: consoleMessages,

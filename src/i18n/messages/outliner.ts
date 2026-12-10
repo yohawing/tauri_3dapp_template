@@ -1,6 +1,7 @@
 const en = {
   outliner: "Outliner",
   assets: "Assets",
+  panelTabs: "Outliner pages",
   add: "Add",
   moreActions: "More actions",
   search: "Search…",
@@ -18,6 +19,7 @@ const en = {
 const ja = {
   outliner: "アウトライナー",
   assets: "アセット",
+  panelTabs: "アウトライナーのページ",
   add: "追加",
   moreActions: "その他の操作",
   search: "検索…",
