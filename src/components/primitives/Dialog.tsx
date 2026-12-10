@@ -30,7 +30,11 @@ export interface DialogProps {
   layout?: "default" | "custom";
   /** Element focused on open (Base UI focuses the first tabbable otherwise). */
   initialFocus?: RefObject<HTMLElement | null>;
+  /** Popup width: `sm` 22rem, `md` 32rem (default), `lg` 40rem. */
+  size?: DialogSize;
 }
+
+export type DialogSize = "sm" | "md" | "lg";
 
 /**
  * Modal popover plane over a translucent `ground` backdrop. Esc, the close
@@ -46,13 +50,20 @@ export function Dialog({
   closeLabel,
   layout = "default",
   initialFocus,
+  size = "md",
 }: DialogProps) {
   return (
     <BaseDialog.Root open={open} onOpenChange={(next, details) => onOpenChange(next, details.reason)}>
       <BaseDialog.Portal>
         <BaseDialog.Backdrop className="prim-dialog-backdrop" />
         <BaseDialog.Popup
-          className={cx("prim-plane", "prim-dialog", layout === "custom" && "prim-dialog--custom", className)}
+          className={cx(
+            "prim-plane",
+            "prim-dialog",
+            size !== "md" && `prim-dialog--${size}`,
+            layout === "custom" && "prim-dialog--custom",
+            className,
+          )}
           initialFocus={initialFocus}
         >
           {layout === "custom" ? children : (

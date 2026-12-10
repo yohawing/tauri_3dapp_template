@@ -198,6 +198,22 @@ describe("Dialog", () => {
     await click(document.querySelector('[aria-label="Close settings"]')!);
     expect(onOpenChange).toHaveBeenCalledWith(false, "close-press");
   });
+
+  it("is md (no size class) by default and takes sm / lg size classes", async () => {
+    const dialog = async (size?: "sm" | "md" | "lg") => {
+      await render(
+        <Dialog open onOpenChange={() => {}} title="Consent" closeLabel="Close" size={size}>
+          <p>Body</p>
+        </Dialog>,
+      );
+      await settle();
+      return document.querySelector('[role="dialog"]')!;
+    };
+    expect((await dialog()).className).not.toMatch(/prim-dialog--(?:sm|md|lg)/);
+    expect((await dialog("md")).className).not.toMatch(/prim-dialog--(?:sm|md|lg)/);
+    expect((await dialog("sm")).classList).toContain("prim-dialog--sm");
+    expect((await dialog("lg")).classList).toContain("prim-dialog--lg");
+  });
 });
 
 describe("Menubar", () => {

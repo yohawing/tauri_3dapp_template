@@ -17,6 +17,14 @@
   transform: translate(-50%, -50%);
 }
 
+.prim-dialog--sm {
+  width: min(22rem, calc(100vw - var(--space-8)));
+}
+
+.prim-dialog--lg {
+  width: min(40rem, calc(100vw - var(--space-8)));
+}
+
 .prim-dialog__header {
   display: flex;
   align-items: center;
