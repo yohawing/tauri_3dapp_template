@@ -1,7 +1,8 @@
 /* ScalarField, design system v2: a bounded number where the whole field is the
    bar. layer-3 fill over layer-1 (no rim at rest), value inside on the right. While dragging
-   the fill is mint-wash with a mint-line rim (the value is live); typing is a
-   raised face with the focus ring, like ScrubField. */
+   the fill steps up to ink-wash with one hairline-strong rim (the value is
+   live; quiet, never mint); typing is a layer-3 face with that same single
+   rim, like ScrubField. Keyboard focus is the 1px focus ring. */
 
 .scalar-field {
   position: relative;
@@ -82,18 +83,18 @@
 }
 
 .scalar-field.is-scrubbing {
-  box-shadow: inset 0 0 0 1px var(--mint-line);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
 }
 
 .scalar-field.is-scrubbing .scalar-field__fill {
-  background: var(--mint-wash);
+  background: var(--ink-wash);
 }
 
 .scalar-field.is-editing,
 .scalar-field.is-editing:hover {
   cursor: text;
-  background: var(--raised);
-  box-shadow: var(--focus-ring);
+  background: var(--layer-3);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
 }
 
 .scalar-field.is-editing .scalar-field__fill {

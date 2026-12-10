@@ -1324,8 +1324,8 @@ function App() {
       <div className="dockview-shell">
         {/* dockTheme (dockview-theme-t3) maps every --dv-* variable to design
             tokens in styles/adapters/dockview.css: transparent group content
-            for the viewport hole, hairline separators, mint only on a dragged
-            sash or a drop target. */}
+            for the viewport hole, hairline separators, and neutral (ink-3)
+            dragged sashes and drop targets; no mint. */}
         <DockviewReact
           theme={dockTheme}
           components={DOCK_COMPONENTS}

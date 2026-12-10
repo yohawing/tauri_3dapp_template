@@ -1,5 +1,7 @@
 /* ScalarBar, design system v2: the whole field is the bar. layer-3 fill over
-   a layer-1 groove (no rim at rest); a transparent range input on top carries the input. */
+   a layer-1 groove (no rim at rest); a transparent range input on top carries the input.
+   While dragging, the fill steps up to ink-wash with one hairline-strong rim
+   (quiet and neutral, no mint). */
 
 .scalar-bar {
   position: relative;
@@ -35,11 +37,11 @@
 }
 
 .scalar-bar:active .scalar-bar__track {
-  box-shadow: inset 0 0 0 1px var(--mint-line);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
 }
 
 .scalar-bar:active .scalar-bar__fill {
-  background: var(--mint-wash);
+  background: var(--ink-wash);
 }
 
 .scalar-bar__input {

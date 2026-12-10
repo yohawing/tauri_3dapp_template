@@ -23,7 +23,7 @@ export interface ToggleProps {
 /**
  * On/off as a switch or a checkbox over a native checkbox input (keyboard and
  * focus ring come from the input). On is an `ink` fill with a `ground` knob or
- * tick, never mint: static mint is reserved for selection.
+ * tick, never mint: mint marks only scene-object and timeline selection.
  */
 export function Toggle({
   checked,

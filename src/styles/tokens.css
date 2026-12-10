@@ -1,5 +1,10 @@
 :root {
-  /* Tauri3D Shell design tokens — v2 "mint signal on a tinted black".
+  /* Tauri3D Shell design tokens — v2 "mint signal on a tinted black", v4
+     accent rule: mint is rare. It marks only the selected scene object (the
+     Outliner bar), selected timeline keys / items / target rows, and the
+     viewport HUD live dot. Focus, typing, live scrub / drag states, checked
+     boxes and drop targets are neutral and quiet (ink / layer / hairline). The style guard keeps
+     mint references to an allowlist.
      Spec: the Design System artifact (tokens.json / README). Keep the viewport
      hole transparent; these colors are for DOM-owned chrome and panels only. */
 
@@ -24,8 +29,9 @@
   --ink-3: #838c88;
   --ink-4: #4a524e;
 
-  /* The one signal hue: what is live, selected or under the cursor. The
-     primary button is ink, never mint. */
+  /* The one signal hue, used sparingly: selection of scene objects and
+     timeline keys, and the HUD live dot. Nothing else; the primary button,
+     focus and live states are neutral. */
   --mint: #4fe3c1;
   --mint-bright: #8af0d8;
   --mint-wash: rgba(79, 227, 193, 0.12);
@@ -84,8 +90,17 @@
   --icon-sm: 0.875rem;
   --icon-md: 1rem;
 
+  /* Keyboard focus is a single quiet 1px ring in a muted neutral, never mint
+     and never a bright ink ring. Every focus ring and outline reads
+     --focus-color so the hue lives in one place. Typing is not focus: a
+     field being typed into shows a layer-3 face and one hairline-strong rim. */
+  --focus-color: var(--ink-3);
+  /* Live (scrubbing) fill of a bar that already rests on layer-3, and the
+     text-selection wash: one quiet step above layer-3, neutral. */
+  --ink-wash: rgba(228, 232, 229, 0.16);
+
   /* Shadows. Mint is never blurred. */
-  --focus-ring: 0 0 0 1.5px var(--mint);
+  --focus-ring: 0 0 0 1px var(--focus-color);
   --shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.55);
   --rim: inset 0 0 0 1px var(--hairline);
 

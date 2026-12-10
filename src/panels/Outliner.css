@@ -1,7 +1,7 @@
 /* Outliner, design system v2 (OutlinerRow / PanelTabs): panel body, flush
    tabs, a search field, and 26px rows inset from the panel edge. The
-   selected row is the one place with static mint: a mint-wash band with a
-   2px mint marker; its label stays ink. Hover is layer-2. react-arborist's
+   selected row is one of the few mint spots (v4 accent rule): a neutral
+   layer-3 band with a 2px mint marker; its label stays ink. Hover is layer-2. react-arborist's
    own markup (row wrapper focus, drop target, cursor, drag preview) is
    styled in styles/adapters/arborist.css. */
 
@@ -62,11 +62,11 @@
 
 .outliner-panel__tab:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 1.5px var(--mint);
+  box-shadow: inset 0 0 0 1px var(--focus-color);
 }
 
 .outliner-panel__tab--active:focus-visible {
-  box-shadow: inset 0 -1.5px 0 var(--ink), inset 0 0 0 1.5px var(--mint);
+  box-shadow: inset 0 -1.5px 0 var(--ink), inset 0 0 0 1px var(--focus-color);
 }
 
 .outliner-panel__actions {
@@ -120,9 +120,11 @@
   opacity: 1;
 }
 
+/* Typing: a quiet layer-3 face with one hairline-strong rim (no ring). */
 .outliner-panel__search input:focus,
 .outliner-panel__search input:focus-visible {
-  box-shadow: var(--focus-ring);
+  background: var(--layer-3);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
 }
 
 .outliner-panel__search input::-webkit-search-cancel-button {
@@ -171,7 +173,7 @@
 .outliner-row--selected,
 .outliner-row--selected:hover {
   color: var(--ink);
-  background: var(--mint-wash);
+  background: var(--layer-3);
   box-shadow: inset 2px 0 0 var(--mint);
 }
 

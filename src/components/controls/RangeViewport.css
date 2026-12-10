@@ -50,9 +50,12 @@
   background: var(--ink);
 }
 
+/* The focused handle is ink, like the focus colour: offset the ring by a gap
+   so it does not merge into the handle. */
 .range-viewport__handle:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  outline: 1px solid var(--focus-color);
+  outline-offset: 1px;
+  box-shadow: none;
 }
 
 .range-viewport.is-disabled {

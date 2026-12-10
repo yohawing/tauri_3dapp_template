@@ -29,14 +29,14 @@
 }
 
 .t3-arborist-row:focus-visible > * {
-  outline: 1.5px solid var(--mint);
-  outline-offset: -1.5px;
+  outline: 1px solid var(--focus-color);
+  outline-offset: -1px;
 }
 
 /* Drop target (transient feedback while dragging over a parent). */
 .t3-arborist-row--drop-target > * {
-  background: var(--mint-wash);
-  box-shadow: inset 0 0 0 1px var(--mint-line);
+  background: var(--layer-3);
+  box-shadow: inset 0 0 0 1px var(--ink-3);
 }
 
 .t3-arborist-row--dragging {
@@ -48,13 +48,13 @@
   -webkit-user-drag: none;
 }
 
-/* Drop cursor: a 1px mint line at the insertion point (transient). */
+/* Drop cursor: a 1px ink-2 line at the insertion point (transient, neutral). */
 .t3-arborist-cursor {
   position: absolute;
   z-index: 1;
   height: 1px;
   pointer-events: none;
-  background: var(--mint);
+  background: var(--ink-2);
 }
 
 /* Drag preview: an overlay chip (kind icon + name + count) that follows the

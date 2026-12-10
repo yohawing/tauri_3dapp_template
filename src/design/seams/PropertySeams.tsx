@@ -310,8 +310,8 @@ export function PropertySeams() {
       <section className="prop-seams__section">
         <h3 className="prop-seams__title">Field states</h3>
         <p className="prop-seams__note">
-          Pointer states are drawn with previewState. Mint appears only while a field is live (scrubbing) or focused;
-          a switch or checkbox that is on is an ink fill.
+          Pointer states are drawn with previewState. Live (scrubbing) and typing fields are one quiet step: a layer-3 face with
+          a single hairline rim, never mint; keyboard focus is a 1px ink-3 ring; a switch or checkbox that is on is an ink fill.
         </p>
         <StateMatrix />
       </section>

@@ -6,12 +6,15 @@
   font-family: var(--font-sans);
 }
 
+/* Text-entry inputs are excluded: each one draws its own typing state (a
+ * layer-3 face and one hairline-strong rim), or sits inside a field that
+ * does. A ring here would stack on that rim as a double box. */
 .app-shell button:focus-visible,
 .app-shell select:focus-visible,
-.app-shell input:focus-visible,
+.app-shell input:focus-visible:not([type="text"], [type="search"]),
 .settings-modal button:focus-visible,
 .settings-modal select:focus-visible,
-.settings-modal input:focus-visible {
+.settings-modal input:focus-visible:not([type="text"], [type="search"]) {
   outline: none;
   box-shadow: var(--focus-ring);
 }

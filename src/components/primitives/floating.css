@@ -1,8 +1,8 @@
 /*
  * Shared surfaces for every floating primitive (menus, popovers, select
  * lists, dialogs). The popover plane is the one elevated surface: `popover`
- * fill, `hairline-strong` rim, `shadow-popover` drop. No blur, no mint at
- * rest; mint appears only as the keyboard focus ring.
+ * fill, `hairline-strong` rim, `shadow-popover` drop. No blur and no
+ * mint; the keyboard focus ring is the neutral --focus-color (ink).
  */
 
 /* Above --z-dialog, so a list or popover opened inside a Dialog is not

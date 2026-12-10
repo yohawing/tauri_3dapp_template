@@ -66,7 +66,7 @@ interface PointerSession {
 /**
  * A bounded number where the whole pill is the bar (`layer-3` fill over
  * `layer-1`), the value printed inside on the right. Drag anywhere to set it
- * (the fill turns `mint-wash` while live), click without moving to type,
+ * (the fill steps up to `ink-wash` with an `ink-3` rim while live), click without moving to type,
  * arrow keys nudge by `step` (Shift x10).
  */
 export function ScalarField({

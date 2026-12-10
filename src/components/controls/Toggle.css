@@ -1,6 +1,7 @@
 /* Toggle, design system v2: switch (28x16 pill) and checkbox (14px). Off is a
    layer-3 track with an ink-3 knob; on is an ink fill with a ground knob or
-   tick. Never mint at rest: static mint means selection only. */
+   tick. Never mint: mint marks only scene-object and timeline selection and the
+   HUD live dot (tokens.css, v4 accent rule). */
 
 .toggle {
   position: relative;
@@ -102,8 +103,11 @@
   box-shadow: none;
 }
 
+/* The focus colour is ink, the same as the on fill, so a touching ring would
+   merge into a checked control. Draw it offset by a gap instead. */
 .toggle .toggle__input:focus-visible + .toggle__control {
-  box-shadow: var(--focus-ring);
+  outline: 1px solid var(--focus-color);
+  outline-offset: 1px;
 }
 
 .toggle:has(.toggle__input:disabled) {

@@ -1,5 +1,5 @@
 /* Component catalog chrome (?shell=components), design system v2: a ground
- * page, panel stories with raised headers, and a mint eyebrow. */
+ * page, panel stories with raised headers, and an ink-3 eyebrow. */
 
 .components-page {
   width: 100%;
@@ -112,7 +112,7 @@
 }
 
 .components-page__eyebrow {
-  color: var(--mint);
+  color: var(--ink-3);
   font: 500 var(--font-size-caption) var(--font-mono);
 }
 

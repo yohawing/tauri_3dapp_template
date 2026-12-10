@@ -55,10 +55,10 @@
 /* Inset ring: the tab is flush with the strip edges. */
 .inspector-panel__tab:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 1.5px var(--mint);
+  box-shadow: inset 0 0 0 1px var(--focus-color);
 }
 .inspector-panel__tab--active:focus-visible {
-  box-shadow: inset 0 -1.5px 0 var(--ink), inset 0 0 0 1.5px var(--mint);
+  box-shadow: inset 0 -1.5px 0 var(--ink), inset 0 0 0 1px var(--focus-color);
 }
 
 .inspector-selection {
@@ -84,7 +84,8 @@
   white-space: nowrap;
 }
 
-/* Selection marker: the mint check of a selected item. */
+/* Selection marker: the check of a selected item. Same as a checked Toggle
+   (ink fill, ground tick): it reads as checked without mint. */
 .inspector-selection__marker {
   flex: 0 0 var(--icon-sm);
   width: var(--icon-sm);
@@ -92,8 +93,8 @@
   display: grid;
   place-items: center;
   border-radius: var(--radius-xs);
-  color: var(--on-mint);
-  background: var(--mint);
+  color: var(--ground);
+  background: var(--ink);
 }
 
 .inspector-selection__kind {

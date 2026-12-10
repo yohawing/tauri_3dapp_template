@@ -100,7 +100,25 @@ function usesPill(file: SourceFile): boolean {
   return cssDeclarations(file.text).some(({ property, value }) => !property.startsWith("--radius-pill") && PILL.test(value));
 }
 
-const MINT_REF =/var\(--mint[\w-]*\)|79,\s*227,\s*193|#4fe3c1|#8af0d8/i;
+const MINT_REF = /var\(--mint[\w-]*\)|var\(--on-mint\)|79,\s*227,\s*193|#4fe3c1|#8af0d8/i;
+
+/**
+ * v4 accent rule: mint is rare. It marks the selected scene object, timeline
+ * selection and the HUD live dot, and nothing else; focus, live scrub / drag
+ * states, checked boxes and drop targets are neutral. tokens.css (where the
+ * mint tokens are defined) is excluded; comments never count.
+ */
+const MINT_ALLOWLIST: Record<string, string> = {
+  "panels/Outliner.css": "the 2px marker bar on the selected Outliner row",
+  "styles/adapters/timeline-editor.css": "selected timeline keys, items and the selected target row's edge",
+  "viewport/ViewportHost.css": "the viewport HUD live dot",
+};
+
+function usesMint(file: SourceFile): boolean {
+  return file.path.endsWith(".css")
+    ? cssDeclarations(file.text).some(({ value }) => MINT_REF.test(value))
+    : MINT_REF.test(stripTsComments(file.text)) || /["'`]--(?:on-)?mint[\w-]*["'`]/.test(stripTsComments(file.text));
+}
 const LENGTH = /^-?(?:\d+|\d*\.\d+)(?:px|rem|em)?$/;
 
 function splitTopLevelCommas(value: string): string[] {
@@ -190,6 +208,36 @@ describe("style guard", () => {
     }
   });
 
+  it("uses mint only in the allowlisted spots", () => {
+    const found = offenders(
+      files.filter((file) => file.path !== TOKENS && !(file.path in MINT_ALLOWLIST)),
+      usesMint,
+    );
+    expect(found).toEqual([]);
+  });
+
+  it("keeps the mint allowlist honest (every entry exists and still needs it)", () => {
+    for (const path of Object.keys(MINT_ALLOWLIST)) {
+      const file = files.find((candidate) => candidate.path === path);
+      expect(file, path).toBeDefined();
+      expect(usesMint(file!), path).toBe(true);
+    }
+  });
+
+  it("draws keyboard focus as one quiet 1px neutral ring", () => {
+    const tokens = cssFiles.find((file) => file.path === TOKENS)!;
+    const declarations = cssDeclarations(tokens.text);
+    expect(declarations.find(({ property }) => property === "--focus-color")?.value).toBe("var(--ink-3)");
+    expect(declarations.find(({ property }) => property === "--focus-ring")?.value).toBe("0 0 0 1px var(--focus-color)");
+  });
+
+  it("never draws a focus ring or outline thicker than 1px", () => {
+    const found = offenders(cssFiles, (file) => cssDeclarations(file.text).some(
+      ({ value }) => /var\(--focus-color\)/.test(value) && /(?:^|[\s,])(?!(?:0|1)px\b)\d*\.?\d+px\s+(?:solid\s+)?var\(--focus-color\)/.test(value),
+    ));
+    expect(found).toEqual([]);
+  });
+
   it("never mentions the retired mint halo token", () => {
     // Spelled as a pattern so this file stays out of a plain-text grep.
     const retired = new RegExp(["g", "l", "o", "w"].join(""), "i");
@@ -258,6 +306,18 @@ describe("style guard helpers", () => {
     expect(hasBlurredMintShadow("0 0 0 1.5px var(--mint)")).toBe(false);
     expect(hasBlurredMintShadow("inset 2px 0 0 var(--mint)")).toBe(false);
     expect(hasBlurredMintShadow("0 16px 40px rgba(0, 0, 0, 0.55)")).toBe(false);
+  });
+
+  it("finds mint in declarations and TS, not in comments", () => {
+    const css = (text: string) => usesMint({ path: "x.css", text });
+    const ts = (text: string) => usesMint({ path: "x.tsx", text });
+    expect(css(".a { box-shadow: inset 2px 0 0 var(--mint); }")).toBe(true);
+    expect(css(".a { background: var(--mint-wash); }")).toBe(true);
+    expect(css(".a { color: var(--on-mint); }")).toBe(true);
+    expect(css("/* var(--mint) */ .a { color: var(--ink); }")).toBe(false);
+    expect(ts('const s = { color: "var(--mint)" };')).toBe(true);
+    expect(ts('el.style.setProperty("--x", "--mint-line");')).toBe(true);
+    expect(ts("// var(--mint)\nconst a = 1;")).toBe(false);
   });
 
   it("matches library imports and their subpaths only", () => {

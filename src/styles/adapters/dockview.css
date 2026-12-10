@@ -86,8 +86,8 @@
 
 /* dockview defines its variables per theme class, not on :root, so this one
  * block has to supply all of them (the list matches every `var(--dv-*)`
- * read in dockview-core 7.0.4's dockview.css). Mint appears only while the
- * pointer is doing something: a dragged sash and a drop target. */
+ * read in dockview-core 7.0.4's dockview.css). No mint anywhere: a
+ * dragged sash and a drop target are neutral ink-3 / layer-3. */
 .dockview-theme-t3 {
   /* Group content: transparent, so the viewport hole stays open. */
   --dv-group-view-background-color: transparent;
@@ -104,7 +104,8 @@
 
   /* Tabs: flush with the `ground` strip. The visible tab is ink on `panel`
    * (it joins the content below) with an ink underline; the others are
-   * ink-3. Never mint: static mint is reserved for selection. */
+   * ink-3. Never mint: mint is reserved for scene-object and timeline
+   * selection. */
   --dv-activegroup-visiblepanel-tab-background-color: var(--panel);
   --dv-activegroup-hiddenpanel-tab-background-color: transparent;
   --dv-inactivegroup-visiblepanel-tab-background-color: var(--panel);
@@ -123,15 +124,15 @@
   --dv-paneview-header-border-color: var(--hairline);
   --dv-paneview-active-outline-color: transparent;
   --dv-sash-color: transparent;
-  --dv-active-sash-color: var(--mint-line);
+  --dv-active-sash-color: var(--ink-3);
   --dv-active-sash-transition-duration: 0.1s;
   --dv-active-sash-transition-delay: 0s;
   --dv-sash-border-radius: 0;
 
-  /* Drop target: mint wash with a crisp mint-line edge, no blur. */
-  --dv-drag-over-background-color: var(--mint-wash);
-  --dv-drag-over-border-color: var(--mint-line);
-  --dv-drag-over-border: 1px solid var(--mint-line);
+  /* Drop target: a neutral layer-3 wash with a crisp ink-3 edge, no blur. */
+  --dv-drag-over-background-color: var(--layer-3);
+  --dv-drag-over-border-color: var(--ink-3);
+  --dv-drag-over-border: 1px solid var(--ink-3);
 
   /* Floating groups and dockview's own menus sit on the popover plane. */
   --dv-floating-box-shadow: var(--shadow-popover);
@@ -167,8 +168,8 @@
   --dv-tab-group-line-opacity: 1;
 }
 
-/* A resting pointer over a sash shows a hairline-strong edge; mint only while
- * the sash is actually being dragged (:active). */
+/* A resting pointer over a sash shows a hairline-strong edge; ink-3 only
+ * while the sash is actually being dragged (:active). */
 .dockview-theme-t3 .dv-split-view-container .dv-sash-container .dv-sash:not(.disabled):hover:not(:active) {
   background-color: var(--hairline-strong);
 }
@@ -208,18 +209,19 @@
 }
 
 /* dockview draws tab focus as an outline on an ::after box in the divider
- * colour; use an inset mint ring on the flush tab instead. */
+ * colour; use an inset focus-colour ring on the flush tab
+ * instead (all four sides, so it reads apart from the active tab's underline). */
 .dockview-theme-t3 .dv-tab:focus-within::after,
 .dockview-theme-t3 .dv-tab:focus::after {
   content: none;
 }
 
 .dockview-theme-t3 .dv-tab:focus-visible {
-  box-shadow: inset 0 0 0 1.5px var(--mint);
+  box-shadow: inset 0 0 0 1px var(--focus-color);
 }
 
 .dockview-theme-t3 .dv-tab.dv-active-tab:focus-visible {
-  box-shadow: inset 0 -1.5px 0 var(--ink), inset 0 0 0 1.5px var(--mint);
+  box-shadow: inset 0 -1.5px 0 var(--ink), inset 0 0 0 1px var(--focus-color);
 }
 
 /* Same as themeAbyss: the drop-target anchor does not animate in from the
@@ -293,11 +295,11 @@
 }
 
 .dockview-theme-abyss .dv-tab:focus-visible {
-  box-shadow: inset 0 0 0 1.5px var(--mint);
+  box-shadow: inset 0 0 0 1px var(--focus-color);
 }
 
 .dockview-theme-abyss .dv-tab.dv-active-tab:focus-visible {
-  box-shadow: inset 0 -1.5px 0 var(--ink), inset 0 0 0 1.5px var(--mint);
+  box-shadow: inset 0 -1.5px 0 var(--ink), inset 0 0 0 1px var(--focus-color);
 }
 
 .dockview-theme-abyss .dv-tab .dv-default-tab .dv-default-tab-action {

@@ -40,8 +40,8 @@
   touch-action: none;
 }
 
-/* Hairline on hover; mint only while it is being dragged or keyboard-focused
-   (transient feedback). */
+/* Hairline on hover; ink-3 while it is being dragged or keyboard-focused
+   (transient feedback, neutral). */
 .console-drawer__resize-handle:hover {
   background: var(--hairline-strong);
 }
@@ -49,7 +49,7 @@
 .console-drawer__resize-handle:active,
 .console-drawer__resize-handle:focus-visible {
   outline: none;
-  background: var(--mint-line);
+  background: var(--ink-3);
 }
 
 .console-drawer--embedded .console-drawer__resize-handle {
@@ -108,11 +108,11 @@
 
 .console-drawer__tab:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 1.5px var(--mint);
+  box-shadow: inset 0 0 0 1px var(--focus-color);
 }
 
 .console-drawer__tab--active:focus-visible {
-  box-shadow: inset 0 -1.5px 0 var(--ink), inset 0 0 0 1.5px var(--mint);
+  box-shadow: inset 0 -1.5px 0 var(--ink), inset 0 0 0 1px var(--focus-color);
 }
 
 .console-drawer__count {
@@ -189,9 +189,11 @@
   box-shadow: inset 0 0 0 1px var(--hairline-strong);
 }
 
+/* Typing: a quiet layer-3 face with one hairline-strong rim (no ring). */
 .console-drawer__search:focus,
 .console-drawer__search:focus-visible {
-  box-shadow: var(--focus-ring);
+  background: var(--layer-3);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
 }
 
 .console-drawer__search::placeholder {

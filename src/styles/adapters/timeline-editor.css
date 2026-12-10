@@ -27,10 +27,11 @@
   --timeline-text-muted: var(--ink-2);
   --timeline-text-dim: var(--ink-3);
   --timeline-divider: var(--hairline);
-  /* Every built-in accent use (tab underline, zoom thumb, Loop wash) is
-     overridden below; the accent stays the selection hue for any new use. */
-  --timeline-accent: var(--mint);
-  --timeline-accent-soft: var(--mint-wash);
+  /* The editor's accent paints the active tab's top line, the is-active
+     button wash and the zoom slider (`accent-color`); none of those is a
+     selection, so the accent is neutral ink and its soft wash is layer-3. */
+  --timeline-accent: var(--ink);
+  --timeline-accent-soft: var(--layer-3);
   --timeline-font: var(--font-sans);
   --timeline-mono: var(--font-mono);
   --timeline-control-height: var(--control-height);
@@ -42,7 +43,8 @@
   --timeline-row-line: var(--hairline);
   --timeline-grid-major: var(--hairline-strong);
   --timeline-grid-minor: var(--hairline);
-  /* Keys are ink-2; a selected key or clip is selection, so mint. */
+  /* Keys are ink-2; a selected key or clip is selection, so mint (one of
+     the few allowlisted mint spots). */
   --timeline-key: var(--ink-2);
   --timeline-key-selected: var(--mint);
   --timeline-key-stroke: var(--ground);
@@ -54,10 +56,12 @@
 
   /* DOM states. */
   --timeline-playhead: var(--ink);
-  --timeline-selection: var(--mint-wash);
+  /* A selected target row: neutral layer-3 fill, mint 2px edge (the same
+     marker as the Outliner's selected row). */
+  --timeline-selection: var(--layer-3);
   --timeline-selection-edge: var(--mint);
   --timeline-row-hover: var(--layer-1);
-  --timeline-focus: var(--mint);
+  --timeline-focus: var(--focus-color);
   --timeline-scrollbar: var(--layer-3);
   --timeline-hover: var(--layer-2);
   --timeline-hover-text: var(--ink);

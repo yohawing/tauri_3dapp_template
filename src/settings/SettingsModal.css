@@ -2,7 +2,8 @@
 /* A two-pane settings window on the Dialog primitive (layout="custom"):
  * a `panel` sidebar with search and the category tabs, and a content pane
  * with a fixed breadcrumb header over centred, grouped cards. Every height
- * comes from the token scale; mint appears only as the focus ring. */
+ * comes from the token scale; no mint (the focus ring is the neutral
+ * --focus-color). */
 
 .prim-dialog.settings-modal {
   width: min(68.75rem, 92vw);
@@ -67,8 +68,11 @@
   opacity: 1;
 }
 
+/* Typing: a quiet layer-3 face with one hairline-strong rim (no ring). */
+.settings-modal__search-input:focus,
 .settings-modal__search-input:focus-visible {
-  box-shadow: var(--focus-ring);
+  background: var(--layer-3);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
 }
 
 /* The "/" key hint: a small mono key cap at the field's right end. */

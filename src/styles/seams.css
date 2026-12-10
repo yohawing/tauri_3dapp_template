@@ -8,15 +8,15 @@
   color-scheme: dark;
 }
 
-/* Keyboard focus: a crisp mint outline, never blurred. Components that draw
+/* Keyboard focus: a crisp --focus-color (ink) outline, never blurred. Components that draw
  * their own ring use `outline: none; box-shadow: var(--focus-ring)`. */
 :where(:focus-visible) {
-  outline: 1.5px solid var(--mint);
+  outline: 1px solid var(--focus-color);
   outline-offset: 0;
 }
 
 ::selection {
-  background: var(--mint-wash);
+  background: var(--ink-wash);
   color: var(--ink);
 }
 
