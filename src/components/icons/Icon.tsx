@@ -11,6 +11,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  CircleX,
   Clapperboard,
   Copy,
   Diamond,
@@ -47,6 +48,7 @@ import {
   StepForward,
   Sun,
   Terminal,
+  TriangleAlert,
   Trash,
   Undo2,
   Video,
@@ -120,6 +122,9 @@ export const ICONS = {
   clapperboard: Clapperboard,
   palette: Palette,
   // Asset browser: choose / change the asset folder.
+  // Status marks (Badge tones, FileDropSlot errors): never colour alone.
+  "triangle-alert": TriangleAlert,
+  "circle-x": CircleX,
 } satisfies Record<string, IconComponent>;
 
 export type IconName = keyof typeof ICONS;
