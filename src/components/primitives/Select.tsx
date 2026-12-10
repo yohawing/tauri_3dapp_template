@@ -15,6 +15,8 @@ export interface SelectProps {
   onValueChange: (value: string) => void;
   options: SelectOption[];
   ariaLabel: string;
+  /** Id of the element that describes the trigger (a settings row description). */
+  ariaDescribedBy?: string;
   size?: "sm" | "md";
   disabled?: boolean;
   className?: string;
@@ -31,6 +33,7 @@ export function Select({
   onValueChange,
   options,
   ariaLabel,
+  ariaDescribedBy,
   size = "sm",
   disabled = false,
   className,
@@ -48,6 +51,7 @@ export function Select({
       <BaseSelect.Trigger
         className={cx("prim-select", `prim-select--${size}`, className)}
         aria-label={ariaLabel}
+        aria-describedby={ariaDescribedBy}
       >
         <BaseSelect.Value className="prim-select__value" />
         <BaseSelect.Icon className="prim-select__chevron">

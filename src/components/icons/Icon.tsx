@@ -28,11 +28,13 @@ import {
   RotateCcw,
   Scale3d,
   Search,
+  SlidersHorizontal,
   SkipBack,
   SkipForward,
   Square,
   StepBack,
   StepForward,
+  Terminal,
   Trash,
   Video,
   X,
@@ -88,6 +90,8 @@ export const ICONS = {
   "trash-2": Trash,
   "arrow-down-to-line": ArrowDownToLine,
   "rotate-ccw": RotateCcw,
+  "sliders-horizontal": SlidersHorizontal,
+  terminal: Terminal,
 } satisfies Record<string, IconComponent>;
 
 export type IconName = keyof typeof ICONS;

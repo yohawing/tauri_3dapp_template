@@ -47,6 +47,8 @@ export interface ScalarFieldProps {
   /** Caption inside the pill, left of the value. */
   label?: string;
   "aria-label"?: string;
+  /** Id of the element that describes the field (a settings row description). */
+  "aria-describedby"?: string;
   disabled?: boolean;
   className?: string;
   /** Design-catalog specimens only: draw a pointer state without a pointer. */
@@ -75,6 +77,7 @@ export function ScalarField({
   unit,
   label,
   "aria-label": ariaLabel,
+  "aria-describedby": ariaDescribedBy,
   disabled = false,
   className = "",
   previewState,
@@ -198,6 +201,7 @@ export function ScalarField({
       role="slider"
       tabIndex={disabled || editing ? -1 : 0}
       aria-label={ariaLabel ?? label}
+      aria-describedby={ariaDescribedBy}
       aria-valuemin={min}
       aria-valuemax={max}
       aria-valuenow={value}

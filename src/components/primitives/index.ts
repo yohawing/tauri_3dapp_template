@@ -6,7 +6,7 @@
 export { Popover, type PopoverProps } from "./Popover";
 export { Select, type SelectOption, type SelectProps } from "./Select";
 export { Tooltip, type TooltipProps } from "./Tooltip";
-export { Dialog, type DialogProps } from "./Dialog";
+export { Dialog, DialogCloseButton, DialogTitle, type DialogChangeReason, type DialogProps } from "./Dialog";
 export {
   ContextMenu,
   Menu,

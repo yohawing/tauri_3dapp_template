@@ -10,6 +10,8 @@ export interface ToggleProps {
   label?: ReactNode;
   /** Required when there is no visible `label`. */
   "aria-label"?: string;
+  /** Id of the element that describes the control (a settings row description). */
+  "aria-describedby"?: string;
   /** `switch` (28x16 pill) takes effect immediately; `checkbox` (14px) collects a choice. */
   variant?: ToggleVariant;
   disabled?: boolean;
@@ -28,6 +30,7 @@ export function Toggle({
   onChange,
   label,
   "aria-label": ariaLabel,
+  "aria-describedby": ariaDescribedBy,
   variant = "switch",
   disabled = false,
   className = "",
@@ -43,6 +46,7 @@ export function Toggle({
         checked={checked}
         disabled={disabled}
         aria-label={ariaLabel}
+        aria-describedby={ariaDescribedBy}
         onChange={(event) => onChange(event.currentTarget.checked)}
       />
       <span className="toggle__control" aria-hidden="true" />

@@ -75,6 +75,7 @@ const STRIPS = [
   ".dv-tabs-and-actions-container",
   ".viewport-host__rail",
   ".prim-dialog__header",
+  ".settings-modal__header",
 ];
 
 /** Tabs (some are spans without a tab role). */

@@ -184,7 +184,7 @@ describe("Dialog", () => {
     expect(document.querySelector('[aria-label="Close settings"]')).not.toBeNull();
 
     await key(document.activeElement ?? dialog!, "Escape");
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onOpenChange).toHaveBeenCalledWith(false, "escape-key");
   });
 
   it("reports onOpenChange(false) from the close button", async () => {
@@ -196,7 +196,7 @@ describe("Dialog", () => {
     );
     await settle();
     await click(document.querySelector('[aria-label="Close settings"]')!);
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onOpenChange).toHaveBeenCalledWith(false, "close-press");
   });
 });
 

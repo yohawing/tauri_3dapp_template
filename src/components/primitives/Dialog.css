@@ -49,3 +49,8 @@
   padding: var(--space-5) var(--space-6);
   border-top: 1px solid var(--hairline);
 }
+
+/* layout="custom": the children own the whole popup (no header, no padding). */
+.prim-dialog--custom {
+  overflow: hidden;
+}
