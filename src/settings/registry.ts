@@ -26,7 +26,9 @@ import {
  * `ViewportLightingSettings`, ...), then lensed into `Settings`. A field's
  * kind is checked against the struct field's type, so a toggle cannot edit a
  * number. The dialog draws the sections with FormSurface (the "settings"
- * variant). A new setting is one field here plus its strings in
+ * variant). Each form takes its slice of `DEFAULT_SETTINGS` as `defaults`,
+ * which drives both the per-row reset arrow and the per-category "Restore
+ * defaults". A new setting is one field here plus its strings in
  * `i18n/messages/settings.ts`.
  */
 
@@ -55,6 +57,7 @@ const FOVS = [30, 45, 60, 90] as const;
 const SHADOW_RESOLUTIONS = [512, 1024, 2048] as const;
 
 const UI_FORM = defineForm<Settings["ui"], SettingsMessageKey>({
+  defaults: DEFAULT_SETTINGS.ui,
   sections: [
     {
       id: "appearance",
@@ -82,6 +85,7 @@ const UI_FORM = defineForm<Settings["ui"], SettingsMessageKey>({
 });
 
 const VIEWPORT_FORM = defineForm<Settings["viewport"], SettingsMessageKey>({
+  defaults: DEFAULT_SETTINGS.viewport,
   sections: [
     {
       id: "display",
@@ -144,6 +148,7 @@ const VIEWPORT_FORM = defineForm<Settings["viewport"], SettingsMessageKey>({
 });
 
 const LIGHTING_FORM = defineForm<ViewportLightingSettings, SettingsMessageKey>({
+  defaults: DEFAULT_SETTINGS.viewport.lighting,
   sections: [
     {
       id: "lighting",
@@ -224,6 +229,7 @@ const LIGHTING_FORM = defineForm<ViewportLightingSettings, SettingsMessageKey>({
 });
 
 const CONSOLE_FORM = defineForm<Settings["console"], SettingsMessageKey>({
+  defaults: DEFAULT_SETTINGS.console,
   sections: [
     {
       id: "log",

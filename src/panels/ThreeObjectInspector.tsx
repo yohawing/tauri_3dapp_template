@@ -56,30 +56,41 @@ function toTuple(value: unknown): Vector3 {
  * through `getHexString` / `set(hex)`, which apply the sRGB transfer. Rotation
  * is a radian `Euler` in three.js and is shown in degrees.
  */
+/** The reflector's default (from three.js's own class defaults) mapped through `map`, or its reason for none. */
+function resetOf<V>(field: ReflectedField, map: (value: unknown) => V): { default: V } | { none: string } {
+  return "default" in field.reset ? { default: map(field.reset.default) } : { none: field.reset.none };
+}
+
+function toDegrees(value: unknown): Vector3 {
+  const radians = toTuple(value);
+  return [radians[0] * DEGREES_PER_RADIAN, radians[1] * DEGREES_PER_RADIAN, radians[2] * DEGREES_PER_RADIAN];
+}
+
 function toPropertyField(field: ReflectedField, label: string, write: (value: unknown) => void): PropertyField {
   const base = { key: field.key, label };
   const value = field.get();
   if (field.kind === "string" || field.readonly) {
-    return { ...base, kind: "text", value: String(value) };
+    return { ...base, kind: "text", value: String(value), reset: { none: "read-only" } };
   }
   if (field.kind === "boolean") {
-    return { ...base, kind: "boolean", value: Boolean(value), onChange: write };
+    return { ...base, kind: "boolean", value: Boolean(value), reset: resetOf(field, Boolean), onChange: write };
   }
   if (field.kind === "color") {
-    return { ...base, kind: "color", value: String(value), onChange: write };
+    return { ...base, kind: "color", value: String(value), reset: resetOf(field, String), onChange: write };
   }
   if (field.kind === "number") {
     const { min, max, step } = field.options ?? {};
+    const reset = resetOf(field, Number);
     return min !== undefined && max !== undefined
-      ? { ...base, kind: "scalar", value: Number(value), min, max, step, onChange: write }
-      : { ...base, kind: "number", value: Number(value), min, max, step, onChange: write };
+      ? { ...base, kind: "scalar", value: Number(value), reset, min, max, step, onChange: write }
+      : { ...base, kind: "number", value: Number(value), reset, min, max, step, onChange: write };
   }
   if (field.key === "rotation") {
-    const radians = toTuple(value);
     return {
       ...base,
       kind: "vector3",
-      value: [radians[0] * DEGREES_PER_RADIAN, radians[1] * DEGREES_PER_RADIAN, radians[2] * DEGREES_PER_RADIAN],
+      value: toDegrees(value),
+      reset: resetOf(field, toDegrees),
       unit: "°",
       step: 0.5,
       decimals: 1,
@@ -90,6 +101,7 @@ function toPropertyField(field: ReflectedField, label: string, write: (value: un
     ...base,
     kind: "vector3",
     value: toTuple(value),
+    reset: resetOf(field, toTuple),
     unit: field.key === "position" ? "m" : undefined,
     step: field.options?.step,
     decimals: 3,

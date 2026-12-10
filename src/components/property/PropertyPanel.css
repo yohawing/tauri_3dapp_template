@@ -122,7 +122,17 @@
   min-height: var(--control-height-sm);
 }
 
+/* Label cell: the label text, then the reset arrow. The text truncates
+   first, so the arrow is never clipped. */
+.property-row__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
 .property-row__label {
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   color: var(--ink-3);
@@ -130,6 +140,33 @@
   letter-spacing: var(--tracking-label);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Reset to default: an icon-only ghost button, ink-3 at rest, ink-2 on
+   hover, no fill. 22px tall (--control-height-sm) so it fits the shortest
+   row; narrow, so the label keeps its room. */
+.property-row__reset {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.125rem;
+  height: var(--control-height-sm);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.property-row__reset:hover {
+  color: var(--ink-2);
+}
+
+.property-row__reset:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .property-row__value {
@@ -164,6 +201,12 @@
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
+}
+
+/* The title line is always as tall as the arrow, so it appears without
+   moving the description. */
+.property-row--described .property-row__head {
+  min-height: var(--control-height-sm);
 }
 
 .property-row--described .property-row__label {

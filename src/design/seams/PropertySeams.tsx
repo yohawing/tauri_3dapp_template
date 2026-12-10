@@ -138,7 +138,7 @@ function StateCell({ specimen, column }: { specimen: FieldSpecimen; column: Stat
   if (column !== "error") return <>{field}</>;
   return (
     <PropertyPanel className="prop-seams__error-panel">
-      <PropertyRow label={specimen.name} error="Value rejected by the host">{field}</PropertyRow>
+      <PropertyRow label={specimen.name} reset={{ none: "catalog specimen of the error state" }} error="Value rejected by the host">{field}</PropertyRow>
     </PropertyPanel>
   );
 }
@@ -236,9 +236,10 @@ function SamplePanel({ labels }: { labels: SampleLabels }) {
       id: "material",
       title: labels.material,
       fields: [
-        { kind: "color", key: "color", label: labels.color, value: color, onChange: setColor },
-        { kind: "scalar", key: "metallic", label: labels.metallic, value: metallic, min: 0, max: 1, onChange: setMetallic },
-        { kind: "scalar", key: "roughness", label: labels.roughness, value: roughness, min: 0, max: 1, onChange: setRoughness },
+        // Catalog fixtures: each default is the specimen's initial value.
+        { kind: "color", key: "color", label: labels.color, value: color, reset: { default: CLAY }, onChange: setColor },
+        { kind: "scalar", key: "metallic", label: labels.metallic, value: metallic, reset: { default: 0 }, min: 0, max: 1, onChange: setMetallic },
+        { kind: "scalar", key: "roughness", label: labels.roughness, value: roughness, reset: { default: 0.5 }, min: 0, max: 1, onChange: setRoughness },
       ],
     },
     {
@@ -246,12 +247,12 @@ function SamplePanel({ labels }: { labels: SampleLabels }) {
       title: labels.light,
       defaultOpen: false,
       fields: [
-        { kind: "select", key: "type", label: labels.type, value: lightType, options: LIGHT_TYPES, onChange: setLightType },
-        { kind: "color", key: "color", label: labels.color, value: lightColor, onChange: setLightColor },
-        { kind: "number", key: "intensity", label: labels.intensity, value: intensity, min: 0, step: 0.05, decimals: 2, onChange: setIntensity },
-        { kind: "boolean", key: "enabled", label: labels.enabled, value: enabled, onChange: setEnabled },
-        { kind: "boolean", key: "shadows", label: labels.castShadows, value: shadows, onChange: setShadows },
-        { kind: "text", key: "id", label: labels.id, value: "node-0042" },
+        { kind: "select", key: "type", label: labels.type, value: lightType, reset: { default: "directional" }, options: LIGHT_TYPES, onChange: setLightType },
+        { kind: "color", key: "color", label: labels.color, value: lightColor, reset: { default: WARM }, onChange: setLightColor },
+        { kind: "number", key: "intensity", label: labels.intensity, value: intensity, reset: { default: 3 }, min: 0, step: 0.05, decimals: 2, onChange: setIntensity },
+        { kind: "boolean", key: "enabled", label: labels.enabled, value: enabled, reset: { default: true }, onChange: setEnabled },
+        { kind: "boolean", key: "shadows", label: labels.castShadows, value: shadows, reset: { default: false }, onChange: setShadows },
+        { kind: "text", key: "id", label: labels.id, value: "node-0042", reset: { none: "read-only" } },
       ],
     },
   ];
@@ -260,13 +261,13 @@ function SamplePanel({ labels }: { labels: SampleLabels }) {
     <div className="prop-seams__sample">
       <PropertyPanel aria-label={labels.transform}>
         <PropertySection title={labels.transform} count={3}>
-          <PropertyRow label={labels.position}>
+          <PropertyRow label={labels.position} reset={{ isDefault: position.every((part) => part === 0), defaultText: "0.000m, 0.000m, 0.000m", onReset: () => setPosition([0, 0, 0]) }}>
             <AxisField value={position} onChange={setPosition} unit="m" label={labels.position} />
           </PropertyRow>
-          <PropertyRow label={labels.rotation}>
+          <PropertyRow label={labels.rotation} reset={{ none: "catalog specimen" }}>
             <EulerField value={rotation} onChange={setRotation} label={labels.rotation} />
           </PropertyRow>
-          <PropertyRow label={labels.scale}>
+          <PropertyRow label={labels.scale} reset={{ isDefault: scale.every((part) => part === 1), defaultText: "1.000, 1.000, 1.000", onReset: () => setScale([1, 1, 1]) }}>
             <AxisField value={scale} onChange={setScale} label={labels.scale} />
           </PropertyRow>
         </PropertySection>
@@ -279,6 +280,7 @@ function SamplePanel({ labels }: { labels: SampleLabels }) {
 const WORST_POSITION: [number, number, number] = [-12.345, -12.345, -12.345];
 const WORST_ROTATION = eulerToQuaternion([-179.9, -89.9, -179.9]);
 const HALF_SCALE: [number, number, number] = [0.5, 0.5, 0.5];
+const NARROW_RESET = { isDefault: false, defaultText: "0", onReset: noop };
 
 /**
  * Transform rows at the real inspector's narrowest supported width (360px,
@@ -290,13 +292,14 @@ function NarrowTransform({ labels }: { labels: SampleLabels }) {
     <div className="prop-seams__narrow">
       <PropertyPanel aria-label={labels.transform}>
         <PropertySection title={labels.transform} count={3}>
-          <PropertyRow label={labels.position}>
+          {/* The widest values are away from the default, so the reset arrows show at the narrowest width too. */}
+          <PropertyRow label={labels.position} reset={NARROW_RESET}>
             <AxisField value={WORST_POSITION} onChange={noop} unit="m" decimals={3} label={labels.position} />
           </PropertyRow>
-          <PropertyRow label={labels.rotation}>
+          <PropertyRow label={labels.rotation} reset={NARROW_RESET}>
             <EulerField value={WORST_ROTATION} onChange={noop} label={labels.rotation} />
           </PropertyRow>
-          <PropertyRow label={labels.scale}>
+          <PropertyRow label={labels.scale} reset={NARROW_RESET}>
             <AxisField value={HALF_SCALE} onChange={noop} decimals={3} label={labels.scale} />
           </PropertyRow>
         </PropertySection>

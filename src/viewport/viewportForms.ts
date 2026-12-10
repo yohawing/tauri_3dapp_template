@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { defineForm, type CustomFieldProps } from "../components/form";
 import type { ViewportMessageKey } from "../i18n/messages/viewport";
-import type { ViewportEnvironmentSettings, ViewportLightingSettings } from "../settings/model";
+import { DEFAULT_SETTINGS, type ViewportEnvironmentSettings, type ViewportLightingSettings } from "../settings/model";
 import type { CameraFov, CameraProjection, CameraViewPreset } from "./ViewportHost";
 
 /*
@@ -9,7 +9,8 @@ import type { CameraFov, CameraProjection, CameraViewPreset } from "./ViewportHo
  * each drawn by FormSurface as `[heading] / [Label | Control]` rows. The
  * structs mirror the IPC settings in src-tauri/src/protocol.rs; the camera
  * and display ones are the popover's slice of `Settings["viewport"]` plus the
- * camera view preset.
+ * camera view preset. Defaults (the reset arrows) are the settings defaults,
+ * `DEFAULT_SETTINGS.viewport`, the same values the settings dialog restores.
  */
 
 /** Camera popover: projection and FOV are settings, the view preset is an action on the camera. */
@@ -28,6 +29,12 @@ export interface ViewportDisplayForm {
 const FOVS = [30, 45, 60, 90] as const satisfies readonly CameraFov[];
 
 export const CAMERA_FORM = defineForm<ViewportCameraForm, ViewportMessageKey>({
+  defaults: {
+    projection: DEFAULT_SETTINGS.viewport.projection,
+    fov: DEFAULT_SETTINGS.viewport.fov,
+    // Unused: the view preset row has no reset (below).
+    viewPreset: "perspective",
+  },
   sections: [
     {
       id: "camera",
@@ -51,6 +58,7 @@ export const CAMERA_FORM = defineForm<ViewportCameraForm, ViewportMessageKey>({
           key: "viewPreset",
           kind: "segmented",
           label: "view",
+          reset: { none: "an action that moves the camera, not a stored setting" },
           options: [
             { value: "front", label: { key: "front" } },
             { value: "right", label: { key: "right" } },
@@ -66,6 +74,7 @@ export const CAMERA_FORM = defineForm<ViewportCameraForm, ViewportMessageKey>({
 const SHADOW_RESOLUTIONS = [512, 1024, 2048] as const satisfies readonly ViewportLightingSettings["shadowResolution"][];
 
 export const LIGHTING_FORM = defineForm<ViewportLightingSettings, ViewportMessageKey>({
+  defaults: DEFAULT_SETTINGS.viewport.lighting,
   sections: [
     {
       id: "tone",
@@ -142,11 +151,18 @@ export const LIGHTING_FORM = defineForm<ViewportLightingSettings, ViewportMessag
  */
 export function environmentForm(renderHdri: (props: CustomFieldProps<ViewportEnvironmentSettings>) => ReactNode) {
   return defineForm<ViewportEnvironmentSettings, ViewportMessageKey>({
+    defaults: DEFAULT_SETTINGS.viewport.environment,
     sections: [
       {
         id: "environment",
         fields: [
-          { kind: "custom", id: "hdri", label: "hdri", render: renderHdri },
+          {
+            kind: "custom",
+            id: "hdri",
+            label: "hdri",
+            render: renderHdri,
+            reset: { none: "a file picked over IPC; the row's Clear button already returns to no HDRI" },
+          },
           { key: "enabled", kind: "toggle", label: "enabled", disabledWhen: (environment) => environment.path.length === 0 },
           {
             key: "rotationDegrees",
@@ -174,6 +190,7 @@ export function environmentForm(renderHdri: (props: CustomFieldProps<ViewportEnv
 }
 
 export const DISPLAY_FORM = defineForm<ViewportDisplayForm, ViewportMessageKey>({
+  defaults: { showGrid: DEFAULT_SETTINGS.viewport.showGrid, showBones: DEFAULT_SETTINGS.viewport.showBones },
   sections: [
     {
       id: "display",

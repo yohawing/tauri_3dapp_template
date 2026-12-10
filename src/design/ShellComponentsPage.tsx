@@ -8,6 +8,7 @@ import { Select } from "../components/primitives";
 import { ConsoleDrawer } from "../console/ConsoleDrawer";
 import { createConsoleStore } from "../console/state";
 import { I18nProvider, type Locale } from "../i18n";
+import { FieldResetTextProvider } from "../shell/FieldResetTextProvider";
 import { Inspector } from "../panels/Inspector";
 import { MenuBar } from "../panels/MenuBar";
 import { Outliner } from "../panels/Outliner";
@@ -120,6 +121,7 @@ export function ShellComponentsPage() {
 
   return (
     <I18nProvider locale={locale}>
+      <FieldResetTextProvider>
       <main className="components-page">
         <aside className="components-page__nav">
           <div><strong>Tauri3D UI</strong><span>Production component catalog</span></div>
@@ -182,6 +184,7 @@ export function ShellComponentsPage() {
           <Story id="size-audit" title="Size audit" note="rendered heights per component class against the height scale (also window.__t3SizeAudit() in dev)"><SizeAuditStory /></Story>
         </div>
       </main>
+      </FieldResetTextProvider>
     </I18nProvider>
   );
 }

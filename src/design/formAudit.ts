@@ -8,6 +8,11 @@
  * `<label for>`, and carries no caption of its own: the label cell is the
  * caption. Units and axis letters are the only text allowed inside a control.
  *
+ * Every row also declares its reset to default: `data-field-reset` (the row
+ * knows its default; its label cell shows the reset arrow,
+ * `[data-field-reset-button]`, exactly while the row is `data-field-dirty`
+ * and not disabled) or `data-field-reset-none="<reason>"`.
+ *
  * A subtree may opt out with `data-form-exempt="<reason>"`; the reason is
  * required. Run it from the catalog's "Size audit" story, or from the console
  * in any dev build with `window.__t3FormAudit()`.
@@ -23,7 +28,13 @@ export type FormRule =
   /** (d) A control that draws its own caption. */
   | "caption"
   /** An exemption without a reason. */
-  | "exempt-without-reason";
+  | "exempt-without-reason"
+  /** (e) A row that declares neither a default nor `data-field-reset-none="<reason>"`. */
+  | "reset-undeclared"
+  /** (f) A dirty, enabled row with a default but no reset arrow. */
+  | "reset-missing"
+  /** (g) A reset arrow on a row at its default (or without one, or disabled). */
+  | "reset-stale";
 
 export interface FormViolation {
   rule: FormRule;
@@ -100,6 +111,33 @@ function captionIn(control: Element, labelText: string): Element | null {
   return null;
 }
 
+function rowName(row: Element): string {
+  return row.querySelector("[data-field-label]")?.textContent?.trim() ?? "?";
+}
+
+/** The reset rule for one row. */
+function auditReset(row: Element): FormViolation[] {
+  const declared = row.hasAttribute("data-field-reset");
+  const none = row.getAttribute("data-field-reset-none")?.trim();
+  const button = row.querySelector("[data-field-reset-button]");
+  const dirty = row.hasAttribute("data-field-dirty");
+  const disabled = row.hasAttribute("data-disabled");
+  if (!declared && !none) {
+    return [{
+      rule: "reset-undeclared",
+      message: `field row "${rowName(row)}" declares no default (data-field-reset) and no data-field-reset-none="<reason>"`,
+      element: row,
+    }];
+  }
+  if (declared && dirty && !disabled && !button) {
+    return [{ rule: "reset-missing", message: `field row "${rowName(row)}" is off its default but shows no reset arrow`, element: row }];
+  }
+  if (button && (!declared || !dirty || disabled)) {
+    return [{ rule: "reset-stale", message: `field row "${rowName(row)}" shows a reset arrow it cannot use`, element: button }];
+  }
+  return [];
+}
+
 /** Checks every form surface under (and including) `root`. Empty when the rule holds. */
 export function auditForm(root: ParentNode = document): FormViolation[] {
   const violations: FormViolation[] = [];
@@ -118,6 +156,11 @@ export function auditForm(root: ParentNode = document): FormViolation[] {
           element: exempt,
         });
       }
+    }
+    for (const row of Array.from(surface.querySelectorAll("[data-field-row]"))) {
+      if (seen.has(row) || row.closest("[data-form-exempt]")) continue;
+      seen.add(row);
+      violations.push(...auditReset(row));
     }
     const perRow = new Map<Element, Element[]>();
     for (const control of topLevelControls(surface)) {

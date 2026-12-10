@@ -28,3 +28,33 @@ export function useFieldRow(): FieldRowLabelling | null {
 
 /** Id of the enclosing section heading, so rows can prefix their name with it. */
 export const FieldSectionContext = createContext<string | null>(null);
+
+/**
+ * Strings of the reset-to-default arrow every field row carries (see
+ * PropertyRow). Components never import i18n; the app provides the
+ * translated set (shell/FieldResetTextProvider.tsx) and this English set is
+ * the fallback for a row rendered outside it (tests, isolated stories).
+ */
+export interface FieldResetText {
+  /** Accessible name of the arrow, e.g. "Reset Exposure to default". */
+  resetToDefault: (label: string) => string;
+  /** Tooltip, e.g. "Default: 1.0". */
+  defaultValue: (value: string) => string;
+  /** A toggle's value in the tooltip. */
+  on: string;
+  off: string;
+}
+
+export const DEFAULT_FIELD_RESET_TEXT: FieldResetText = {
+  resetToDefault: (label) => `Reset ${label} to default`,
+  defaultValue: (value) => `Default: ${value}`,
+  on: "On",
+  off: "Off",
+};
+
+export const FieldResetTextContext = createContext<FieldResetText>(DEFAULT_FIELD_RESET_TEXT);
+
+/** The reset arrow's strings in the current locale. */
+export function useFieldResetText(): FieldResetText {
+  return useContext(FieldResetTextContext);
+}

@@ -21,12 +21,14 @@ export interface TooltipProps {
   /** Hover delay in ms. Defaults to TOOLTIP_DELAY_MS; override only in catalog specimens. */
   delay?: number;
   side?: FloatingSide;
+  /** Show nothing (e.g. a truncation hint while the text fits). */
+  disabled?: boolean;
 }
 
 /** A small label plane shown on hover or keyboard focus of `children`. */
-export function Tooltip({ content, shortcut, children, delay = TOOLTIP_DELAY_MS, side = "bottom" }: TooltipProps) {
+export function Tooltip({ content, shortcut, children, delay = TOOLTIP_DELAY_MS, side = "bottom", disabled = false }: TooltipProps) {
   return (
-    <BaseTooltip.Root>
+    <BaseTooltip.Root disabled={disabled}>
       <BaseTooltip.Trigger render={children} delay={delay} />
       <BaseTooltip.Portal>
         <BaseTooltip.Positioner className="prim-positioner" side={side} sideOffset={6} collisionPadding={8}>

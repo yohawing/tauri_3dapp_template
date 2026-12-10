@@ -4,11 +4,12 @@ import { Segmented } from "../controls/Segmented";
 import { Toggle } from "../controls/Toggle";
 import { Select } from "../primitives";
 import { ColorField, type ColorPickerLabels } from "../property/ColorField";
-import { PropertyPanel, PropertyRow, PropertySection } from "../property/PropertyPanel";
-import { ScalarField } from "../property/ScalarField";
+import { PropertyPanel, PropertyRow, PropertySection, type FieldReset } from "../property/PropertyPanel";
+import { ScalarField, decimalsForStep } from "../property/ScalarField";
 import { TextValue } from "../property/TextValue";
-import type { Form, FormChange, FormField, FormOption, FormSection, OptionLabel } from "./defineForm";
-import { FieldSectionContext } from "./fieldRowContext";
+import { formValuesEqual, type Form, type FormChange, type FormField, type FormOption, type FormSection, type OptionLabel } from "./defineForm";
+import { FieldSectionContext, useFieldResetText, type FieldResetText } from "./fieldRowContext";
+import { formatNumberDefault, formatOptionDefault, formatToggleDefault, formatVectorDefault } from "./formatDefault";
 import "./FormSurface.css";
 
 /*
@@ -23,7 +24,8 @@ import "./FormSurface.css";
  *
  * Every row is a PropertyRow, so the control is named by the row's label
  * cell. A field's `isDisabled` greys its row without hiding it, so the
- * layout never jumps.
+ * layout never jumps. Every row carries the field's reset: the arrow after
+ * the label restores `get(defaults)` through the same commit as an edit.
  */
 
 export type FormSurfaceVariant = "panel" | "popover" | "settings";
@@ -156,6 +158,28 @@ function FieldControl<T, L extends string>({ field, value, disabled, commit, rep
   }
 }
 
+/** The default as the field's control would show it. */
+function formatDefault<T, L extends string>(field: FormField<T, L>, value: unknown, text: (key: L) => string, resetText: FieldResetText): string {
+  switch (field.kind) {
+    case "toggle":
+      return formatToggleDefault(value === true, resetText);
+    case "scalar":
+      return formatNumberDefault(Number(value), field.decimals ?? decimalsForStep(field.step), field.unit);
+    case "number":
+      // ScrubField's own default is 3 decimals.
+      return formatNumberDefault(Number(value), field.decimals ?? 3, field.unit);
+    case "select":
+    case "segmented":
+      return formatOptionDefault(value, field.options.map((option) => ({ value: option.value, label: optionText(option.label, text) })));
+    case "vector3":
+      return formatVectorDefault(value as number[], field.decimals ?? 3, field.unit);
+    case "color":
+    case "text":
+    case "custom":
+      return String(value);
+  }
+}
+
 /** Renders a form (or a list of its sections) as `[heading] / [Label | Control]` rows. */
 export function FormSurface<T, L extends string>({
   form,
@@ -185,6 +209,16 @@ export function FormSurface<T, L extends string>({
     onChange(next, { fieldId: field.id, key: field.key, value: next });
   };
   const surface = { pickerLabels, collisionBoundary, viewportUi };
+  const resetText = useFieldResetText();
+  const resetOf = (field: FormField<T, L>): FieldReset => {
+    const spec = field.reset;
+    if (spec.kind === "none") return { none: spec.reason };
+    return {
+      isDefault: formValuesEqual(field.get(value), spec.value),
+      defaultText: formatDefault(field, spec.value, text, resetText),
+      onReset: () => commit(field, spec.value),
+    };
+  };
   const size = variant === "settings" ? "md" : "sm";
 
   const rows = (section: FormSection<T, L>) =>
@@ -196,6 +230,7 @@ export function FormSurface<T, L extends string>({
           key={field.id}
           fieldId={field.id}
           label={label}
+          reset={resetOf(field)}
           description={variant === "settings" && field.descriptionKey ? text(field.descriptionKey) : undefined}
           disabled={fieldDisabled}
         >

@@ -118,6 +118,12 @@ describe("settings registry", () => {
     }
   });
 
+  it("gives every item its DEFAULT_SETTINGS value as the row's reset default", () => {
+    for (const item of allSettingsItems()) {
+      expect(item.reset, item.id).toEqual({ kind: "default", value: item.get(DEFAULT_SETTINGS) });
+    }
+  });
+
   it("restores only the items of one category", () => {
     const viewport = SETTINGS_REGISTRY.find((category) => category.id === "viewport")!;
     const changed: Settings = {

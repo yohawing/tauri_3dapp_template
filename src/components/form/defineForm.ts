@@ -18,6 +18,13 @@ import type { HexColor } from "../property/color";
  *   for a nested path, or lens a whole section with `lensSection`.
  * - A surface that a schema cannot express (a file pick over IPC) uses a
  *   `custom` field: it is still a labelled row, only its control is custom.
+ * - Every field has a default, so every row carries a reset arrow. The one
+ *   design: a form takes a `defaults: T` struct (`DEFAULT_SETTINGS.ui`, ...)
+ *   and a field's default is `get(defaults)`. A form without `defaults` does
+ *   not compile. The only way out is `reset: { none: "<reason>" }` on a field
+ *   whose value has no meaningful default (an action, an IPC pick); a
+ *   `custom` field must say so, since its control is not a value of `T`. An
+ *   empty reason throws at definition time.
  *
  * `defineForm` also checks the layout rule at definition time: a surface with
  * more than one section titles every section, and a titled section holds two
@@ -47,6 +54,11 @@ export type KindsFor<V> =
 
 export type FieldKind = "toggle" | "color" | "vector3" | "scalar" | "number" | "text" | "select" | "segmented" | "custom";
 
+/** Opts a field out of reset-to-default, with the reason (shown as `data-field-reset-none`). */
+export interface ResetNone {
+  none: string;
+}
+
 interface FieldCommon<T, L extends string> {
   /** Stable id (search, restore, `data-field-id`); defaults to the key. */
   id?: string;
@@ -72,7 +84,7 @@ type KindProps<V, L extends string, Kind> =
 
 /** Every valid field for key `K` of `T`: one member per allowed kind. */
 export type KeyedFieldDef<T, L extends string, K extends keyof T> = {
-  [Kind in KindsFor<T[K]>]: FieldCommon<T, L> & Access<T, T[K]> & { key: K; kind: Kind } & KindProps<T[K], L, Kind>;
+  [Kind in KindsFor<T[K]>]: FieldCommon<T, L> & Access<T, T[K]> & { key: K; kind: Kind; reset?: ResetNone } & KindProps<T[K], L, Kind>;
 }[KindsFor<T[K]>];
 
 export interface CustomFieldProps<T> {
@@ -86,6 +98,8 @@ export interface CustomFieldDef<T, L extends string> extends FieldCommon<T, L> {
   id: string;
   key?: never;
   render: (props: CustomFieldProps<T>) => ReactNode;
+  /** Required: a custom control is not a value of `T`, so it has no default to restore. */
+  reset: ResetNone;
 }
 
 export type FormFieldDef<T, L extends string> =
@@ -100,10 +114,15 @@ export interface FormSectionDef<T, L extends string> {
 }
 
 export interface FormDef<T, L extends string> {
+  /** The default of every field: a field's default is its `get(defaults)`. */
+  defaults: T;
   sections: readonly FormSectionDef<T, L>[];
 }
 
 // ---------- compiled (render-time) shape ----------
+
+/** A compiled field's default (a field value, as `get` returns it), or why it has none. */
+export type FieldDefault = { kind: "default"; value: unknown } | { kind: "none"; reason: string };
 
 interface CompiledCommon<T, L extends string> {
   id: string;
@@ -117,6 +136,7 @@ interface CompiledCommon<T, L extends string> {
   set: (value: T, next: unknown) => T;
   isDisabled: (value: T) => boolean;
   isVisible: (value: T) => boolean;
+  reset: FieldDefault;
 }
 
 export type FormField<T, L extends string> =
@@ -185,7 +205,14 @@ function accept(field: FormField<unknown, string>, next: unknown): { ok: true; v
 /** Kind-specific props copied from a definition into its compiled field. */
 const KIND_PROPS = ["min", "max", "step", "unit", "decimals", "options"] as const;
 
-function compileField<T, L extends string>(def: FormFieldDef<T, L>): FormField<T, L> {
+function noneReason(def: { id?: string; key?: unknown; reset?: ResetNone }): FieldDefault | null {
+  if (def.reset === undefined) return null;
+  const reason = def.reset.none.trim();
+  if (!reason) throw new Error(`form field "${def.id ?? String(def.key)}": reset: { none } needs a reason`);
+  return { kind: "none", reason };
+}
+
+function compileField<T, L extends string>(def: FormFieldDef<T, L>, defaults: T): FormField<T, L> {
   const always = () => false;
   const common = {
     keywords: def.keywords ?? [],
@@ -204,6 +231,7 @@ function compileField<T, L extends string>(def: FormFieldDef<T, L>): FormField<T
       render: custom.render,
       get: (value) => value,
       set: (value) => value,
+      reset: noneReason(custom) ?? { kind: "none", reason: "custom control" },
     };
   }
   // The typed layer guaranteed `kind` matches `T[key]`; from here values are checked at run time.
@@ -218,7 +246,8 @@ function compileField<T, L extends string>(def: FormFieldDef<T, L>): FormField<T
   }
   const read = typed.get ?? ((value: T) => value[key]);
   const write = typed.set ?? ((value: T, next: unknown) => ({ ...value, [key]: next }) as T);
-  const field = { ...common, ...extra, id: typed.id ?? key, key, kind, get: read } as unknown as FormField<T, L>;
+  const reset = noneReason(typed as { id?: string; key: unknown; reset?: ResetNone }) ?? { kind: "default", value: read(defaults) };
+  const field = { ...common, ...extra, id: typed.id ?? key, key, kind, get: read, reset } as unknown as FormField<T, L>;
   field.set = (value, next) => {
     const checked = accept(field as FormField<unknown, string>, next);
     return checked.ok ? write(value, checked.value) : value;
@@ -241,7 +270,7 @@ export function defineForm<T, L extends string>(def: FormDef<T, L>): Form<T, L> 
     sections: def.sections.map((section) => ({
       id: section.id,
       titleKey: section.title,
-      fields: section.fields.map(compileField),
+      fields: section.fields.map((field) => compileField(field, def.defaults)),
     })),
   };
 }
@@ -291,6 +320,16 @@ export function lensSection<O, I, L extends string>(
 export function formFields<T, L extends string>(form: Form<T, L> | readonly FormSection<T, L>[]): FormField<T, L>[] {
   const sections = "sections" in form ? form.sections : form;
   return sections.flatMap((section) => [...section.fields]);
+}
+
+/** Whether the field holds its default in `value` (false for a field without one). */
+export function isAtDefault<T, L extends string>(field: FormField<T, L>, value: T): boolean {
+  return field.reset.kind === "default" && formValuesEqual(field.get(value), field.reset.value);
+}
+
+/** `value` with the field restored to its default (unchanged for a field without one). */
+export function resetField<T, L extends string>(field: FormField<T, L>, value: T): T {
+  return field.reset.kind === "default" ? field.set(value, field.reset.value) : value;
 }
 
 /** Structural equality for field values (numbers, strings, booleans, vectors). */

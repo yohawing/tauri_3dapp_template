@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import { Tooltip } from "../primitives";
+import { useTruncated } from "./useTruncated";
 
 export interface TextValueProps {
   children: ReactNode;
@@ -7,12 +9,20 @@ export interface TextValueProps {
   className?: string;
 }
 
-/** A read-only value: `ink-2`, single line, ellipsis with the full text as a tooltip. */
+/**
+ * A read-only value: `ink-2`, single line, ellipsis. While the ellipsis cuts
+ * the text off, the full text shows in a Tooltip (not the native `title`,
+ * whose OS delay cannot be set).
+ */
 export function TextValue({ children, mono = false, className = "" }: TextValueProps) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const truncated = useTruncated(ref, children);
   const classes = ["property-text", mono ? "property-text--mono" : "", className].filter(Boolean).join(" ");
   return (
-    <span className={classes} title={typeof children === "string" ? children : undefined}>
-      {children}
-    </span>
+    <Tooltip content={children} disabled={!truncated || typeof children !== "string"}>
+      <span ref={ref} className={classes}>
+        {children}
+      </span>
+    </Tooltip>
   );
 }

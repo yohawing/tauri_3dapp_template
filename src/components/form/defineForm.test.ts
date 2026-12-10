@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defineForm, formFields, formPatch, formValuesEqual, lensSection, type HexColor } from "./defineForm";
+import { defineForm, formFields, formPatch, formValuesEqual, isAtDefault, lensSection, resetField, type HexColor } from "./defineForm";
 
 interface Sample {
   exposure: number;
@@ -23,7 +23,7 @@ const SAMPLE: Sample = {
   name: "cube",
 };
 
-const one = <F>(fields: F) => ({ sections: [{ id: "s", fields }] });
+const one = <F>(fields: F) => ({ defaults: SAMPLE, sections: [{ id: "s", fields }] });
 
 // ---------- the type layer: a kind must fit its key's type ----------
 // These are checked by `tsc -b` (tests are part of the build), not at run time.
@@ -58,12 +58,27 @@ function typeLevelCases(): void {
   defineForm<Sample, Key>(one([{ key: "shadows", kind: "toggle", label: "Shadows" }]));
   // @ts-expect-error a vector3 edits [number, number, number] only
   defineForm<Sample, Key>(one([{ key: "exposure", kind: "vector3", label: "exposure" }]));
+
+  // Every field has a default ("必ず"): the form's `defaults` struct, or an explicit `reset: { none }`.
+  defineForm<Sample, Key>(one([{ key: "shadows", kind: "toggle", label: "shadows", reset: { none: "an action" } }]));
+  defineForm<Sample, Key>(one([{ kind: "custom", id: "pick", label: "name", render: () => null, reset: { none: "an IPC pick" } }]));
+  // @ts-expect-error a form without defaults does not compile
+  defineForm<Sample, Key>({ sections: [{ id: "s", fields: [{ key: "shadows", kind: "toggle", label: "shadows" }] }] });
+  // @ts-expect-error the defaults are a whole struct: a missing key has no default
+  defineForm<Sample, Key>({ defaults: { exposure: 1 }, sections: [{ id: "s", fields: [{ key: "shadows", kind: "toggle", label: "shadows" }] }] });
+  // @ts-expect-error a default has the field's type
+  defineForm<Sample, Key>({ defaults: { ...SAMPLE, shadows: 1 }, sections: [{ id: "s", fields: [{ key: "shadows", kind: "toggle", label: "shadows" }] }] });
+  // @ts-expect-error a custom field has no value default, so it must say why it has no reset
+  defineForm<Sample, Key>(one([{ kind: "custom", id: "pick", label: "name", render: () => null }]));
+  // @ts-expect-error the escape hatch carries a reason
+  defineForm<Sample, Key>(one([{ key: "shadows", kind: "toggle", label: "shadows", reset: {} }]));
 }
 void typeLevelCases;
 
 // ---------- run time ----------
 
 const FORM = defineForm<Sample, Key>({
+  defaults: SAMPLE,
   sections: [
     {
       id: "a",
@@ -152,12 +167,14 @@ describe("defineForm", () => {
 
   it("enforces the layout rule", () => {
     expect(() => defineForm<Sample, Key>({
+      defaults: SAMPLE,
       sections: [
         { id: "a", fields: [{ key: "shadows", kind: "toggle", label: "shadows" }] },
         { id: "b", fields: [{ key: "shadows", kind: "toggle", label: "shadows" }] },
       ],
     })).toThrow();
     expect(() => defineForm<Sample, Key>({
+      defaults: SAMPLE,
       sections: [{ id: "a", title: "group", fields: [{ key: "shadows", kind: "toggle", label: "shadows" }] }],
     })).toThrow();
   });
@@ -176,6 +193,44 @@ describe("defineForm", () => {
     expect(exposure.set(outer, "bad")).toBe(outer);
     const tonemap = section.fields.find((compiled) => compiled.id === "inner.tonemap")!;
     expect(tonemap.isDisabled({ ...outer, inner: { ...SAMPLE, shadows: false } })).toBe(true);
+  });
+
+  it("takes every field's default from the defaults struct", () => {
+    expect(field("exposure").reset).toEqual({ kind: "default", value: 1 });
+    expect(field("position").reset).toEqual({ kind: "default", value: [0, 1, 2] });
+    const changed = { ...SAMPLE, exposure: 3, position: [4, 5, 6] as [number, number, number] };
+    expect(isAtDefault(field("exposure"), SAMPLE)).toBe(true);
+    expect(isAtDefault(field("exposure"), changed)).toBe(false);
+    expect(resetField(field("exposure"), changed).exposure).toBe(1);
+    expect(isAtDefault(field("position"), changed)).toBe(false);
+    expect(resetField(field("position"), changed).position).toEqual([0, 1, 2]);
+  });
+
+  it("reads defaults through a get override and keeps them through a lens", () => {
+    const form = defineForm<Sample, Key>(one([
+      { key: "exposure", kind: "number", label: "exposure", get: (sample) => sample.exposure * 100, set: (sample, next) => ({ ...sample, exposure: next / 100 }) },
+    ]));
+    const [percent] = formFields(form.sections);
+    expect(percent.reset).toEqual({ kind: "default", value: 100 });
+    const section = lensSection(FORM.sections[0], {
+      get: (value: { inner: Sample }) => value.inner,
+      set: (_value, inner: Sample) => ({ inner }),
+    });
+    const exposure = section.fields.find((compiled) => compiled.id === "exposure")!;
+    expect(resetField(exposure, { inner: { ...SAMPLE, exposure: 3 } })).toEqual({ inner: SAMPLE });
+  });
+
+  it("opts out only with a reason", () => {
+    const form = defineForm<Sample, Key>(one([
+      { key: "shadows", kind: "toggle", label: "shadows", reset: { none: "an action" } },
+      { kind: "custom", id: "pick", label: "name", render: () => null, reset: { none: "an IPC pick" } },
+    ]));
+    expect(formFields(form.sections).map((compiled) => compiled.reset)).toEqual([
+      { kind: "none", reason: "an action" },
+      { kind: "none", reason: "an IPC pick" },
+    ]);
+    expect(isAtDefault(formFields(form.sections)[0], SAMPLE)).toBe(false);
+    expect(() => defineForm<Sample, Key>(one([{ key: "shadows", kind: "toggle", label: "shadows", reset: { none: "  " } }]))).toThrow(/reason/);
   });
 
   it("patches only the changed key and compares vectors by value", () => {

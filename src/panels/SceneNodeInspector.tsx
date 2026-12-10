@@ -15,6 +15,15 @@ import type {
   SelectedSceneNode,
 } from "../scene/core/projection";
 import { INSPECTOR_FIELD_RENDERERS } from "./InspectorFields";
+import {
+  NATIVE_CUBE_ID,
+  NATIVE_CUBE_MATERIAL_DEFAULTS,
+  NATIVE_KEY_LIGHT_DEFAULTS,
+  NATIVE_KEY_LIGHT_ID,
+  NATIVE_TRANSFORM_DEFAULTS,
+  NO_AUTHORED_DEFAULT,
+  sameDirection,
+} from "./nativeSceneDefaults";
 
 export type SceneCommandDispatch = (command: SceneCommand) => void;
 
@@ -68,7 +77,8 @@ function validDirection(direction: Vector3): Vector3 | null {
  * The inspector's sections for one Native selection, as property groups:
  * Transform, then Light or Material. Every edit becomes a `SceneCommand`;
  * edits Native would refuse are dropped here, and the field's edit buffer
- * snaps back to the projection.
+ * snaps back to the projection. Reset arrows restore the Native defaults
+ * (nativeSceneDefaults.ts) through the same commands.
  */
 export function sceneNodeGroups(
   selected: SelectedSceneNode,
@@ -97,6 +107,7 @@ export function sceneNodeGroups(
           unit: "m",
           step: 0.01,
           decimals: 3,
+          reset: { default: NATIVE_TRANSFORM_DEFAULTS.translation },
           onChange: editable ? (translation) => setTransform({ translation }) : undefined,
         },
         {
@@ -104,6 +115,7 @@ export function sceneNodeGroups(
           key: "rotation",
           label: t.rotation,
           value: current.rotation,
+          reset: { default: NATIVE_TRANSFORM_DEFAULTS.rotation },
           onChange: editable ? (rotation) => setTransform({ rotation }) : undefined,
         },
         {
@@ -113,6 +125,7 @@ export function sceneNodeGroups(
           value: current.scale,
           step: 0.01,
           decimals: 3,
+          reset: { default: NATIVE_TRANSFORM_DEFAULTS.scale },
           onChange: editable ? (scale) => setTransform({ scale }) : undefined,
         },
       ],
@@ -121,13 +134,17 @@ export function sceneNodeGroups(
 
   const light = selected.light;
   if (light) {
+    const keyLight = nodeId === NATIVE_KEY_LIGHT_ID ? NATIVE_KEY_LIGHT_DEFAULTS : null;
+    const lightReset = <V,>(value: (defaults: typeof NATIVE_KEY_LIGHT_DEFAULTS) => V) =>
+      keyLight ? { default: value(keyLight) } : { none: NO_AUTHORED_DEFAULT };
     const fields: PropertyField[] = [
-      { kind: "text", key: "type", label: t.type, value: lightTypeLabel(light.lightType, t) },
+      { kind: "text", key: "type", label: t.type, value: lightTypeLabel(light.lightType, t), reset: { none: "read-only" } },
       {
         kind: "color",
         key: "color",
         label: t.color,
         value: sceneColorToHex(light.color),
+        reset: lightReset((defaults) => defaults.color),
         onChange: (hex) => dispatch({ type: "setLightColor", nodeId, color: hexToSceneColor(hex, light.color[3]) }),
       },
       {
@@ -135,6 +152,7 @@ export function sceneNodeGroups(
         key: "intensity",
         label: t.intensity,
         value: light.intensity,
+        reset: lightReset((defaults) => defaults.intensity),
         min: 0,
         max: 20,
         step: 0.1,
@@ -147,6 +165,7 @@ export function sceneNodeGroups(
         key: "direction",
         label: t.direction,
         value: light.direction,
+        reset: keyLight ? { default: keyLight.direction, equals: sameDirection } : { none: NO_AUTHORED_DEFAULT },
         step: 0.01,
         decimals: 3,
         onChange: (value) => {
@@ -161,6 +180,7 @@ export function sceneNodeGroups(
         key: "enabled",
         label: t.enabled,
         value: light.enabled,
+        reset: lightReset((defaults) => defaults.enabled),
         onChange: (enabled) => dispatch({ type: "setLightEnabled", nodeId, enabled }),
       },
       {
@@ -168,6 +188,7 @@ export function sceneNodeGroups(
         key: "castShadows",
         label: t.castShadows,
         value: light.castsShadows,
+        reset: lightReset((defaults) => defaults.castShadows),
         onChange: (castsShadows) => dispatch({ type: "setLightCastsShadows", nodeId, castsShadows }),
       },
     );
@@ -176,6 +197,9 @@ export function sceneNodeGroups(
 
   const material = selected.material;
   if (material) {
+    const cube = nodeId === NATIVE_CUBE_ID ? NATIVE_CUBE_MATERIAL_DEFAULTS : null;
+    const materialReset = <V,>(value: (defaults: typeof NATIVE_CUBE_MATERIAL_DEFAULTS) => V) =>
+      cube ? { default: value(cube) } : { none: NO_AUTHORED_DEFAULT };
     groups.push({
       id: "material",
       title: t.material,
@@ -186,6 +210,7 @@ export function sceneNodeGroups(
           key: "color",
           label: t.color,
           value: sceneColorToHex(material.color),
+          reset: materialReset((defaults) => defaults.color),
           onChange: (hex) => dispatch({ type: "setBaseColor", nodeId, color: hexToSceneColor(hex, material.color[3]) }),
         },
         {
@@ -193,6 +218,7 @@ export function sceneNodeGroups(
           key: "metallic",
           label: t.metallic,
           value: material.metallic,
+          reset: materialReset((defaults) => defaults.metallic),
           min: 0,
           max: 1,
           step: 0.01,
@@ -203,6 +229,7 @@ export function sceneNodeGroups(
           key: "roughness",
           label: t.roughness,
           value: material.roughness,
+          reset: materialReset((defaults) => defaults.roughness),
           min: 0,
           max: 1,
           step: 0.01,

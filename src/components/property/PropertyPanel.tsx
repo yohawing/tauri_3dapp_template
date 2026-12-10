@@ -1,6 +1,8 @@
-import { useContext, useId, useState, type PointerEvent, type ReactNode } from "react";
-import { FieldRowContext, FieldSectionContext } from "../form/fieldRowContext";
+import { useContext, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { FieldRowContext, FieldSectionContext, useFieldResetText } from "../form/fieldRowContext";
 import { Icon } from "../icons";
+import { Tooltip } from "../primitives";
+import { useTruncated } from "./useTruncated";
 import "./PropertyPanel.css";
 
 /*
@@ -10,6 +12,8 @@ import "./PropertyPanel.css";
  * width (`--property-label-width`) on the left, left-aligned `ink-3`, one line
  * with an ellipsis; the control cell fills the rest; the row is as tall as
  * its control. A heading groups two or more rows, never a single control.
+ * Every row declares its reset: a default (the label cell then carries a
+ * reset arrow while the value differs from it) or `{ none: reason }`.
  * `src/design/formAudit.ts` checks the rendered result.
  */
 
@@ -94,9 +98,21 @@ export function PropertySection({
   );
 }
 
+/**
+ * A row's reset-to-default. Either the row knows its default (`isDefault`
+ * says whether the value equals it, `onReset` restores it through the same
+ * commit path as an edit, `defaultText` is the default formatted like the
+ * field), or it says why it has none (read-only or custom rows).
+ */
+export type FieldReset =
+  | { isDefault: boolean; defaultText: string; onReset: () => void }
+  | { none: string };
+
 export interface PropertyRowProps {
   /** Label cell, `ink-3`; it names the control (`aria-labelledby`). */
   label: ReactNode;
+  /** Required: the reset arrow's default, or why the row has none. */
+  reset: FieldReset;
   /** Settings rows: a description under the label, which also describes the control. */
   description?: ReactNode;
   /** Shown in the error colour below the value. */
@@ -108,19 +124,58 @@ export interface PropertyRowProps {
   className?: string;
 }
 
-/** Shows the full label as a tooltip only when the cell cuts it off. */
-function titleWhenTruncated(event: PointerEvent<HTMLElement>) {
-  const cell = event.currentTarget;
-  if (cell.scrollWidth > cell.clientWidth) cell.title = cell.textContent ?? "";
-  else cell.removeAttribute("title");
+/** The label text; the full label shows in a Tooltip only while the cell cuts it off. */
+function RowLabel({ id, children }: { id: string; children: ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const truncated = useTruncated(ref, children);
+  return (
+    <Tooltip content={children} disabled={!truncated}>
+      <span ref={ref} className="property-row__label" id={id} data-field-label="">
+        {children}
+      </span>
+    </Tooltip>
+  );
+}
+
+const FOCUSABLE = "input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex='-1'])";
+
+/** After a reset the arrow disappears, so focus moves to the row's control. */
+function focusRowControl(event: MouseEvent<HTMLElement>) {
+  const cell = event.currentTarget.closest("[data-field-row]")?.querySelector("[data-field-value]");
+  const control = cell?.querySelector<HTMLElement>(FOCUSABLE);
+  control?.focus();
+}
+
+/** The reset arrow after the label text: an icon-only ghost button, shown only while the value is not the default. */
+function ResetButton({ label, defaultText, onReset }: { label: string; defaultText: string; onReset: () => void }) {
+  const text = useFieldResetText();
+  return (
+    <Tooltip content={text.defaultValue(defaultText)}>
+      <button
+        type="button"
+        className="property-row__reset"
+        aria-label={text.resetToDefault(label)}
+        data-field-reset-button=""
+        onClick={(event) => {
+          onReset();
+          focusRowControl(event);
+        }}
+      >
+        <Icon name="undo-2" size={14} />
+      </button>
+    </Tooltip>
+  );
 }
 
 /**
  * The one field row: label cell on the left, control cell on the right
  * (`data-field-row`, `data-field-label`). Its control is named by the label
- * cell (prefixed by the section heading) through `FieldRowContext`.
+ * cell (prefixed by the section heading) through `FieldRowContext`. The label
+ * cell ends with the reset arrow while the value differs from its default
+ * (`data-field-reset`), or the row says why it has none
+ * (`data-field-reset-none`).
  */
-export function PropertyRow({ label, description, error, fieldId, disabled, children, className = "" }: PropertyRowProps) {
+export function PropertyRow({ label, reset, description, error, fieldId, disabled, children, className = "" }: PropertyRowProps) {
   const labelId = useId();
   const descriptionId = useId();
   const headingId = useContext(FieldSectionContext);
@@ -131,9 +186,18 @@ export function PropertyRow({ label, description, error, fieldId, disabled, chil
     labelledBy: headingId ? `${headingId} ${labelId}` : labelId,
     describedBy: hasDescription ? descriptionId : undefined,
   };
+  const declared = "isDefault" in reset;
+  const dirty = declared && !reset.isDefault;
+  // Not rendered at the default: the label column has a fixed width (and a
+  // settings title line is as tall as the arrow), so its arrival shifts
+  // nothing; a hidden button would only cost the label its room.
+  const showReset = declared && dirty && !disabled;
   const labelCell = (
-    <span className="property-row__label" id={labelId} data-field-label="" onPointerEnter={titleWhenTruncated}>
-      {label}
+    <span className="property-row__head">
+      <RowLabel id={labelId}>{label}</RowLabel>
+      {showReset && (
+        <ResetButton label={typeof label === "string" ? label : ""} defaultText={reset.defaultText} onReset={reset.onReset} />
+      )}
     </span>
   );
   const classes = ["property-row", hasDescription ? "property-row--described" : "", className].filter(Boolean).join(" ");
@@ -146,6 +210,9 @@ export function PropertyRow({ label, description, error, fieldId, disabled, chil
       data-field-id={fieldId}
       data-invalid={hasError || undefined}
       data-disabled={disabled || undefined}
+      data-field-reset={declared ? "" : undefined}
+      data-field-reset-none={declared ? undefined : reset.none}
+      data-field-dirty={dirty || undefined}
     >
       {hasDescription ? (
         <div className="property-row__text">

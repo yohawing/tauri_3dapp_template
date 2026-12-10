@@ -21,6 +21,13 @@ const en = {
   loadingConsole: "Loading console…",
   retry: "Retry",
   emptyLayout: "No panels open",
+  /** Accessible name of a form row's reset-to-default arrow. */
+  resetToDefault: (label: string) => `Reset ${label} to default`,
+  /** Tooltip of the reset arrow: the default, formatted like the field. */
+  defaultValue: (value: string) => `Default: ${value}`,
+  /** A toggle's value in the reset tooltip. */
+  on: "On",
+  off: "Off",
 };
 
 const ja = {
@@ -46,6 +53,10 @@ const ja = {
   loadingConsole: "コンソールを読み込み中…",
   retry: "再試行",
   emptyLayout: "開いているパネルはありません",
+  resetToDefault: (label: string) => `${label}をデフォルトに戻す`,
+  defaultValue: (value: string) => `デフォルト: ${value}`,
+  on: "オン",
+  off: "オフ",
 } satisfies typeof en;
 
 export const shellMessages = { en, ja };

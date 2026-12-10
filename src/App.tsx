@@ -71,6 +71,7 @@ import { createSelfTestTimerBag, type SelfTestTimerBag } from "./selfTestTimers"
 import { focusLazyPanelHost, LazyPanelBoundary } from "./components/LazyPanelBoundary";
 import { redoSceneTransform, undoSceneTransform } from "./scene/adapters/sceneProjectionDataSource";
 import { I18nProvider, messagesFor, resolveLocale } from "./i18n";
+import { FieldResetTextProvider } from "./shell/FieldResetTextProvider";
 
 let backendSelfTestHasRun = false;
 let dockSelfTestHasRun = false;
@@ -1304,6 +1305,7 @@ function App() {
 
   return (
     <I18nProvider locale={locale}>
+    <FieldResetTextProvider>
     <UiScaleContext.Provider value={settings.ui.scale}>
     <div className="app-shell">
       <MenuBar
@@ -1355,6 +1357,7 @@ function App() {
       />
     </div>
     </UiScaleContext.Provider>
+    </FieldResetTextProvider>
     </I18nProvider>
   );
 }

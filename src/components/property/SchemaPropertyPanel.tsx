@@ -2,12 +2,14 @@ import type { ReactNode } from "react";
 import { AxisField, ScrubField } from "../controls/ScrubField";
 import { Toggle } from "../controls/Toggle";
 import { Select } from "../primitives";
+import { useFieldResetText, type FieldResetText } from "../form/fieldRowContext";
+import { formatNumberDefault, formatOptionDefault, formatToggleDefault, formatVectorDefault } from "../form/formatDefault";
 import { ColorField } from "./ColorField";
 import { EulerField } from "./EulerField";
-import { PropertyPanel, PropertyRow, PropertySection } from "./PropertyPanel";
-import { ScalarField } from "./ScalarField";
+import { PropertyPanel, PropertyRow, PropertySection, type FieldReset } from "./PropertyPanel";
+import { ScalarField, decimalsForStep } from "./ScalarField";
 import { TextValue } from "./TextValue";
-import { quaternionsEquivalent } from "./rotation";
+import { quaternionToEuler, quaternionsEquivalent } from "./rotation";
 import type {
   PropertyField,
   PropertyFieldBase,
@@ -15,7 +17,7 @@ import type {
   PropertyFieldRenderers,
   PropertyGroup,
 } from "./schema";
-import { useEditBuffer } from "./useEditBuffer";
+import { editValuesEqual, useEditBuffer } from "./useEditBuffer";
 
 type FieldOf<K extends PropertyField["kind"]> = Extract<PropertyField, { kind: K }>;
 type Vector3 = [number, number, number];
@@ -125,6 +127,54 @@ const BUILT_IN_RENDERERS: { [K in PropertyField["kind"]]: PropertyFieldRenderer<
   custom: CustomValue,
 };
 
+type AnyField = PropertyFieldBase & { value?: unknown; onChange?: (value: never) => void; disabled?: boolean };
+
+/** How a kind compares a value with its default when the field gives no `equals`. */
+function defaultEquals(kind: string): (a: unknown, b: unknown) => boolean {
+  if (kind === "euler") return (a, b) => sameRotation(a as Quaternion, b as Quaternion);
+  if (kind === "color") return (a, b) => sameHex(String(a), String(b));
+  return editValuesEqual;
+}
+
+/** The default as the field's control shows it. */
+function formatDefault(field: AnyField, value: unknown, text: FieldResetText): string {
+  const typed = field as PropertyField;
+  switch (typed.kind) {
+    case "vector3":
+      return formatVectorDefault(value as number[], typed.decimals ?? 3, typed.unit);
+    case "euler":
+      // EulerField: degrees, 1 decimal.
+      return formatVectorDefault(quaternionToEuler(value as Quaternion), 1, "°");
+    case "number":
+      return formatNumberDefault(Number(value), typed.decimals ?? 3, typed.unit);
+    case "scalar":
+      return formatNumberDefault(Number(value), decimalsForStep(typed.step ?? 0.01));
+    case "boolean":
+      return formatToggleDefault(value === true, text);
+    case "select":
+      return formatOptionDefault(value, typed.options);
+    default:
+      return String(value);
+  }
+}
+
+/**
+ * The row's reset. A read-only field (no `onChange`, or disabled) cannot be
+ * restored, so its row says so rather than offering an arrow that does nothing.
+ */
+function rowReset(field: AnyField, text: FieldResetText): FieldReset {
+  const reset = field.reset;
+  if ("none" in reset) return { none: reset.none };
+  const onChange = field.onChange as ((value: unknown) => void) | undefined;
+  if (!onChange || field.disabled) return { none: "read-only" };
+  const equals = (reset as { equals?: (a: unknown, b: unknown) => boolean }).equals ?? defaultEquals(field.kind);
+  return {
+    isDefault: equals(field.value, reset.default),
+    defaultText: formatDefault(field, reset.default, text),
+    onReset: () => onChange(reset.default),
+  };
+}
+
 export interface SchemaPropertyPanelProps<X extends PropertyFieldBase = never> {
   groups: readonly PropertyGroup<PropertyField | X>[];
   /** Renderers for extra field kinds (required per kind in `X`) or overrides for built-ins. */
@@ -136,6 +186,8 @@ export interface SchemaPropertyPanelProps<X extends PropertyFieldBase = never> {
 /**
  * Renders `PropertyGroup[]` as sections of labelled rows. Every built-in field
  * runs through `useEditBuffer`, so scrubbing never jumps back to a stale poll.
+ * Each row's reset arrow restores the field's `reset.default` through its
+ * `onChange`, the same path as an edit.
  * An unknown kind with no renderer renders nothing rather than throwing.
  */
 export function SchemaPropertyPanel<X extends PropertyFieldBase = never>({
@@ -144,6 +196,7 @@ export function SchemaPropertyPanel<X extends PropertyFieldBase = never>({
   className,
   "aria-label": ariaLabel,
 }: SchemaPropertyPanelProps<X>) {
+  const resetText = useFieldResetText();
   const renderers = { ...BUILT_IN_RENDERERS, ...fieldRenderers } as unknown as Record<
     string,
     PropertyFieldRenderer<PropertyFieldBase> | undefined
@@ -153,7 +206,7 @@ export function SchemaPropertyPanel<X extends PropertyFieldBase = never>({
     const Renderer = renderers[field.kind];
     if (!Renderer) return null;
     return (
-      <PropertyRow key={field.key} label={field.label}>
+      <PropertyRow key={field.key} label={field.label} reset={rowReset(field as AnyField, resetText)}>
         <Renderer field={field} />
       </PropertyRow>
     );

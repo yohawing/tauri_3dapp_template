@@ -36,6 +36,7 @@ import {
   StepForward,
   Terminal,
   Trash,
+  Undo2,
   Video,
   X,
   type LucideProps,
@@ -92,6 +93,7 @@ export const ICONS = {
   "rotate-ccw": RotateCcw,
   "sliders-horizontal": SlidersHorizontal,
   terminal: Terminal,
+  "undo-2": Undo2,
 } satisfies Record<string, IconComponent>;
 
 export type IconName = keyof typeof ICONS;

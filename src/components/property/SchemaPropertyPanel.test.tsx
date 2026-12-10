@@ -4,6 +4,22 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { SchemaPropertyPanel } from "./SchemaPropertyPanel";
 import type { PropertyField, PropertyGroup } from "./schema";
+
+// ---------- the type layer: every field declares its reset ----------
+// Checked by `tsc -b` (tests are part of the build).
+function typeLevelCases(): PropertyField[] {
+  return [
+    // @ts-expect-error a field without a default (or { none }) does not compile
+    { kind: "scalar", key: "k", label: "K", value: 0, min: 0, max: 1, onChange: () => {} },
+    // @ts-expect-error the default has the field's value type
+    { kind: "boolean", key: "k", label: "K", value: true, reset: { default: 1 } },
+    // @ts-expect-error a read-only text row has no default to restore, only a reason
+    { kind: "text", key: "k", label: "K", value: "v", reset: { default: "v" } },
+    // @ts-expect-error a custom row says why it has no reset
+    { kind: "custom", key: "k", label: "K", render: () => null },
+  ];
+}
+void typeLevelCases;
 import { useEditBuffer } from "./useEditBuffer";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -43,9 +59,9 @@ function sampleGroups(onPosition = vi.fn()): PropertyGroup[] {
       id: "transform",
       title: "Transform",
       fields: [
-        { kind: "vector3", key: "position", label: "Position", value: [1, 2, 3], onChange: onPosition, unit: "m" },
-        { kind: "euler", key: "rotation", label: "Rotation", value: [0, 0, 0, 1], onChange: vi.fn() },
-        { kind: "vector3", key: "scale", label: "Scale", value: [1, 1, 1] },
+        { kind: "vector3", key: "position", label: "Position", value: [1, 2, 3], reset: { default: [0, 0, 0] }, onChange: onPosition, unit: "m" },
+        { kind: "euler", key: "rotation", label: "Rotation", value: [0, 0, 0, 1], reset: { default: [0, 0, 0, 1] }, onChange: vi.fn() },
+        { kind: "vector3", key: "scale", label: "Scale", value: [1, 1, 1], reset: { default: [1, 1, 1] } },
       ],
     },
     {
@@ -53,13 +69,13 @@ function sampleGroups(onPosition = vi.fn()): PropertyGroup[] {
       title: "Material",
       error: "Material is shared",
       fields: [
-        { kind: "color", key: "color", label: "Color", value: HEX_WHITE, onChange: vi.fn() },
-        { kind: "scalar", key: "roughness", label: "Roughness", value: 0.5, min: 0, max: 1, onChange: vi.fn() },
-        { kind: "number", key: "ior", label: "IOR", value: 1.45, onChange: vi.fn() },
-        { kind: "boolean", key: "shadows", label: "Cast shadows", value: true, onChange: vi.fn() },
-        { kind: "select", key: "type", label: "Type", value: "a", options: [{ value: "a", label: "Alpha" }], onChange: vi.fn() },
-        { kind: "text", key: "id", label: "Id", value: "node-7" },
-        { kind: "custom", key: "custom", label: "Custom", render: () => <em data-testid="custom">custom</em> },
+        { kind: "color", key: "color", label: "Color", value: HEX_WHITE, reset: { default: HEX_WHITE.toUpperCase() }, onChange: vi.fn() },
+        { kind: "scalar", key: "roughness", label: "Roughness", value: 0.5, reset: { default: 1 }, min: 0, max: 1, onChange: vi.fn() },
+        { kind: "number", key: "ior", label: "IOR", value: 1.45, reset: { none: "no reflector default" }, onChange: vi.fn() },
+        { kind: "boolean", key: "shadows", label: "Cast shadows", value: true, reset: { default: true }, onChange: vi.fn() },
+        { kind: "select", key: "type", label: "Type", value: "a", reset: { default: "a" }, options: [{ value: "a", label: "Alpha" }], onChange: vi.fn() },
+        { kind: "text", key: "id", label: "Id", value: "node-7", reset: { none: "read-only" } },
+        { kind: "custom", key: "custom", label: "Custom", render: () => <em data-testid="custom">custom</em>, reset: { none: "custom control" } },
       ],
     },
   ];
@@ -102,9 +118,9 @@ describe("SchemaPropertyPanel", () => {
   });
 
   it("renders extra kinds through fieldRenderers and skips unknown kinds", async () => {
-    type Gradient = { kind: "gradient"; key: string; label: string; stops: number };
+    type Gradient = { kind: "gradient"; key: string; label: string; stops: number; reset: { none: string } };
     const groups: PropertyGroup<PropertyField | Gradient>[] = [
-      { id: "g", title: "Ramp", fields: [{ kind: "gradient", key: "ramp", label: "Ramp", stops: 3 }] },
+      { id: "g", title: "Ramp", fields: [{ kind: "gradient", key: "ramp", label: "Ramp", stops: 3, reset: { none: "custom control" } }] },
     ];
     await render(
       <SchemaPropertyPanel<Gradient>
@@ -117,6 +133,31 @@ describe("SchemaPropertyPanel", () => {
     const unknown = [{ id: "u", title: "U", fields: [{ kind: "mystery", key: "m", label: "M" }] }] as unknown as PropertyGroup[];
     await render(<SchemaPropertyPanel groups={unknown} />);
     expect(container.querySelectorAll(".property-row")).toHaveLength(0);
+  });
+
+  it("shows the reset arrow only on rows away from their default and restores through onChange", async () => {
+    const onPosition = vi.fn();
+    await render(<SchemaPropertyPanel groups={sampleGroups(onPosition)} />);
+    const row = (label: string) =>
+      [...container.querySelectorAll<HTMLElement>("[data-field-row]")].find((candidate) => candidate.querySelector("[data-field-label]")?.textContent === label)!;
+    const arrow = (label: string) => row(label).querySelector<HTMLButtonElement>("[data-field-reset-button]");
+
+    // Dirty and editable: Position [1,2,3] vs 0, Roughness 0.5 vs 1.
+    expect(arrow("Position")?.getAttribute("aria-label")).toBe("Reset Position to default");
+    expect(arrow("Roughness")).not.toBeNull();
+    // At the default (colour compared case-insensitively, rotation as a rotation).
+    expect(arrow("Rotation")).toBeNull();
+    expect(arrow("Color")).toBeNull();
+    expect(arrow("Cast shadows")).toBeNull();
+    expect(row("Color").hasAttribute("data-field-reset")).toBe(true);
+    // Read-only (no onChange) and explicit exemptions say why.
+    expect(row("Scale").getAttribute("data-field-reset-none")).toBe("read-only");
+    expect(row("IOR").getAttribute("data-field-reset-none")).toBe("no reflector default");
+    expect(row("Id").getAttribute("data-field-reset-none")).toBe("read-only");
+
+    await act(async () => arrow("Position")!.click());
+    expect(onPosition).toHaveBeenCalledWith([0, 0, 0]);
+    expect(document.activeElement).toBe(row("Position").querySelector('[aria-label="Position X"]'));
   });
 
   it("commits a typed vector3 edit and keeps showing it until the projection catches up", async () => {

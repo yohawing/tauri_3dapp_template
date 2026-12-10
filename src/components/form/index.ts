@@ -3,6 +3,8 @@ export {
   formFields,
   formPatch,
   formValuesEqual,
+  isAtDefault,
+  resetField,
   lensSection,
 } from "./defineForm";
 export type {
@@ -10,6 +12,7 @@ export type {
   CustomFieldProps,
   FieldKind,
   Form,
+  FieldDefault,
   FormChange,
   FormDef,
   FormField,
@@ -20,8 +23,16 @@ export type {
   HexColor,
   KindsFor,
   OptionLabel,
+  ResetNone,
 } from "./defineForm";
 export { FormSurface } from "./FormSurface";
 export type { FormSurfaceProps, FormSurfaceVariant } from "./FormSurface";
-export { FieldRowContext, FieldSectionContext, useFieldRow } from "./fieldRowContext";
-export type { FieldRowLabelling } from "./fieldRowContext";
+export {
+  DEFAULT_FIELD_RESET_TEXT,
+  FieldResetTextContext,
+  FieldRowContext,
+  FieldSectionContext,
+  useFieldResetText,
+  useFieldRow,
+} from "./fieldRowContext";
+export type { FieldResetText, FieldRowLabelling } from "./fieldRowContext";

@@ -84,6 +84,7 @@ const TS_COLOR_ALLOWLIST: Record<string, string> = {
   "settings/model.ts": "default lighting colours stored in the settings envelope as sRGB hex",
   "timeline/adapters/fixtureDataSource.ts": "track and clip colours of the demo timeline document",
   "selfTestFixtures.ts": "background colour the dev lighting self-test sends to the renderer",
+  "panels/nativeSceneDefaults.ts": "Native scene defaults (cube and key light colours) mirrored from renderer.rs for the reset arrows",
 };
 
 /**

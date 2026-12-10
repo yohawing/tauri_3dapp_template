@@ -196,8 +196,8 @@ describe("auditForm rules", () => {
     return host;
   }
 
-  const row = (control: string, label = "Exposure") =>
-    `<div data-field-row role="group" aria-labelledby="l"><span id="l" data-field-label>${label}</span><div data-field-value>${control}</div></div>`;
+  const row = (control: string, label = "Exposure", reset = 'data-field-reset-none="fixture"') =>
+    `<div data-field-row ${reset} role="group" aria-labelledby="l"><span id="l" data-field-label>${label}</span><div data-field-value>${control}</div></div>`;
 
   it("accepts a row whose control is named by the label cell", () => {
     const host = dom(`<div data-form-surface>${row('<input aria-labelledby="l">')}</div>`);
@@ -206,7 +206,7 @@ describe("auditForm rules", () => {
 
   it("accepts <label for> as the label cell", () => {
     const host = dom(
-      `<div data-form-surface><div data-field-row><label id="l" for="i" data-field-label>Exposure</label><input id="i"></div></div>`,
+      `<div data-form-surface><div data-field-row data-field-reset><label id="l" for="i" data-field-label>Exposure</label><input id="i"></div></div>`,
     );
     expect(auditForm(host)).toEqual([]);
   });
@@ -254,6 +254,29 @@ describe("auditForm rules", () => {
     expect(auditForm(exempt)).toEqual([]);
     const bare = dom(`<div data-form-surface><div data-form-exempt=""><input aria-label="Search"></div></div>`);
     expect(auditForm(bare).map((violation) => violation.rule)).toEqual(["exempt-without-reason"]);
+  });
+
+  const ARROW = '<button type="button" data-field-reset-button aria-label="Reset Exposure to default"></button>';
+  const arrowRow = (attributes: string, arrow: boolean) =>
+    `<div data-field-row ${attributes}><span class="property-row__head"><span id="l" data-field-label>Exposure</span>${arrow ? ARROW : ""}</span><div data-field-value><input aria-labelledby="l"></div></div>`;
+  const rules = (html: string) => auditForm(dom(`<div data-form-surface>${html}</div>`)).map((violation) => violation.rule);
+
+  it("(e) flags a row that declares no default and no reason", () => {
+    expect(rules(row('<input aria-labelledby="l">', "Exposure", ""))).toEqual(["reset-undeclared"]);
+    expect(rules(row('<input aria-labelledby="l">', "Exposure", 'data-field-reset-none=" "'))).toEqual(["reset-undeclared"]);
+  });
+
+  it("(f) flags a dirty row without its reset arrow, unless it is disabled", () => {
+    expect(rules(arrowRow("data-field-reset data-field-dirty", false))).toEqual(["reset-missing"]);
+    expect(rules(arrowRow("data-field-reset data-field-dirty", true))).toEqual([]);
+    expect(rules(arrowRow("data-field-reset data-field-dirty data-disabled", false))).toEqual([]);
+  });
+
+  it("(g) flags an arrow on a row at its default, without a default, or disabled", () => {
+    expect(rules(arrowRow("data-field-reset", false))).toEqual([]);
+    expect(rules(arrowRow("data-field-reset", true))).toEqual(["reset-stale"]);
+    expect(rules(arrowRow('data-field-reset-none="read-only" data-field-dirty', true))).toEqual(["reset-stale"]);
+    expect(rules(arrowRow("data-field-reset data-field-dirty data-disabled", true))).toEqual(["reset-stale"]);
   });
 
   it("ignores controls outside form surfaces", () => {
