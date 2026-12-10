@@ -74,9 +74,9 @@ export type CameraViewPreset = "front" | "right" | "top" | "perspective";
 export type CameraFov = 30 | 45 | 60 | 90;
 
 const MANIPULATOR_TOOLS = [
-  { mode: "translate", icon: "move-3d", shortcut: "W" },
-  { mode: "rotate", icon: "rotate-3d", shortcut: "E" },
-  { mode: "scale", icon: "scale-3d", shortcut: "R" },
+  { mode: "translate", icon: "move", shortcut: "W" },
+  { mode: "rotate", icon: "refresh-cw", shortcut: "E" },
+  { mode: "scale", icon: "scaling", shortcut: "R" },
 ] as const satisfies readonly { mode: ManipulatorMode; icon: IconName; shortcut: string }[];
 
 type ViewportPopoverId = "camera" | "lighting" | "environment" | "show";
@@ -969,10 +969,9 @@ export function ViewportHost({
         <span className="viewport-host__rail-separator" aria-hidden="true" />
         <div className="viewport-host__segments" role="group" aria-label={t.orientationAndSnapping}>
           <RailButton
-            className={`viewport-host__tool-button--icon${manipulatorOrientation === "local" ? " is-active" : ""}`}
+            className="viewport-host__tool-button--icon"
             tooltip={t.withSummary(t.orientation, orientationLabel)}
             aria-label={t.withSummary(t.orientation, orientationLabel)}
-            aria-pressed={manipulatorOrientation === "local"}
             onClick={() => setManipulatorOrientation((value) => value === "world" ? "local" : "world")}
           >
             <Icon name={manipulatorOrientation === "world" ? "globe" : "axis-3d"} size={16} />
@@ -1009,7 +1008,7 @@ export function ViewportHost({
               tooltip={t.camera}
               aria-label={t.withSummary(t.cameraSettings, cameraSummary)}
             >
-              <Icon name="camera" size={16} />
+              <Icon name="video" size={16} />
               {chevron}
             </RailButton>
           }

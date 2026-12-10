@@ -90,7 +90,7 @@ describe("ViewportHost chrome", () => {
     const move = byLabel("Move");
     const rotate = byLabel("Rotate");
     expect(move.getAttribute("aria-pressed")).toBe("true");
-    expect(container.querySelectorAll('.viewport-host__rail--left [data-icon="move-3d"]')).toHaveLength(1);
+    expect(container.querySelectorAll('.viewport-host__rail--left [data-icon="move"]')).toHaveLength(1);
 
     await click(rotate);
     expect(rotate.getAttribute("aria-pressed")).toBe("true");
@@ -100,6 +100,20 @@ describe("ViewportHost chrome", () => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "r" }));
     });
     expect(byLabel("Scale").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("swaps the orientation glyph without a pressed state", async () => {
+    await render(<ViewportHost mode="native" />);
+    const world = byLabel("Orientation: World");
+    expect(world.hasAttribute("aria-pressed")).toBe(false);
+    expect(world.classList.contains("is-active")).toBe(false);
+    expect(world.querySelector('[data-icon="globe"]')).not.toBeNull();
+
+    await click(world);
+    const local = byLabel("Orientation: Local");
+    expect(local.hasAttribute("aria-pressed")).toBe(false);
+    expect(local.classList.contains("is-active")).toBe(false);
+    expect(local.querySelector('[data-icon="axis-3d"]')).not.toBeNull();
   });
 
   it("shows the HUD chip only with showDebugOverlay", async () => {

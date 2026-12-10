@@ -10,7 +10,7 @@ function render(props: IconProps): string {
 describe("Icon", () => {
   it("covers the fixed key contract", () => {
     const contract =
-      "move-3d rotate-3d scale-3d globe axis-3d magnet box shaded-cube camera lightbulb mountain eye eye-off chevron-down chevron-right play pause repeat step-back step-forward skip-back skip-forward diamond plus ellipsis search layers video bone check minus square copy x trash-2 arrow-down-to-line rotate-ccw sliders-horizontal terminal undo-2 arrow-left arrow-right arrow-up list layout-grid folder file image sun music clapperboard palette triangle-alert circle-x info circle-check inbox";
+      "move refresh-cw scaling globe axis-3d magnet box shaded-cube lightbulb mountain eye eye-off chevron-down chevron-right play pause repeat step-back step-forward skip-back skip-forward diamond plus ellipsis search layers video bone check minus square copy x trash-2 arrow-down-to-line rotate-ccw sliders-horizontal terminal undo-2 arrow-left arrow-right arrow-up list layout-grid folder file image sun music clapperboard palette triangle-alert circle-x info circle-check inbox";
     expect(ICON_NAMES).toEqual(contract.split(" "));
     expect(Object.keys(ICONS)).toEqual(ICON_NAMES);
   });
