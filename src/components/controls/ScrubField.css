@@ -1,14 +1,19 @@
-/* ScrubField / AxisField, design system v2: drag-to-scrub number pills. Rest
-   on layer-1 with a rim; scrubbing is mint-wash with a mint-line rim; typing
-   is a raised face with the focus ring. */
+/* ScrubField / AxisField, design system v2: drag-to-scrub number fields. A
+   field rests on layer-1 with no rim; scrubbing is mint-wash with a mint-line
+   rim; typing is a raised face with the focus ring. AxisField joins its three
+   fields into one control: a single layer-1 field split into segments by 1px
+   `ground` dividers, with each state drawn on its segment. */
 
 .axis-field {
-  /* Its three fields restyle by the width the row gives the whole group. */
+  /* Its three segments restyle by the width the row gives the whole group. */
   container: axis-field / inline-size;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
+  gap: 0;
   min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--layer-1);
 }
 
 .scrub-field {
@@ -17,10 +22,10 @@
   gap: var(--space-3);
   height: var(--control-height-sm);
   min-width: 0;
-  padding: 0 var(--space-4) 0 var(--space-3);
+  padding: 0 var(--space-3);
   border-radius: var(--radius-control);
   background: var(--layer-1);
-  box-shadow: var(--rim);
+  line-height: 1;
   cursor: ew-resize;
   user-select: none;
   touch-action: none;
@@ -41,7 +46,7 @@
   flex: none;
   min-width: 0.625rem;
   color: var(--ink-3);
-  font: 500 var(--font-size-caption) var(--font-mono);
+  font: 500 var(--font-size-caption)/1 var(--font-mono);
   text-align: center;
 }
 
@@ -64,7 +69,7 @@
   outline: 0;
   color: var(--ink);
   background: transparent;
-  font: var(--font-size-label) var(--font-mono);
+  font: var(--font-size-label)/1 var(--font-mono);
   font-variant-numeric: tabular-nums;
   text-align: right;
   cursor: inherit;
@@ -73,7 +78,7 @@
 .scrub-field__unit {
   flex: none;
   color: var(--ink-3);
-  font: var(--font-size-caption) var(--font-mono);
+  font: var(--font-size-caption)/1 var(--font-mono);
 }
 
 .scrub-field.is-scrubbing,
@@ -99,14 +104,48 @@
   pointer-events: none;
 }
 
-/* Below 18rem a field is under ~6rem, too narrow for "-12.345 m" with the
-   unit and full padding: tighten the chip and drop the unit suffix (it is
+/* AxisField segments: square, transparent over the group's layer-1 face,
+   split by 1px ground dividers. The group clips its corners, so a segment's
+   rings are drawn inset. */
+.axis-field > .scrub-field {
+  border-radius: 0;
+  background: transparent;
+}
+
+.axis-field > .scrub-field + .scrub-field {
+  border-left: 1px solid var(--ground);
+}
+
+.axis-field > .scrub-field:hover,
+.axis-field > .scrub-field[data-preview="hover"] {
+  background: var(--layer-1);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+.axis-field > .scrub-field:has(.scrub-field__input:focus-visible) {
+  box-shadow: inset 0 0 0 1.5px var(--mint);
+}
+
+.axis-field > .scrub-field.is-scrubbing,
+.axis-field > .scrub-field[data-selected] {
+  background: var(--mint-wash);
+  box-shadow: inset 0 0 0 1px var(--mint-line);
+}
+
+.axis-field > .scrub-field.is-editing,
+.axis-field > .scrub-field.is-editing:hover {
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1.5px var(--mint);
+}
+
+/* Below 18rem a segment is under ~6rem, too narrow for "-12.345 m" with the
+   unit and full padding: tighten the segment and drop the unit suffix (it is
    aria-hidden decoration; the row label names the quantity). The number
    itself never clips down to a 360px inspector. */
 @container axis-field (max-width: 18rem) {
   .scrub-field {
     gap: var(--space-2);
-    padding: 0 var(--space-3) 0 var(--space-2);
+    padding: 0 var(--space-2);
   }
 
   .scrub-field__unit {

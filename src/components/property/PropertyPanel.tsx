@@ -29,7 +29,7 @@ export interface PropertySectionProps {
   className?: string;
 }
 
-/** Collapsible card (`raised`, rim, `radius-md`): header with chevron, title and count, then rows. */
+/** Collapsible section, flush on `panel` (no card): full-width header with chevron, title and count, then rows. */
 export function PropertySection({
   title,
   count,

@@ -1,5 +1,7 @@
-/* Property panel, design system v2: raised cards with a rim, a 28px header
-   (chevron, sentence-case title, count), then label/value rows. The label
+/* Property panel, design system v2: no cards. A section is a full-width
+   28px header row on `panel` (chevron, sentence-case title, count) with a
+   hairline between sections, then label/value rows padded by
+   --property-inset. Sections run edge to edge in their panel. The label
    column is fixed per panel so values line up across sections; its width
    is clamped to fit 位置 / 回転 / スケール / ラフネス and English labels
    such as "Roughness" or "Cast shadows" without clipping (the 4.5rem floor
@@ -8,18 +10,21 @@
 
 .property-panel {
   --property-label-width: clamp(4.5rem, 26%, 7.5rem);
+  /* Side padding of headers and rows: the panel padding. */
+  --property-inset: var(--space-4);
 
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 0;
   min-width: 0;
 }
 
 .property-section {
   min-width: 0;
-  border-radius: var(--radius-md);
-  background: var(--raised);
-  box-shadow: var(--rim);
+}
+
+.property-section + .property-section {
+  border-top: 1px solid var(--hairline);
 }
 
 .property-section__head {
@@ -28,12 +33,12 @@
   gap: var(--space-3);
   width: 100%;
   height: var(--control-height);
-  padding: 0 var(--space-4);
+  padding: 0 var(--property-inset);
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: 0;
   background: transparent;
   color: var(--ink);
-  font: 500 var(--font-size-label) var(--font-ui);
+  font: 500 var(--font-size-label)/1 var(--font-ui);
   letter-spacing: var(--tracking-label);
   text-align: left;
   cursor: pointer;
@@ -43,9 +48,10 @@
   background: var(--layer-1);
 }
 
+/* Inset ring: the header row is flush with the panel edges. */
 .property-section__head:focus-visible {
   outline: 0;
-  box-shadow: var(--focus-ring);
+  box-shadow: inset 0 0 0 1.5px var(--mint);
 }
 
 .property-section__chevron {
@@ -80,7 +86,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-4) var(--space-4);
+  padding: var(--space-1) var(--property-inset) var(--space-4);
 }
 
 .property-section__body[hidden] {

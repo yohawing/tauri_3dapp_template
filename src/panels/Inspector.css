@@ -1,5 +1,5 @@
 /* Inspector, design system v2: the panel frame, a flush tab strip, a raised
- * selection bar, and empty/error states. Fields and sections are styled by
+ * full-width selection bar, and empty/error states. Fields and sections are styled by
  * the property module (src/components/property). */
 .inspector-panel {
   width: 100%;

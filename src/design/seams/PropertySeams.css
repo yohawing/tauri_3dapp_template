@@ -112,11 +112,11 @@
 }
 
 /* Same box as the real inspector body: 360px wide, .inspector-properties
-   padding, on the panel surface. */
+   (no padding: sections run edge to edge), on the panel surface. */
 .prop-seams__narrow {
   box-sizing: border-box;
   width: 360px;
-  padding: var(--space-3);
+  padding: 0;
   background: var(--panel);
   box-shadow: var(--rim);
 }
