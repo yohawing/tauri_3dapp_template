@@ -1,4 +1,5 @@
 import { useContext, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { DisclosureChevron } from "../data/Disclosure";
 import { FieldRowContext, FieldSectionContext, useFieldResetText } from "../form/fieldRowContext";
 import { Icon } from "../icons";
 import { Tooltip } from "../primitives";
@@ -75,9 +76,7 @@ export function PropertySection({
           aria-controls={bodyId}
           onClick={() => setOpen((value) => !value)}
         >
-          <span className="property-section__chevron" aria-hidden="true">
-            <Icon name="chevron-down" size={12} />
-          </span>
+          <DisclosureChevron open={open} className="property-section__chevron" />
           <span className="property-section__title" id={headingId}>{title}</span>
           {count !== undefined && <span className="property-section__count">{count}</span>}
         </button>

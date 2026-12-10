@@ -66,19 +66,8 @@
   box-shadow: inset 0 0 0 1px var(--focus-color);
 }
 
-.property-section__chevron {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 0.75rem;
-  height: 0.75rem;
-  color: var(--ink-3);
-  transition: transform 140ms ease;
-}
-
-.property-section[data-collapsed] .property-section__chevron {
-  transform: rotate(-90deg);
-}
+/* The chevron is the shared DisclosureChevron (data/Disclosure.css): the
+   same 12px turn as a Disclosure, reduced motion included. */
 
 .property-section__title {
   min-width: 0;
@@ -234,12 +223,6 @@
 :root:lang(ja) .property-section__head,
 :root:lang(ja) .property-row__label {
   font-feature-settings: "palt";
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .property-section__chevron {
-    transition: none;
-  }
 }
 
 /* TextValue: read-only. */
