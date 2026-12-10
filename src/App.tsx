@@ -125,6 +125,15 @@ function LazyOutlinerPanel() {
   );
 }
 
+/**
+ * Backend the viewport starts on. A plain browser has no native wgpu surface
+ * (Native would only show the transparent hole), so it starts on Canvas; the
+ * user can still pick a backend from the menu. Not persisted.
+ */
+export function initialViewportMode(perfBackend: string | undefined, tauriRuntime: boolean): ViewportMode {
+  return perfBackend === "canvas" || !tauriRuntime ? "canvas" : "native";
+}
+
 export function recoverModeAfterBackendError(
   current: ViewportMode,
   nativeAvailable: boolean,
@@ -312,7 +321,7 @@ function App() {
   }, []);
   const [inspectorVisible, setInspectorVisible] = useState(true);
   const [viewportMode, setViewportMode] = useState<ViewportMode>(() =>
-    import.meta.env.VITE_PERF_BACKEND === "canvas" ? "canvas" : "native",
+    initialViewportMode(import.meta.env.VITE_PERF_BACKEND, "__TAURI_INTERNALS__" in window),
   );
   const viewportModeRef = useRef(viewportMode);
   viewportModeRef.current = viewportMode;

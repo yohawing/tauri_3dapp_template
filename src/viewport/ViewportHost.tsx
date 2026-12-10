@@ -9,7 +9,7 @@ import {
 } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { attachViewportInput, maybeRunViewportInputSelfTest } from "./input";
-import type { CameraState, CanvasViewportSettings } from "./canvasBackend";
+import type { CameraState, CanvasSceneContent, CanvasViewportSettings } from "./canvasBackend";
 import { BackendTransitionController } from "./backendTransition";
 import type { ViewportEnvironmentSettings, ViewportLightingSettings, ViewportTonemap } from "../settings/model";
 import { isFiniteF32 } from "../wireValidation";
@@ -445,6 +445,22 @@ function reportBackendTransitionError(error: unknown): void {
 }
 
 /**
+ * Browser only: a factory for the demo fixture's Canvas content, or null when
+ * the scene data source serves another fixture (`?scene=minimal` keeps the
+ * clay cube). Loaded lazily with the Canvas backend.
+ */
+async function loadBrowserDemoContent(): Promise<(() => CanvasSceneContent) | null> {
+  const [{ sceneProjectionDataSource }, { DEMO_FIXTURE, DEMO_NODE_RECORDS }, { createFixtureCanvasContent }] =
+    await Promise.all([
+      import("../scene/adapters/sceneProjectionDataSource"),
+      import("../scene/fixtures/demoScene"),
+      import("../scene/adapters/threeFixtureScene"),
+    ]);
+  if (sceneProjectionDataSource.fixture !== DEMO_FIXTURE) return null;
+  return () => createFixtureCanvasContent(sceneProjectionDataSource, DEMO_NODE_RECORDS);
+}
+
+/**
  * Central transparent hole in the DOM. In "native" mode the native wgpu
  * renderer draws behind the WebView here and this component's only jobs are
  * to (a) stay visually transparent and (b) keep Rust informed of its
@@ -529,12 +545,19 @@ export function ViewportHost({
       },
       prepareCanvas: async () => {
         const { mountCanvasBackend } = await import("./canvasBackend");
+        const createContent = tauriAvailable ? null : await loadBrowserDemoContent();
         return (camera: CameraState) => {
           const host = hostRef.current;
           if (!host) {
             throw new Error("ViewportHost is not mounted");
           }
-          return mountCanvasBackend(host, camera, canvasSettingsRef.current, canvasLabelRef.current);
+          return mountCanvasBackend(
+            host,
+            camera,
+            canvasSettingsRef.current,
+            canvasLabelRef.current,
+            createContent?.(),
+          );
         };
       },
       reportError: reportBackendTransitionError,

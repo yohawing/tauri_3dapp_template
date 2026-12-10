@@ -174,6 +174,30 @@ function createReferenceGrid(): THREE.LineSegments<THREE.BufferGeometry, THREE.L
   return new THREE.LineSegments(geometry, material);
 }
 
+/**
+ * Scene content the Canvas renders instead of its default clay cube (the
+ * browser demo fixture, see scene/adapters/threeFixtureScene.ts). The backend
+ * adds `root` to its scene, keeps the gizmo on `gizmoTarget()`, and takes
+ * ownership: its dispose calls `content.dispose()`.
+ */
+export interface CanvasSceneContent {
+  readonly root: THREE.Object3D;
+  /** Meshes for wireframe display and click picking. */
+  readonly meshes: readonly THREE.Mesh[];
+  /** Object the transform gizmo attaches to, or null to detach it. */
+  gizmoTarget(): THREE.Object3D | null;
+  /** The gizmo moved `object`; publish its local transform. */
+  commitGizmoTransform(object: THREE.Object3D): void;
+  /** Click hits, nearest first; selects the first pickable one. True if one was picked. */
+  pick(hits: readonly THREE.Object3D[]): boolean;
+  /** Fires after the content changed (visibility, selection, edits). */
+  subscribe(listener: () => void): () => void;
+  dispose(): void;
+}
+
+/** A click moves the pointer less than this many CSS pixels. */
+const CLICK_SLOP_PX = 4;
+
 export interface CanvasBackendHandle {
   /** Disposes the renderer/scene and returns the final camera state, for
    * handing continuity back to the native side. */
@@ -269,13 +293,15 @@ export function createCanvasRenderScheduler({
 /**
  * Mounts a three.js canvas filling `host`, rendering the same clay cube and
  * reference grid as the native wgpu renderer, seeded from `initialCamera`. OrbitControls owns
- * all input directly (no IPC) while this backend is active.
+ * all input directly (no IPC) while this backend is active. With `content`,
+ * the canvas renders that scene (and its lights) instead of the cube.
  */
 export function mountCanvasBackend(
   host: HTMLElement,
   initialCamera: CameraState,
   initialSettings: CanvasViewportSettings,
   ariaLabel = "Canvas viewport preview",
+  content?: CanvasSceneContent,
 ): CanvasBackendHandle {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(VIEWPORT_CLEAR_HEX);
@@ -326,6 +352,7 @@ export function mountCanvasBackend(
     roughness: DEFAULT_CUBE_ROUGHNESS,
   });
   const cube = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
+  const meshes: readonly THREE.Mesh[] = content ? content.meshes : [cube];
   const grid = createReferenceGrid();
   const axes = new THREE.AxesHelper(2.5);
   axes.setColors(new THREE.Color(X_AXIS_HEX), new THREE.Color(Y_AXIS_HEX), new THREE.Color(Z_AXIS_HEX));
@@ -334,7 +361,9 @@ export function mountCanvasBackend(
   const ambientLight = new THREE.AmbientLight(LIGHT_HEX, 0.2 * Math.PI);
   const keyLight = new THREE.DirectionalLight(LIGHT_HEX, Math.PI);
   keyLight.position.set(3, 5, 4);
-  scene.add(grid, axes, cube, ambientLight, keyLight);
+  // Content brings its own key light; the low ambient stays either way.
+  if (content) scene.add(grid, axes, content.root, ambientLight);
+  else scene.add(grid, axes, cube, ambientLight, keyLight);
 
   const controls = new OrbitControls<THREE.Camera>(camera, renderer.domElement);
   applyCanvasOrbitBounds(controls);
@@ -344,7 +373,13 @@ export function mountCanvasBackend(
   const transformControls = new TransformControls(camera, renderer.domElement);
   const transformHelper = transformControls.getHelper();
   scene.add(transformHelper);
-  transformControls.attach(cube);
+  function syncGizmo() {
+    const target = content ? content.gizmoTarget() : cube;
+    if (target === transformControls.object) return;
+    if (target) transformControls.attach(target);
+    else transformControls.detach();
+  }
+  syncGizmo();
 
   let disposed = false;
   const performanceSampleFrames = parsePerformanceSampleFrames(import.meta.env.VITE_PERF_SAMPLE_FRAMES);
@@ -379,6 +414,41 @@ export function mountCanvasBackend(
     controls.enabled = event.value !== true;
   };
   transformControls.addEventListener("dragging-changed", toggleOrbitWhileDragging);
+  const commitGizmoTransform = () => {
+    const object = transformControls.object;
+    if (content && object) content.commitGizmoTransform(object);
+  };
+  transformControls.addEventListener("objectChange", commitGizmoTransform);
+  const unsubscribeContent = content?.subscribe(() => {
+    syncGizmo();
+    scheduler.invalidate();
+  });
+
+  // Click-without-drag picking, for content only. A press that starts on the
+  // gizmo (an axis is hovered) or drags past the slop is not a click.
+  const raycaster = new THREE.Raycaster();
+  let pressStart: { x: number; y: number } | null = null;
+  const onPointerDown = (event: PointerEvent) => {
+    pressStart = event.button === 0 && transformControls.axis === null ? { x: event.clientX, y: event.clientY } : null;
+  };
+  const onPointerUp = (event: PointerEvent) => {
+    const start = pressStart;
+    pressStart = null;
+    if (!content || !start || event.button !== 0) return;
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > CLICK_SLOP_PX) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const pointer = new THREE.Vector2(
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      -((event.clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    raycaster.setFromCamera(pointer, camera);
+    content.pick(raycaster.intersectObjects([...content.meshes], false).map((hit) => hit.object));
+  };
+  if (content) {
+    renderer.domElement.addEventListener("pointerdown", onPointerDown);
+    renderer.domElement.addEventListener("pointerup", onPointerUp);
+  }
   scheduler.start();
 
   function updateProjection(widthPx: number, heightPx: number, fov: number) {
@@ -415,7 +485,14 @@ export function mountCanvasBackend(
   function updateSettings(settings: CanvasViewportSettings) {
     grid.visible = settings.showGrid;
     axes.visible = settings.showBones;
-    material.wireframe = settings.displayMode === "wireframe";
+    for (const mesh of meshes) {
+      const meshMaterials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const meshMaterial of meshMaterials) {
+        if (meshMaterial instanceof THREE.MeshStandardMaterial) {
+          meshMaterial.wireframe = settings.displayMode === "wireframe";
+        }
+      }
+    }
     transformControls.setMode(settings.manipulatorMode);
     transformControls.setSpace(settings.manipulatorOrientation);
     transformControls.setTranslationSnap(settings.snapEnabled ? 1 : null);
@@ -459,12 +536,17 @@ export function mountCanvasBackend(
     controls.removeEventListener("change", renderOnControlChange);
     transformControls.removeEventListener("change", renderOnControlChange);
     transformControls.removeEventListener("dragging-changed", toggleOrbitWhileDragging);
+    transformControls.removeEventListener("objectChange", commitGizmoTransform);
+    unsubscribeContent?.();
+    renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+    renderer.domElement.removeEventListener("pointerup", onPointerUp);
     transformControls.detach();
     transformControls.dispose();
     scene.remove(transformHelper);
     controls.dispose();
     material.dispose();
     cube.geometry.dispose();
+    content?.dispose();
     grid.geometry.dispose();
     grid.material.dispose();
     axes.geometry.dispose();

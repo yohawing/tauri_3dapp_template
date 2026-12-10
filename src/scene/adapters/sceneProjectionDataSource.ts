@@ -376,7 +376,7 @@ export class SceneProjectionDataSource {
 
   constructor(
     private readonly runtime = hasTauriRuntime(),
-    private readonly fixture: SceneFixture = MINIMAL_FIXTURE,
+    readonly fixture: SceneFixture = MINIMAL_FIXTURE,
   ) {
     const initial = runtime ? EMPTY_RUNTIME_PROJECTION : fixture.projection;
     this.snapshot = initial;

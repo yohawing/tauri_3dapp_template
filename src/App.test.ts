@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   disposeRendererStatusListener,
+  initialViewportMode,
   readConsoleToggleOpen,
   readViewportRectDetail,
   rendererStatusSemanticKey,
@@ -39,6 +40,18 @@ describe("recoverModeAfterBackendError", () => {
     expect(errors).toEqual([error]);
   });
 
+});
+
+describe("initialViewportMode", () => {
+  it("starts on Native inside Tauri and on Canvas in a plain browser", () => {
+    expect(initialViewportMode(undefined, true)).toBe("native");
+    expect(initialViewportMode(undefined, false)).toBe("canvas");
+  });
+
+  it("keeps the perf Canvas override in both runtimes", () => {
+    expect(initialViewportMode("canvas", true)).toBe("canvas");
+    expect(initialViewportMode("canvas", false)).toBe("canvas");
+  });
 });
 
 describe("renderer status source ordering", () => {
