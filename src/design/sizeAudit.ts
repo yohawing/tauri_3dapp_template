@@ -130,7 +130,13 @@ const CATALOG_PREFIXES = ["components-page", "component-story", "controls-previe
 /** Inputs that are the text inside a field wrapper, measured via the wrapper. */
 const INNER_INPUT_HOSTS = ".scrub-field, .scalar-field, .scalar-bar";
 
-const SIZE_MODIFIER = /--(?:sm|md|lg|icon)$/;
+/**
+ * Modifiers that select a size variant, so they get their own group.
+ * `--static` is the popover section heading (one 26px row) against the 28px
+ * disclosure heading; both are visible together while a popover is open or
+ * torn off next to the Inspector.
+ */
+const SIZE_MODIFIER = /--(?:sm|md|lg|icon|static)$/;
 
 function baseClass(element: Element): string | null {
   for (const name of Array.from(element.classList)) {

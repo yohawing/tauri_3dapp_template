@@ -21,3 +21,14 @@ export {
   type MenuSubmenuItem,
 } from "./Menu";
 export type { FloatingAlign, FloatingSide } from "./shared";
+export { DRAG_THRESHOLD, TearOffPopover, type TearOffLabels, type TearOffPopoverProps } from "./TearOffPopover";
+export {
+  clampPosition,
+  createTearOffStore,
+  tearOffReducer,
+  tearOffStore,
+  type TearOffEvent,
+  type TearOffState,
+  type TearOffStatus,
+  type TearOffStore,
+} from "./tearOff";

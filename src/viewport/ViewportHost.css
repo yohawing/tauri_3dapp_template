@@ -93,10 +93,12 @@
 }
 
 /* Selected manipulator segment, local orientation, snap on, and an open
- * popover trigger: pressed layer-3 with ink. The rail itself is the trough
- * for its segment groups, so segments take --radius-xs. */
+ * popover trigger (attached, or torn off: data-detached): pressed layer-3
+ * with ink. The rail itself is the trough for its segment groups, so
+ * segments take --radius-xs. */
 .viewport-host__tool-button.is-active,
-.viewport-host__tool-button[data-popup-open] {
+.viewport-host__tool-button[data-popup-open],
+.viewport-host__tool-button[data-detached] {
   color: var(--ink);
   background: var(--layer-3);
 }

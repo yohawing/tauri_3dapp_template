@@ -50,6 +50,11 @@ describe("primitive layering", () => {
     expect(dialog).toBeLessThan(floating);
   });
 
+  it("puts detached tear-off panels on the floating step, not a new layer", () => {
+    const tearOff = zIndexOf("components/primitives/TearOffPopover.css", ".prim-tear-off-layer");
+    expect(tearOff).toBe(zIndexOf("components/primitives/floating.css", ".prim-positioner"));
+  });
+
   it("keeps every portalled layer above in-flow chrome", () => {
     const chrome = [
       zIndexOf("panels/MenuBar.css", ".menu-bar"),

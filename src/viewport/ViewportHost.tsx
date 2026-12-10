@@ -17,7 +17,7 @@ import { useT } from "../i18n";
 import type { ViewportMessageKey } from "../i18n/messages/viewport";
 import { Icon, type IconName } from "../components/icons";
 import { FormSurface, formPatch, type CustomFieldProps } from "../components/form";
-import { Popover, Tooltip } from "../components/primitives";
+import { TearOffPopover, Tooltip, tearOffStore } from "../components/primitives";
 import { hexToLinear, rgbToHex } from "../components/property";
 import { CAMERA_FORM, DISPLAY_FORM, LIGHTING_FORM, environmentForm } from "./viewportForms";
 
@@ -80,6 +80,9 @@ const MANIPULATOR_TOOLS = [
 ] as const satisfies readonly { mode: ManipulatorMode; icon: IconName; shortcut: string }[];
 
 type ViewportPopoverId = "camera" | "lighting" | "environment" | "show";
+
+/** Tear-off panel ids are app-wide; the viewport's are namespaced. */
+const tearOffId = (id: ViewportPopoverId) => `viewport.${id}`;
 
 type RailButtonProps = ComponentPropsWithRef<"button"> & {
   tooltip: ReactNode;
@@ -553,19 +556,30 @@ export function ViewportHost({
     manipulatorOrientation,
     snapEnabled,
   };
-  const [openPopover, setOpenPopover] = useState<ViewportPopoverId | null>(initialPopover);
   // The HDRI row's control (Browse / Clear over IPC) is rendered by the host;
   // the form is built once and reads the latest renderer through the ref.
   const hdriControlRef = useRef<(props: CustomFieldProps<ViewportEnvironmentSettings>) => ReactNode>(() => null);
   const environmentFormRef = useRef<ReturnType<typeof environmentForm> | null>(null);
   environmentFormRef.current ??= environmentForm((props) => hdriControlRef.current(props));
-  // Base UI owns dismissal (outside press, Escape) and focus return; this
-  // only keeps at most one viewport popover open at a time.
-  const popoverState = (id: ViewportPopoverId) => ({
-    open: openPopover === id,
-    onOpenChange: (next: boolean) =>
-      setOpenPopover((current) => (next ? id : current === id ? null : current)),
+  // The toolbar popovers tear off (TearOffPopover): attached, Base UI owns
+  // dismissal and focus return, and the shared store keeps one attached at
+  // a time; detached panels stay until their x is pressed.
+  const tearOff = (id: ViewportPopoverId, title: string) => ({
+    id: tearOffId(id),
+    title,
+    labels: { detach: t.detachPanel(title), move: t.movePanel(title), close: t.closePanel(title) },
   });
+  useEffect(() => {
+    const initial = initialPopover();
+    if (initial) tearOffStore.dispatch({ type: "open", id: tearOffId(initial) });
+    // An attached popover belongs to this host's toolbar; detached panels
+    // outlive it (their position is remembered for the session).
+    return () => {
+      for (const id of ["camera", "lighting", "environment", "show"] as const) {
+        tearOffStore.dispatch({ type: "dismiss", id: tearOffId(id) });
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (mode !== "native" || !("__TAURI_INTERNALS__" in window)) return;
@@ -877,7 +891,7 @@ export function ViewportHost({
   );
 
   const chooseCameraView = (preset: CameraViewPreset) => {
-    setOpenPopover(null);
+    tearOffStore.dispatch({ type: "dismiss", id: tearOffId("camera") });
     if (mode === "canvas") {
       transitionController.updateCanvas((handle) => handle.setViewPreset(preset));
     }
@@ -952,8 +966,8 @@ export function ViewportHost({
           <Icon name={displayMode === "lit" ? "shaded-cube" : "box"} size={16} />
         </RailButton>
         <span className="viewport-host__rail-separator" aria-hidden="true" />
-        <Popover
-          {...popoverState("camera")}
+        <TearOffPopover
+          {...tearOff("camera", t.camera)}
           {...popoverPlacement}
           ariaLabel={t.cameraSettings}
           className="viewport-host__popover viewport-host__popover--camera"
@@ -977,9 +991,9 @@ export function ViewportHost({
               else onCameraSettingsChange?.(formPatch(next, change));
             }}
           />
-        </Popover>
-        <Popover
-          {...popoverState("lighting")}
+        </TearOffPopover>
+        <TearOffPopover
+          {...tearOff("lighting", t.lighting)}
           {...popoverPlacement}
           ariaLabel={t.lightingSettings}
           className="viewport-host__popover viewport-host__popover--lighting"
@@ -1005,9 +1019,9 @@ export function ViewportHost({
           {environment.enabled && (
             <div className="viewport-host__note">{t.hdriBackgroundNote}</div>
           )}
-        </Popover>
-        <Popover
-          {...popoverState("environment")}
+        </TearOffPopover>
+        <TearOffPopover
+          {...tearOff("environment", t.environment)}
           {...popoverPlacement}
           ariaLabel={t.environmentSettings}
           className="viewport-host__popover viewport-host__popover--environment"
@@ -1030,9 +1044,9 @@ export function ViewportHost({
             disabled={nativeOnly}
             onChange={(next, change) => onEnvironmentSettingsChange?.(formPatch(next, change))}
           />
-        </Popover>
-        <Popover
-          {...popoverState("show")}
+        </TearOffPopover>
+        <TearOffPopover
+          {...tearOff("show", t.show)}
           {...popoverPlacement}
           ariaLabel={t.displayOptions}
           className="viewport-host__popover viewport-host__popover--show"
@@ -1053,7 +1067,7 @@ export function ViewportHost({
             value={{ showGrid, showBones }}
             onChange={(next, change) => onDisplaySettingsChange?.(formPatch(next, change))}
           />
-        </Popover>
+        </TearOffPopover>
       </div>
       {browserNativePreview && <span className="viewport-host__preview-label">{t.browserPreview}</span>}
       {mode === "canvas" && fallbackReason && (

@@ -41,9 +41,13 @@ describe("size audit", () => {
     document.body.innerHTML = `
       <div class="prim-select prim-select--sm is-open"></div>
       <div class="outliner-panel__search"><input id="plain"></div>
-      <div class="components-page__locale"><button id="locale"></button></div>`;
+      <div class="components-page__locale"><button id="locale"></button></div>
+      <div class="property-section__head property-section__head--static"></div>`;
     expect(groupKey(document.querySelector(".prim-select")!)).toBe("prim-select prim-select--sm");
     expect(groupKey(document.getElementById("plain")!)).toBe("outliner-panel__search input");
     expect(groupKey(document.getElementById("locale")!)).toBe("components-page__locale button");
+    expect(groupKey(document.querySelector(".property-section__head")!)).toBe(
+      "property-section__head property-section__head--static",
+    );
   });
 });

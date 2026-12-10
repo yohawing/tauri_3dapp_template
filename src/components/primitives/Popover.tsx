@@ -22,6 +22,8 @@ export interface PopoverProps {
   viewportUi?: boolean;
   className?: string;
   ariaLabel?: string;
+  /** Where focus goes when the popup closes; `false` leaves it alone. Defaults to the trigger. */
+  finalFocus?: boolean | (() => boolean);
 }
 
 /** A floating popover plane anchored to `trigger`, portalled to `document.body`. */
@@ -37,6 +39,7 @@ export function Popover({
   viewportUi = false,
   className,
   ariaLabel,
+  finalFocus,
 }: PopoverProps) {
   return (
     <BasePopover.Root open={open} onOpenChange={onOpenChange && ((next) => onOpenChange(next))}>
@@ -53,6 +56,7 @@ export function Popover({
           <BasePopover.Popup
             className={cx("prim-plane", "prim-popover", className)}
             aria-label={ariaLabel}
+            finalFocus={finalFocus}
             data-viewport-ui={viewportUi ? "" : undefined}
           >
             {children}

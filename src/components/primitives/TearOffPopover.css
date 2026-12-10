@@ -1,0 +1,104 @@
+/*
+ * Tear-off popover. The plane is the popover plane (.prim-plane:
+ * --radius-lg, popover fill, hairline-strong rim, shadow-popover). Its top
+ * bar is one --row-height (26px) strip: title left (ink-3, small), x right
+ * (22px, --control-height-sm), and a 24x2 grip line centred on the top edge
+ * (ink-4, ink-3 on hover) inside a 22px grip button.
+ */
+
+.prim-tear-off__bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: var(--row-height);
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) var(--space-2);
+  padding: 0 var(--space-1) 0 var(--space-4);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.prim-tear-off--detached .prim-tear-off__bar:active {
+  cursor: grabbing;
+}
+
+.prim-tear-off__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--font-size-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prim-tear-off__grip {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 2.5rem;
+  height: var(--control-height-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  transform: translateX(-50%);
+  cursor: inherit;
+  outline: none;
+}
+
+.prim-tear-off__grip::before {
+  content: "";
+  position: absolute;
+  top: var(--space-2);
+  left: 50%;
+  width: 1.5rem;
+  height: 2px;
+  background: var(--ink-4);
+  transform: translateX(-50%);
+}
+
+.prim-tear-off__bar:hover .prim-tear-off__grip::before,
+.prim-tear-off__grip:focus-visible::before {
+  background: var(--ink-3);
+}
+
+.prim-tear-off__grip:focus-visible,
+.prim-tear-off__close:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.prim-tear-off__close {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  outline: none;
+}
+
+.prim-tear-off__close:hover {
+  color: var(--ink-2);
+}
+
+/* Detached panels: one fixed layer on the --z-floating step (not a new
+   layer); panels stack inside it by inline z-index, last touched on top. */
+.prim-tear-off-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-floating);
+  isolation: isolate;
+  pointer-events: none;
+}
+
+.prim-tear-off--detached {
+  position: absolute;
+  max-height: calc(100vh - 2 * var(--space-4));
+  pointer-events: auto;
+}

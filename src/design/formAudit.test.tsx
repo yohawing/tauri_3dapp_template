@@ -128,6 +128,25 @@ describe("form audit over the shell's form surfaces", () => {
     expectCleanSurface(popup!);
   });
 
+  it("passes with the lighting and camera panels torn off", async () => {
+    await render(<ViewportHost mode="native" />);
+    const open = async (prefix: string, detach: string) => {
+      const button = [...document.querySelectorAll<HTMLElement>("[aria-label]")].find(
+        (element) => element.getAttribute("aria-label")!.startsWith(prefix),
+      );
+      await click(button!);
+      await click(document.querySelector(`[aria-label="${detach}"]`)!);
+    };
+    await open("Lighting settings: ", "Detach Lighting");
+    await open("Camera settings: ", "Detach Camera");
+    const panels = [...document.querySelectorAll("[data-tear-off-panel]")];
+    expect(panels.map((panel) => panel.getAttribute("aria-label"))).toEqual(["Lighting settings", "Camera settings"]);
+    for (const panel of panels) expectCleanSurface(panel);
+    await click(document.querySelector('[aria-label="Close Lighting"]')!);
+    await click(document.querySelector('[aria-label="Close Camera"]')!);
+    expect(document.querySelector("[data-tear-off-panel]")).toBeNull();
+  });
+
   it("passes in the lighting popover in Japanese with every row enabled", async () => {
     await render(
       <ViewportHost
