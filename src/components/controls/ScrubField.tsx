@@ -1,9 +1,11 @@
 import {
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
   type PointerEvent,
+  type Ref,
 } from "react";
 import { useFieldRow } from "../form/fieldRowContext";
 import "./ScrubField.css";
@@ -72,6 +74,11 @@ type Axis = "x" | "y" | "z";
 /** Design-catalog specimens only: draw a pointer state without a pointer. */
 export type ScrubPreviewState = "hover" | "scrubbing" | "editing";
 
+/** What a group of cells (AxisField) can ask of one cell. */
+interface ScrubCellHandle {
+  startEditing: () => void;
+}
+
 interface ScrubCellProps {
   value: number;
   onChange: (value: number) => void;
@@ -87,6 +94,12 @@ interface ScrubCellProps {
   ariaLabelledBy?: string;
   className?: string;
   previewState?: ScrubPreviewState;
+  handle?: Ref<ScrubCellHandle>;
+  /**
+   * Tab (Shift+Tab when `backward`) while typing: returns how to start
+   * editing the neighbouring cell, or nothing to let focus leave normally.
+   */
+  onTabOut?: (backward: boolean) => (() => void) | undefined;
 }
 
 interface PointerSession {
@@ -111,6 +124,8 @@ function ScrubCell({
   ariaLabelledBy,
   className = "",
   previewState,
+  handle,
+  onTabOut,
 }: ScrubCellProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const sessionRef = useRef<PointerSession | null>(null);
@@ -130,6 +145,8 @@ function ScrubCell({
     setDraft(formatScrubValue(value, decimals));
     setEditing(true);
   };
+
+  useImperativeHandle(handle, () => ({ startEditing }));
 
   const endSession = (element: HTMLElement, pointerId: number) => {
     sessionRef.current = null;
@@ -187,6 +204,14 @@ function ScrubCell({
       if (event.key === "Enter" || event.key === "Escape") {
         event.preventDefault();
         event.currentTarget.blur();
+      } else if (event.key === "Tab") {
+        // Commit through the same blur path, then type straight into the neighbour.
+        const editNext = onTabOut?.(event.shiftKey);
+        if (editNext) {
+          event.preventDefault();
+          event.currentTarget.blur();
+          editNext();
+        }
       }
       return;
     }
@@ -313,7 +338,11 @@ export interface AxisFieldProps extends ScrubSharedProps {
 
 const AXES: readonly Axis[] = ["x", "y", "z"];
 
-/** An XYZ vector as three scrub fields, each led by its axis letter. */
+/**
+ * An XYZ vector as three scrub fields, each led by its axis letter. Tab while
+ * typing in one commits it and opens the next (Shift+Tab the previous) for
+ * typing, text selected; from Z (or Shift+Tab from X) focus leaves as usual.
+ */
 export function AxisField({
   value,
   onChange,
@@ -332,6 +361,7 @@ export function AxisField({
 }: AxisFieldProps) {
   const row = useFieldRow();
   const prefix = ariaLabel ?? label;
+  const cells = useRef<(ScrubCellHandle | null)[]>([]);
   return (
     <div
       className={`axis-field ${className}`.trim()}
@@ -358,6 +388,13 @@ export function AxisField({
           selected={selectedAxis === index}
           ariaLabel={prefix ? `${prefix} ${axis.toUpperCase()}` : axis.toUpperCase()}
           previewState={index === 0 ? previewState : undefined}
+          handle={(cell) => {
+            cells.current[index] = cell;
+          }}
+          onTabOut={(backward) => {
+            const next = cells.current[index + (backward ? -1 : 1)];
+            return next ? next.startEditing : undefined;
+          }}
         />
       ))}
     </div>
