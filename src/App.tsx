@@ -70,6 +70,7 @@ import { SceneAssetImportContext } from "./scene/sceneAssetImport";
 import { useSceneFileController } from "./scene/useSceneFileController";
 import { createSelfTestTimerBag, type SelfTestTimerBag } from "./selfTestTimers";
 import { focusLazyPanelHost, LazyPanelBoundary } from "./components/LazyPanelBoundary";
+import { BottomPanelTabs } from "./console/BottomPanelTabs";
 import { redoSceneTransform, undoSceneTransform } from "./scene/adapters/sceneProjectionDataSource";
 import { I18nProvider, messagesFor, resolveLocale } from "./i18n";
 import { FieldResetTextProvider } from "./shell/FieldResetTextProvider";
@@ -88,6 +89,13 @@ function createLazyConsoleDrawer() {
     import("./console/ConsoleDrawer").then(({ ConsoleDrawer }) => ({ default: ConsoleDrawer })),
   );
 }
+
+// One lazy ConsoleDrawer for every mount of the Console view. The Timeline /
+// Console tabs remount the bottom panel's body on each switch; a fresh
+// `lazy()` per mount suspended every time, so each switch to the Console
+// showed "Loading console…" in place of the whole panel (tabs included)
+// for React's ~300ms fallback throttle. Retry replaces it after a failed load.
+let sharedLazyConsoleDrawer = createLazyConsoleDrawer();
 
 function createLazyOutliner() {
   return lazy(() =>
@@ -218,11 +226,12 @@ const ConsoleStoreContext = createContext<ConsoleStore | null>(null);
 
 function LazyConsolePanel({ store }: { store: ConsoleStore }) {
   const [generation, setGeneration] = useState(0);
-  const [ConsoleDrawer, setConsoleDrawer] = useState(createLazyConsoleDrawer);
+  const [ConsoleDrawer, setConsoleDrawer] = useState(() => sharedLazyConsoleDrawer);
   const retry = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
     focusLazyPanelHost(event.currentTarget);
     setGeneration((current) => current + 1);
-    setConsoleDrawer(() => createLazyConsoleDrawer());
+    sharedLazyConsoleDrawer = createLazyConsoleDrawer();
+    setConsoleDrawer(() => sharedLazyConsoleDrawer);
   }, []);
   return (
     <LazyPanelBoundary
@@ -231,13 +240,23 @@ function LazyConsolePanel({ store }: { store: ConsoleStore }) {
       diagnosticMessage={(error) => `Console unavailable: ${safeDiagnosticText(error)}`}
       onError={(error, info) => console.error("[Console] failed to load", error, info.componentStack)}
       fallback={(
-        <div role="alert">
-          <span>Console unavailable</span>
-          <button type="button" onClick={retry}>Retry</button>
-        </div>
+        <>
+          <BottomPanelTabs active="console" />
+          <div role="alert">
+            <span>Console unavailable</span>
+            <button type="button" onClick={retry}>Retry</button>
+          </div>
+        </>
       )}
     >
-      <Suspense fallback={<div role="status">Loading console…</div>}>
+      {/* The tab strip stays while the Console loads or fails, so the
+          Timeline tab is always there to switch back. */}
+      <Suspense fallback={(
+        <>
+          <BottomPanelTabs active="console" />
+          <div role="status">Loading console…</div>
+        </>
+      )}>
         <ConsoleDrawer store={store} className="console-drawer--embedded" />
       </Suspense>
     </LazyPanelBoundary>
