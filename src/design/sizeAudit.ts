@@ -101,6 +101,8 @@ const ROWS = [
   ".prim-item",
   ".property-section__head",
   ".property-row",
+  ".data-table__head",
+  ".data-table__row",
 ];
 
 /** Controls: native controls, roles, and composite field wrappers. */
