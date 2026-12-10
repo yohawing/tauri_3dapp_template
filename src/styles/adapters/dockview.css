@@ -173,10 +173,11 @@
   background-color: var(--hairline-strong);
 }
 
-/* Group header: the panel plane with a hairline under it. */
+/* Group header: the `ground` strip with a hairline under it, drawn as an
+ * inset shadow so a full-height tab covers it. */
 .dockview-theme-t3 .dv-tabs-and-actions-container {
   font-family: var(--font-sans);
-  border-bottom: 1px solid var(--hairline);
+  box-shadow: inset 0 -1px 0 var(--hairline);
 }
 
 .dockview-theme-t3 .dv-tabs-container {
@@ -259,7 +260,7 @@
 
 .dockview-theme-abyss .dv-tabs-and-actions-container {
   font-family: var(--font-sans);
-  border-bottom: 1px solid var(--hairline);
+  box-shadow: inset 0 -1px 0 var(--hairline);
 }
 
 .dockview-theme-abyss .dv-tabs-container {

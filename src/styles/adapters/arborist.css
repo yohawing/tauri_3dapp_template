@@ -57,7 +57,7 @@
   background: var(--mint);
 }
 
-/* Drag preview: an overlay pill (kind icon + name + count) that follows the
+/* Drag preview: an overlay chip (kind icon + name + count) that follows the
  * pointer. Replaces react-arborist's default faded row ghost. */
 .t3-arborist-drag-layer {
   position: fixed;

@@ -1,7 +1,7 @@
 /* ---------- ViewportHost ---------- */
 /* Design system v3: the host stays transparent (the native surface renders
  * through it). Chrome floating over the viewport is two ghost tool rails on a
- * quiet `overlay` pill (transform tools top-left, view tools top-right), Base
+ * quiet `overlay` rail (transform tools top-left, view tools top-right), Base
  * UI popovers portalled to the body, and one mono HUD chip bottom-left.
  * Static mint never appears here; the HUD live dot is the one mint mark. */
 
@@ -68,8 +68,13 @@
   color: var(--ink-2);
   background: transparent;
   font: inherit;
+  line-height: 1;
   cursor: pointer;
   transition: background-color 120ms ease, color 120ms ease;
+}
+
+.viewport-host__segments .viewport-host__tool-button {
+  border-radius: var(--radius-xs);
 }
 
 .viewport-host__tool-button--icon {
@@ -88,7 +93,8 @@
 }
 
 /* Selected manipulator segment, local orientation, snap on, and an open
- * popover trigger: a pressed layer-3 pill with ink. */
+ * popover trigger: pressed layer-3 with ink. The rail itself is the trough
+ * for its segment groups, so segments take --radius-xs. */
 .viewport-host__tool-button.is-active,
 .viewport-host__tool-button[data-popup-open] {
   color: var(--ink);
@@ -161,19 +167,22 @@
   white-space: nowrap;
 }
 
-/* Quiet SegmentedControl: the chosen option is a pressed layer-3 pill. */
+/* Quiet SegmentedControl: a layer-1 trough with a 2px inset; --radius-xs
+   segments; the chosen option is pressed layer-3 + ink. */
 .viewport-host__options {
   display: inline-flex;
-  gap: var(--space-1);
+  gap: 0;
   padding: var(--space-1);
   border-radius: var(--radius-control);
   background: var(--layer-1);
-  box-shadow: var(--rim);
 }
 
 .viewport-host__options--wrap {
   flex-wrap: wrap;
-  border-radius: var(--radius-md);
+}
+
+.viewport-host__options .viewport-host__option {
+  border-radius: var(--radius-xs);
 }
 
 .viewport-host__option,
@@ -189,6 +198,7 @@
   font: inherit;
   font-size: var(--font-size-label);
   font-weight: 500;
+  line-height: 1;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -217,7 +227,7 @@
   opacity: 0.4;
 }
 
-/* Environment Browse / Clear: secondary buttons. */
+/* Environment Browse / Clear: ghost buttons with ink text. */
 .viewport-host__actions {
   display: flex;
   gap: var(--space-2);
@@ -225,8 +235,6 @@
 
 .viewport-host__action {
   color: var(--ink);
-  background: var(--layer-1);
-  box-shadow: var(--rim);
 }
 
 .viewport-host__action:active:not(:disabled) {
@@ -236,7 +244,7 @@
 .viewport-host__path {
   overflow: hidden;
   margin: var(--space-3) 0;
-  padding: 0 var(--space-4);
+  padding: 0 var(--space-3);
   line-height: var(--control-height-sm);
   color: var(--ink-2);
   background: var(--layer-1);
@@ -266,10 +274,11 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
-  height: 1.375rem;
-  padding: 0 var(--space-4);
+  height: var(--control-height-sm);
+  padding: 0 var(--space-3);
   color: var(--ink-2);
   background: var(--overlay);
+  line-height: 1;
   border-radius: var(--radius-control);
   font-family: var(--font-mono);
   font-size: var(--font-size-caption);

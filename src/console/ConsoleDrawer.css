@@ -66,9 +66,9 @@
   border-bottom: 1px solid var(--hairline);
 }
 
-/* PanelTabs: a `ground` strip with a hairline under it. Tabs fill its height
-   and overlap the hairline so the active `panel` face joins the controls
-   row below; a 1.5px ink line marks it. */
+/* PanelTabs: a `ground` strip with a hairline under it (an inset shadow, so
+   tabs fill the full height and the active `panel` face covers it and joins
+   the controls row below); a 1.5px ink line marks the active tab. */
 .console-drawer__tabs {
   display: flex;
   align-items: stretch;
@@ -76,7 +76,7 @@
   flex: 0 0 var(--panel-header-height);
   padding: 0;
   background: var(--ground);
-  border-bottom: 1px solid var(--hairline);
+  box-shadow: inset 0 -1px 0 var(--hairline);
 }
 
 .console-drawer__tab {
@@ -84,7 +84,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
-  margin-bottom: -1px;
   padding: 0 var(--space-5);
   border: 0;
   border-radius: 0;
@@ -117,6 +116,7 @@
 }
 
 .console-drawer__count {
+  align-self: center;
   min-width: 1.125rem;
   color: var(--ink-3);
   font-family: var(--font-mono);
@@ -134,14 +134,14 @@
   padding: 0 var(--space-4);
 }
 
-/* Quiet SegmentedControl. */
+/* Quiet SegmentedControl: a layer-1 trough with a 2px inset; segments are
+   --radius-xs, the selected one layer-3 + ink. */
 .console-drawer__filter {
   display: inline-flex;
-  gap: var(--space-1);
+  gap: 0;
   padding: var(--space-1);
   border-radius: var(--radius-control);
   background: var(--layer-1);
-  box-shadow: var(--rim);
 }
 
 .console-drawer__filter-button {
@@ -150,11 +150,12 @@
   height: var(--control-height-sm);
   padding: 0 var(--space-4);
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-xs);
   color: var(--ink-2);
   background: transparent;
   font-size: var(--font-size-label);
   font-weight: 500;
+  line-height: 1;
   cursor: pointer;
 }
 
@@ -173,14 +174,14 @@
   width: 200px;
   flex: 0 0 200px;
   height: var(--control-height-sm);
-  padding: 0 var(--space-4);
+  padding: 0 var(--space-3);
   border: 0;
   border-radius: var(--radius-control);
   outline: none;
   color: var(--ink);
   background: var(--layer-1);
-  box-shadow: var(--rim);
   font-size: var(--font-size-label);
+  line-height: 1;
 }
 
 .console-drawer__search:hover {

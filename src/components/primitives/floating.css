@@ -43,6 +43,7 @@
   background: transparent;
   color: var(--ink);
   font-size: var(--font-size-body);
+  line-height: 1;
   text-align: left;
   white-space: nowrap;
   cursor: default;
@@ -102,7 +103,7 @@
   letter-spacing: 0;
 }
 
-/* Round ghost icon button (dialog close). */
+/* Square ghost icon button at control height (dialog close). */
 .prim-icon-button {
   display: inline-grid;
   place-items: center;

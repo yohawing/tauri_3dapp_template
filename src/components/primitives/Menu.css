@@ -1,4 +1,4 @@
-/* Menubar: pill triggers. An open menu presses its trigger (layer-3 + ink);
+/* Menubar: ghost triggers. An open menu presses its trigger (layer-3 + ink);
  * mint never marks an open menu. */
 
 .prim-menubar {
@@ -17,6 +17,7 @@
   background: transparent;
   color: var(--ink-2);
   font-size: var(--font-size-body);
+  line-height: 1;
   white-space: nowrap;
   cursor: default;
   outline: none;

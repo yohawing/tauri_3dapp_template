@@ -1,5 +1,5 @@
-/* ScalarField, design system v2: a bounded number where the whole pill is the
-   bar. layer-3 fill over layer-1, value inside on the right. While dragging
+/* ScalarField, design system v2: a bounded number where the whole field is the
+   bar. layer-3 fill over layer-1 (no rim at rest), value inside on the right. While dragging
    the fill is mint-wash with a mint-line rim (the value is live); typing is a
    raised face with the focus ring, like ScrubField. */
 
@@ -10,11 +10,11 @@
   gap: var(--space-3);
   height: var(--control-height-sm);
   min-width: 0;
-  padding: 0 var(--space-4);
+  padding: 0 var(--space-3);
   overflow: hidden;
   border-radius: var(--radius-control);
   background: var(--layer-1);
-  box-shadow: var(--rim);
+  line-height: 1;
   cursor: ew-resize;
   user-select: none;
   touch-action: none;
@@ -47,7 +47,7 @@
   flex: 1;
   min-width: 0;
   color: var(--ink);
-  font: var(--font-size-label) var(--font-mono);
+  font: var(--font-size-label)/1 var(--font-mono);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }

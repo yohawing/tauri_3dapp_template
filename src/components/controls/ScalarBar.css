@@ -1,5 +1,5 @@
-/* ScalarBar, design system v2: the whole pill is the bar. layer-3 fill over
-   a layer-1 groove; a transparent range input on top carries the input. */
+/* ScalarBar, design system v2: the whole field is the bar. layer-3 fill over
+   a layer-1 groove (no rim at rest); a transparent range input on top carries the input. */
 
 .scalar-bar {
   position: relative;
@@ -19,7 +19,6 @@
   overflow: hidden;
   border-radius: var(--radius-control);
   background: var(--layer-1);
-  box-shadow: var(--rim);
   pointer-events: none;
   transition: box-shadow 120ms ease;
 }

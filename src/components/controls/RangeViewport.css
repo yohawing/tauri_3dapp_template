@@ -1,5 +1,5 @@
-/* RangeViewport, design system v2: a pill groove (layer-1 + rim) with two
-   round handles marking the visible window. */
+/* RangeViewport, design system v2: a layer-1 groove (no rim at rest) with
+   two handles marking the visible window. */
 
 .range-viewport {
   position: relative;
@@ -18,7 +18,6 @@
   height: 0.6875rem;
   border-radius: var(--radius-control);
   background: var(--layer-1);
-  box-shadow: var(--rim);
   cursor: grab;
   touch-action: none;
 }

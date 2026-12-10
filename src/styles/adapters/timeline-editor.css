@@ -89,9 +89,9 @@
 
 .timeline-editor__body { grid-template-rows: var(--row-height) minmax(0, 1fr); }
 
-/* Tabs: flush tabs on a `ground` strip with a hairline under it (the editor
-   draws that border). A tab fills the strip and overlaps the hairline; the
-   active one is ink on `panel` with a 1.5px ink line on its bottom edge in
+/* Tabs: flush tabs on a `ground` strip with a hairline under it (an inset
+   shadow in place of the editor's border, so a tab fills the full strip
+   height and the active face covers the hairline). The active one is ink on `panel` with a 1.5px ink line on its bottom edge in
    place of the editor's top accent line. The others are ink-3, ink-2 on
    hover. */
 .timeline-editor__tabs {
@@ -100,11 +100,12 @@
   height: var(--panel-header-height);
   flex-basis: var(--panel-header-height);
   padding: 0;
+  border-bottom: 0;
   background: var(--ground);
+  box-shadow: inset 0 -1px 0 var(--hairline);
 }
 
 .timeline-editor__tab {
-  margin-bottom: -1px;
   padding: 0 var(--space-5);
   border-radius: 0;
   color: var(--ink-3);
@@ -144,6 +145,7 @@
   display: inline-grid;
   place-items: center;
   width: var(--control-height);
+  line-height: 1;
 }
 
 .timeline-editor__button:hover:not(:disabled),
@@ -178,16 +180,20 @@
   box-shadow: var(--focus-ring);
 }
 
-/* The readout is a field, so it keeps the rim. */
+/* The readout is a field: layer-1, no rim at rest. */
 .timeline-editor__readout {
   height: var(--control-height-sm);
-  padding: 0 var(--space-4);
+  padding: 0 var(--space-3);
   background: var(--layer-1);
-  box-shadow: var(--rim);
   color: var(--ink);
+  line-height: 1;
 }
 
-.timeline-editor__zoom input { accent-color: var(--ink-2); }
+.timeline-editor__zoom input {
+  height: var(--control-height-sm);
+  margin: 0;
+  accent-color: var(--ink-2);
+}
 
 /* ---------- Type ---------- */
 .timeline-editor__row-disclosure { font-size: var(--font-size-label); }

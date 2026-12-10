@@ -1,4 +1,5 @@
-/* Select trigger: a pill on layer-1 with a rim and a 12px ink-3 chevron. */
+/* Select trigger: a layer-1 field (no rim at rest) with a 12px ink-3
+   chevron. */
 
 .prim-select {
   display: inline-flex;
@@ -6,13 +7,13 @@
   gap: var(--space-3);
   min-width: 0;
   max-width: 100%;
-  padding: 0 var(--space-3) 0 var(--space-4);
+  padding: 0 var(--space-2) 0 var(--space-3);
   border: 0;
   border-radius: var(--radius-control);
   background: var(--layer-1);
-  box-shadow: var(--rim);
   color: var(--ink);
   font-size: var(--font-size-label);
+  line-height: 1;
   text-align: left;
   cursor: pointer;
   outline: none;
@@ -24,7 +25,7 @@
 
 .prim-select--md {
   height: var(--control-height);
-  padding-left: var(--space-5);
+  padding-left: var(--space-4);
 }
 
 .prim-select:hover {
