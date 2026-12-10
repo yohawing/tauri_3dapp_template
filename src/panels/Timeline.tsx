@@ -5,13 +5,16 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactElement,
+  type ReactNode,
 } from "react";
 import { TimelineEditor, type TimelineEditorLabels } from "@yohawing/timeline-editor";
 import { createLocalPlaybackController } from "@yohawing/timeline-editor/core";
 import "@yohawing/timeline-editor/styles.css";
 import { Icon } from "../components/icons";
+import { Tooltip } from "../components/primitives";
 import { boundedDiagnosticText, safeDiagnosticText } from "../console/contracts";
-import { messagesFor, useLocale, useT } from "../i18n";
+import { messagesFor, useT } from "../i18n";
 import { createSelfTestTimerBag } from "../selfTestTimers";
 import { runtimeTimelineDataSource } from "../timeline/adapters/gltfProjectionDataSource";
 import {
@@ -124,18 +127,50 @@ export function formatTimelinePlaybackStatus(
 export function timelineEditorLabels(t: TimelineMessages): Partial<TimelineEditorLabels> {
   return {
     editor: t.timelineEditor,
-    tab: t.timeline,
+    title: t.timeline,
     transport: t.playbackControls,
+    skipToStart: t.goToStart,
+    previousFrame: t.previousFrame,
     play: t.play,
     pause: t.pause,
+    playPause: t.playPause,
+    nextFrame: t.nextFrame,
+    skipToEnd: t.goToEnd,
     loop: t.loop,
-    toggleTimeDisplay: t.toggleTimeDisplay,
-    zoom: t.zoomLabel,
-    zoomSlider: t.zoom,
+    toggleLoop: t.toggleLoop,
+    snap: t.snap,
+    playbackRate: t.playbackRate,
+    enterPlaybackRate: t.enterPlaybackRate,
+    currentTime: t.currentTime,
+    currentFrame: t.currentFrame,
+    currentSeconds: t.currentSeconds,
+    enterCurrentTime: t.enterCurrentTime,
+    settings: t.timelineSettings,
     tracks: t.tracks,
     empty: t.empty,
     selectTarget: t.selectPlaybackTarget,
+    muted: t.mutedBadge,
+    locked: t.lockedBadge,
   };
+}
+
+/**
+ * Split the editor's tooltip text into label and shortcut. Toolbar tooltips
+ * end in the active preset's key, e.g. `Play / Pause (Space)`.
+ */
+export function splitTimelineTooltip(content: string): { label: string; shortcut?: string } {
+  const match = /^(.+?) \(([^()]+)\)$/.exec(content);
+  return match ? { label: match[1], shortcut: match[2] } : { label: content };
+}
+
+/**
+ * Editor tooltips drawn by the template's Tooltip primitive (its shared
+ * TOOLTIP_DELAY_MS, mono shortcut) instead of the native `title`, whose OS
+ * delay cannot be set. The editor removes the child's `title` first.
+ */
+function renderTimelineTooltip(content: string, child: ReactElement): ReactNode {
+  const { label, shortcut } = splitTimelineTooltip(content);
+  return <Tooltip content={label} shortcut={shortcut}>{child}</Tooltip>;
 }
 
 // Transport glyphs at the rail/transport size; play and pause are filled by
@@ -144,6 +179,7 @@ const TIMELINE_EDITOR_SLOTS = {
   playIcon: <Icon name="play" size={16} />,
   pauseIcon: <Icon name="pause" size={16} />,
   loopIcon: <Icon name="repeat" size={16} />,
+  tooltip: renderTimelineTooltip,
 };
 
 export interface TimelineProps {
@@ -165,7 +201,6 @@ export function Timeline({
     dataSource.getRevision,
   );
   const t = useT("timeline");
-  const locale = useLocale();
   const labels = useMemo(() => timelineEditorLabels(t), [t]);
   const runtime = hasTauriRuntime();
   const [playbackConnection, setPlaybackConnection] = useState<PlaybackConnectionState>(() =>
@@ -416,15 +451,6 @@ export function Timeline({
     let completed = false;
     const timers = createSelfTestTimerBag();
     timers.schedule(() => {
-      const zoom = document.querySelector<HTMLInputElement>(".timeline-editor__zoom input");
-      if (zoom) {
-        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-        setter?.call(zoom, "20");
-        zoom.dispatchEvent(new Event("input", { bubbles: true }));
-        zoom.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-    }, 2000);
-    timers.schedule(() => {
       const viewport = document.querySelector<HTMLElement>(".timeline-editor__viewport");
       if (!viewport) {
         timelineSelfTestHasRun = false;
@@ -540,7 +566,14 @@ export function Timeline({
   }, []);
 
   return (
-    <section className="timeline-host" aria-label={t.timelinePlayback}>
+    <section
+      className="timeline-host"
+      aria-label={t.timelinePlayback}
+      // Native playback takes play / pause / seek / setLooping only. The
+      // adapter stylesheet hides the editor's rate and loop-range controls
+      // under this attribute, so they never send a command Rust rejects.
+      data-playback={runtime ? "native" : "preview"}
+    >
       <span className="timeline-host__status" role="status" aria-live="polite" aria-atomic="true">
         {playbackStatus}
       </span>
@@ -554,14 +587,12 @@ export function Timeline({
         onPerformanceSummary={onPerformanceSummary}
         labels={labels}
         slots={TIMELINE_EDITOR_SLOTS}
-        transportMode="toggle"
         // Dockview hides every group header (App.tsx onDidAddGroup), so the
-        // editor's own tab strip is the panel's only title. Phase 3 moves the
-        // title to native dock tabs and turns this off.
-        showTabs
-        // Canvas colours and label fonts follow `lang` on <html>, which the
-        // editor observes; the locale key also covers hosts that set it lower.
-        themeKey={locale}
+        // editor's title tab (inline at the start of its toolbar) is the
+        // panel's only title. Phase 3 moves the title to native dock tabs and
+        // turns this off. Canvas colours and fonts need no locale key: the
+        // editor repaints when `lang` on <html> or a stylesheet changes.
+        showTitle
       />
     </section>
   );

@@ -61,7 +61,21 @@ function packageTargetToNative(target: PackagePlaybackTarget | null): PackagePla
   return { instanceId: target.instanceId, clipIndex: target.clipIndex };
 }
 
-/** Map package commands back to the unchanged target-bearing Tauri wire command. */
+/**
+ * Package commands the Tauri wire command has no variant for. Native playback
+ * runs at 1x over the whole clip, so these are dropped instead of sent; the
+ * Timeline panel hides the controls that issue them (data-playback="native").
+ */
+export const NATIVE_UNSUPPORTED_PLAYBACK_COMMANDS: ReadonlySet<PackagePlaybackCommand["type"]> = new Set([
+  "setRate",
+  "setPlaybackRange",
+  "setLoopRange",
+]);
+
+/**
+ * Map package commands back to the unchanged target-bearing Tauri wire
+ * command; null when there is no target or no native variant.
+ */
 export function toNativeTimelinePlaybackCommand(
   command: PackagePlaybackCommand,
   fallbackSnapshot: NativePlaybackSnapshot | null,
@@ -78,6 +92,10 @@ export function toNativeTimelinePlaybackCommand(
       return { type: "seek", ...target, time: command.time };
     case "setLooping":
       return { type: "setLooping", ...target, looping: command.looping };
+    case "setRate":
+    case "setPlaybackRange":
+    case "setLoopRange":
+      return null;
   }
 }
 
@@ -102,6 +120,9 @@ export function createTimelineEditorPlaybackController(
     },
     subscribe: dependencies.subscribe,
     dispatch: (command) => {
+      // No IPC for a command Rust would reject; the snapshot keeps rate 1x
+      // and no loop range, so the editor shows the state it really has.
+      if (NATIVE_UNSUPPORTED_PLAYBACK_COMMANDS.has(command.type)) return Promise.resolve();
       const nativeSnapshot = dependencies.getSnapshot();
       if (!nativeSnapshot?.available) {
         return Promise.reject(new Error("Native Timeline playback is unavailable"));
