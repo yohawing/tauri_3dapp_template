@@ -213,30 +213,36 @@ function Breadcrumb({ crumbs, onNavigate }: { crumbs: Crumb[]; onNavigate: (path
     );
   };
   const separator = <Icon name="chevron-right" size={12} className="asset-breadcrumb__separator" />;
+  const overflowMenu = (
+    <Menu
+      ariaLabel={t.hiddenFolders}
+      items={visible.hidden.map((hidden) => ({
+        id: crumbs[hidden].path,
+        label: crumbs[hidden].label,
+        run: () => onNavigate(crumbs[hidden].path),
+      }))}
+      trigger={(
+        <ToolButton tooltip={t.hiddenFolders} aria-label={t.hiddenFolders} className="asset-breadcrumb__overflow">
+          <Icon name="ellipsis" size={14} />
+        </ToolButton>
+      )}
+    />
+  );
+  // The root folded too (a very narrow panel): the `…` leads the row.
+  const leadingOverflow = visible.overflowAfter === -1 && visible.hidden.length > 0;
 
   return (
     <nav className="asset-breadcrumb" aria-label={t.path}>
       <div className="asset-breadcrumb__row" ref={rowRef}>
+        {leadingOverflow && <span className="asset-breadcrumb__item">{overflowMenu}</span>}
         {visible.visible.map((index, position) => (
           <span key={crumbs[index].path} className={`asset-breadcrumb__item${index === last ? " asset-breadcrumb__item--current" : ""}`}>
-            {position > 0 && separator}
+            {(position > 0 || leadingOverflow) && separator}
             {segment(index, false)}
             {position === visible.overflowAfter && (
               <>
                 {separator}
-                <Menu
-                  ariaLabel={t.hiddenFolders}
-                  items={visible.hidden.map((hidden) => ({
-                    id: crumbs[hidden].path,
-                    label: crumbs[hidden].label,
-                    run: () => onNavigate(crumbs[hidden].path),
-                  }))}
-                  trigger={(
-                    <ToolButton tooltip={t.hiddenFolders} aria-label={t.hiddenFolders} className="asset-breadcrumb__overflow">
-                      <Icon name="ellipsis" size={14} />
-                    </ToolButton>
-                  )}
-                />
+                {overflowMenu}
               </>
             )}
           </span>

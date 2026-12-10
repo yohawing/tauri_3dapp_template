@@ -162,8 +162,16 @@ describe("collapseBreadcrumb", () => {
     expect(collapseBreadcrumb([50, 60, 70], 200, 20)).toEqual({ visible: [0, 1, 2], hidden: [], overflowAfter: -1 });
   });
 
-  it("never folds the root or the current folder of a two-segment path", () => {
-    expect(collapseBreadcrumb([80, 300], 100, 20)).toEqual({ visible: [0, 1], hidden: [], overflowAfter: -1 });
+  it("keeps a two-segment path whole while the current folder keeps its room", () => {
+    // 60 + min(300, 56) = 116 <= 130: the current folder ellipsizes inline.
+    expect(collapseBreadcrumb([60, 300], 130, 20)).toEqual({ visible: [0, 1], hidden: [], overflowAfter: -1 });
+  });
+
+  it("folds the root too when it would squeeze the current folder below its minimum", () => {
+    // Seen at a 220px panel: Project (49) + … (22) left Props 8px and unreadable.
+    // The current folder is where the user is; the root is one click away in the menu.
+    expect(collapseBreadcrumb([49, 60, 41], 62, 22)).toEqual({ visible: [2], hidden: [0, 1], overflowAfter: -1 });
+    expect(collapseBreadcrumb([80, 300], 100, 20)).toEqual({ visible: [1], hidden: [0], overflowAfter: -1 });
   });
 
   it("folds middle segments nearest the root first until the row fits", () => {
@@ -182,9 +190,12 @@ describe("collapseBreadcrumb", () => {
     expect(layout.hidden).toEqual([1, 2, 3, 4, 5]);
   });
 
-  it("folds the middle even when the row still overflows (the last segment ellipsizes)", () => {
-    // total 110 > 100; folding the 10px segment costs the 30px button (130).
-    expect(collapseBreadcrumb([50, 10, 50], 100, 30).hidden).toEqual([1]);
+  it("folds the middle even when that alone does not make the row fit", () => {
+    // total 110 > 100; folding the 10px segment costs the 30px button (130),
+    // and root 50 + button 30 would leave the current folder 20px, so the root folds too.
+    expect(collapseBreadcrumb([50, 10, 50], 100, 30).hidden).toEqual([0, 1]);
+    // The current folder ellipsizes 100 -> 56: 50 + 30 + 56 = 136 <= 140, so the root stays.
+    expect(collapseBreadcrumb([50, 10, 100], 140, 30).hidden).toEqual([1]);
   });
 });
 
