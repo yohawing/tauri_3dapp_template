@@ -25,8 +25,14 @@ const KIND_ORDER: Record<AssetKind, number> = {
 /** Natural, case-insensitive name order ("crate2" before "crate10"). */
 const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
+function stem(name: string): string {
+  const dot = name.lastIndexOf(".");
+  return dot <= 0 ? name : name.slice(0, dot);
+}
+
+/** Stems first, as file managers do: "crate.glb" before "crate_damaged.glb". */
 export function compareAssetNames(a: string, b: string): number {
-  return collator.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0);
+  return collator.compare(stem(a), stem(b)) || collator.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0);
 }
 
 function compareKey(a: AssetEntry, b: AssetEntry, key: AssetSortKey): number {

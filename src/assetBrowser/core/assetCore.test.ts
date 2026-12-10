@@ -138,6 +138,13 @@ describe("sortAssetEntries", () => {
     ]);
   });
 
+  it("compares the name before the extension first, like a file manager", () => {
+    const files = [entry("crate_damaged.glb", "model"), entry("crate.glb", "model"), entry("crate.fbx", "model")];
+    expect(names(sortAssetEntries(files, { key: "name", direction: "asc" }))).toEqual([
+      "crate.fbx", "crate.glb", "crate_damaged.glb",
+    ]);
+  });
+
   it("does not mutate its input", () => {
     const before = names(ENTRIES);
     sortAssetEntries(ENTRIES, { key: "size", direction: "desc" });
