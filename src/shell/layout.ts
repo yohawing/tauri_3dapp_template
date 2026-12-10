@@ -45,15 +45,18 @@ export function buildDefaultLayout(api: DockviewApi, mode: ViewportMode, locale:
     params: { mode },
   });
 
+  // Panel tab strip 32 + editor toolbar 40 + ruler 26 + view-range bar 12
+  // + five 26px track rows = 240. The old 112 showed barely one track row.
+  const TIMELINE_DEFAULT_HEIGHT = 240;
   const timeline = api.addPanel({
     id: "timeline",
     component: "timeline",
     title: titles.timeline,
     position: { direction: "below", referencePanel: "viewport" },
-    initialHeight: 112,
+    initialHeight: TIMELINE_DEFAULT_HEIGHT,
     params: { view: "timeline" },
   });
-  timeline.group.api.setSize({ height: 112 });
+  timeline.group.api.setSize({ height: TIMELINE_DEFAULT_HEIGHT });
 
   api.addPanel({
     id: "outliner",
