@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Badge, Banner, COPIED_MS, ErrorBlock, ProgressBar, Spinner } from "./index";
+import { Badge, Banner, COPIED_MS, EmptyState, ErrorBlock, ProgressBar, Spinner } from "./index";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -238,5 +238,54 @@ describe("ErrorBlock", () => {
     expect(text).toMatch(/\.error-block__pre\s*\{[^}]*max-height:[^;]+;[^}]*overflow:\s*auto/);
     expect(text).not.toMatch(/-wash\)/);
     expect(text.match(/var\(--error\)/g)).toHaveLength(3);
+  });
+});
+
+describe("EmptyState", () => {
+  it("draws glyph, title and description without actions", async () => {
+    await render(<EmptyState icon="inbox" title="No cases" description="Failed retargets show up here." />);
+    const empty = host.querySelector(".empty-state")!;
+    expect(empty.classList).not.toContain("empty-state--compact");
+    const glyph = empty.querySelector(".empty-state__icon")!;
+    expect(glyph.getAttribute("data-icon")).toBe("inbox");
+    expect(glyph.getAttribute("width")).toBe("16");
+    expect(glyph.getAttribute("aria-hidden")).toBe("true");
+    expect(empty.querySelector(".empty-state__title")?.textContent).toBe("No cases");
+    expect(empty.querySelector(".empty-state__description")?.textContent).toBe("Failed retargets show up here.");
+    expect(empty.querySelector("button")).toBeNull();
+  });
+
+  it("renders one primary and one secondary action at md, and sm when compact", async () => {
+    const onLoad = vi.fn();
+    const onSample = vi.fn();
+    await render(
+      <EmptyState
+        title="No source motion"
+        primaryAction={{ label: "Open file", icon: "folder", onClick: onLoad }}
+        secondaryAction={{ label: "Use sample", onClick: onSample }}
+      />,
+    );
+    const buttons = [...host.querySelectorAll<HTMLButtonElement>(".empty-state__actions button")];
+    expect(buttons.map((button) => button.textContent)).toEqual(["Use sample", "Open file"]);
+    expect(host.querySelectorAll(".button--primary")).toHaveLength(1);
+    expect(buttons[1].classList).toContain("button--primary");
+    expect(buttons[1].classList).toContain("button--md");
+    expect(buttons[0].classList).toContain("button--secondary");
+    await act(async () => buttons[1].click());
+    await act(async () => buttons[0].click());
+    expect(onLoad).toHaveBeenCalledTimes(1);
+    expect(onSample).toHaveBeenCalledTimes(1);
+
+    await render(<EmptyState compact icon="bone" title="No bones" primaryAction={{ label: "Map", onClick: onLoad }} />);
+    expect(host.querySelector(".empty-state")!.classList).toContain("empty-state--compact");
+    expect(host.querySelector(".empty-state__icon")!.getAttribute("width")).toBe("14");
+    expect(host.querySelector(".empty-state__actions button")!.classList).toContain("button--sm");
+  });
+
+  it("keeps the glyph ink-4 and the face neutral", () => {
+    const text = css("EmptyState.css");
+    expect(text).toMatch(/\.empty-state__icon\s*\{[^}]*color:\s*var\(--ink-4\)/);
+    expect(text).not.toMatch(/background/);
+    expect(text).not.toMatch(/--mint/);
   });
 });
