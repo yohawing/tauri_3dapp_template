@@ -1,0 +1,209 @@
+import {
+  useId,
+  useRef,
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
+import { Button } from "../controls/Button";
+import { ProgressBar } from "../feedback/Progress";
+import { Icon } from "../icons";
+import "./FileDropSlot.css";
+
+export type FileDropSlotState =
+  | { kind: "empty" }
+  | { kind: "loading"; progress?: number; stage?: string }
+  | { kind: "loaded"; fileName: string; detail?: ReactNode }
+  | { kind: "error"; message: string };
+
+export interface FileDropSlotLabels {
+  /** Browse button (error state). */
+  browse: string;
+  /** Accessible name of the clear (×) button. */
+  clear: string;
+  /** Text of the empty drop zone, e.g. "Drop a file or click to browse". */
+  dropHere: string;
+}
+
+export interface FileDropSlotProps {
+  /** The slot's name, e.g. "Source". */
+  label: ReactNode;
+  /** Accepted formats, e.g. "FBX, glTF, BVH". */
+  hint?: ReactNode;
+  /** `accept` of the hidden file input. */
+  accept?: string;
+  multiple?: boolean;
+  state: FileDropSlotState;
+  onFiles: (files: File[]) => void;
+  /** Replaces the file input, e.g. a Tauri native dialog. */
+  onBrowse?: () => void;
+  /** Shows the clear (×) button in the loaded state. */
+  onClear?: () => void;
+  /** Extra controls in the header, e.g. a sample picker. */
+  actions?: ReactNode;
+  labels: FileDropSlotLabels;
+  className?: string;
+  /** Design-catalog specimens only: draw the drag-over state without a drag. */
+  previewState?: "dragover";
+}
+
+/** Interactive descendants whose clicks are their own, not "browse". */
+const OWN_CLICK = "button, input, select, textarea, a, [role='combobox'], [role='button']:not(.file-drop-slot__zone)";
+
+/**
+ * A file slot card: empty (dashed drop zone, the whole slot opens the file
+ * browser on click, Enter or Space), loading (ProgressBar), loaded (file
+ * name, detail and a ghost clear button) and error (message plus Browse).
+ * Dragging files over it draws the drop-target rule: layer-3 face, 1px solid
+ * ink-3 border. All text comes in through props.
+ */
+export function FileDropSlot({
+  label,
+  hint,
+  accept,
+  multiple = false,
+  state,
+  onFiles,
+  onBrowse,
+  onClear,
+  actions,
+  labels,
+  className,
+  previewState,
+}: FileDropSlotProps) {
+  const labelId = useId();
+  const hintId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const dragDepth = useRef(0);
+  const [dragOver, setDragOver] = useState(false);
+  const acceptsDrop = state.kind !== "loading";
+
+  const browse = () => {
+    if (onBrowse) onBrowse();
+    else inputRef.current?.click();
+  };
+
+  const hasFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes("Files");
+
+  const onDragEnter = (event: DragEvent<HTMLDivElement>) => {
+    if (!acceptsDrop || !hasFiles(event)) return;
+    event.preventDefault();
+    dragDepth.current += 1;
+    setDragOver(true);
+  };
+  const onDragOver = (event: DragEvent<HTMLDivElement>) => {
+    if (!acceptsDrop || !hasFiles(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+  };
+  const onDragLeave = () => {
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (dragDepth.current === 0) setDragOver(false);
+  };
+  const onDrop = (event: DragEvent<HTMLDivElement>) => {
+    dragDepth.current = 0;
+    setDragOver(false);
+    if (!acceptsDrop) return;
+    event.preventDefault();
+    const files = Array.from(event.dataTransfer?.files ?? []);
+    if (files.length > 0) onFiles(multiple ? files : files.slice(0, 1));
+  };
+
+  const onCardClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (state.kind !== "empty") return;
+    if ((event.target as HTMLElement).closest(OWN_CLICK)) return;
+    browse();
+  };
+  const onZoneKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    browse();
+  };
+
+  const classes = [
+    "file-drop-slot",
+    `file-drop-slot--${state.kind}`,
+    (dragOver || previewState === "dragover") && "is-dragover",
+    className,
+  ].filter(Boolean).join(" ");
+
+  return (
+    <div
+      className={classes}
+      role="group"
+      aria-labelledby={labelId}
+      aria-busy={state.kind === "loading" || undefined}
+      onClick={onCardClick}
+      onDragEnter={onDragEnter}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+    >
+      <input
+        ref={inputRef}
+        className="file-drop-slot__input"
+        type="file"
+        accept={accept}
+        multiple={multiple}
+        tabIndex={-1}
+        aria-hidden="true"
+        hidden
+        onChange={(event) => {
+          const files = Array.from(event.currentTarget.files ?? []);
+          event.currentTarget.value = "";
+          if (files.length > 0) onFiles(files);
+        }}
+      />
+      <div className="file-drop-slot__head">
+        <span className="file-drop-slot__label" id={labelId}>{label}</span>
+        {hint !== undefined && <span className="file-drop-slot__hint" id={hintId}>{hint}</span>}
+        {actions !== undefined && <div className="file-drop-slot__actions">{actions}</div>}
+      </div>
+
+      {state.kind === "empty" && (
+        <div
+          className="file-drop-slot__zone"
+          role="button"
+          tabIndex={0}
+          aria-describedby={hint !== undefined ? hintId : undefined}
+          onKeyDown={onZoneKeyDown}
+        >
+          <Icon name="arrow-down-to-line" size={14} />
+          <span>{labels.dropHere}</span>
+        </div>
+      )}
+
+      {state.kind === "loading" && (
+        <ProgressBar
+          className="file-drop-slot__progress"
+          value={state.progress}
+          label={state.stage}
+          aria-label={state.stage === undefined && typeof label === "string" ? label : undefined}
+        />
+      )}
+
+      {state.kind === "loaded" && (
+        <div className="file-drop-slot__file">
+          <Icon name="file" size={16} className="file-drop-slot__file-icon" />
+          <div className="file-drop-slot__file-text">
+            <span className="file-drop-slot__file-name">{state.fileName}</span>
+            {state.detail !== undefined && <span className="file-drop-slot__file-detail">{state.detail}</span>}
+          </div>
+          {onClear && (
+            <Button iconOnly icon="x" size="sm" aria-label={labels.clear} onClick={onClear} />
+          )}
+        </div>
+      )}
+
+      {state.kind === "error" && (
+        <div className="file-drop-slot__error">
+          <Icon name="circle-x" size={14} className="file-drop-slot__error-icon" />
+          <span className="file-drop-slot__error-text" role="alert">{state.message}</span>
+          <Button size="sm" variant="secondary" onClick={browse}>{labels.browse}</Button>
+        </div>
+      )}
+    </div>
+  );
+}
