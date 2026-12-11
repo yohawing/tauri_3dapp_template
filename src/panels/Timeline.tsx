@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
@@ -836,6 +837,18 @@ export function Timeline({
     rename: t.renameTrack,
     deleteTrack: t.deleteTrack,
   }), [t]);
+  const hostRef = useRef<HTMLElement>(null);
+  // Add track appends the row at the end of a virtualised list, usually
+  // below the fold of a short bottom panel: without a scroll the new row is
+  // not even in the DOM. After the commit that adds it, scroll the rows
+  // viewport to the end; the editor's own scroll handler then renders it.
+  const revealLastRowRef = useRef(false);
+  useLayoutEffect(() => {
+    if (!revealLastRowRef.current) return;
+    revealLastRowRef.current = false;
+    const viewport = hostRef.current?.querySelector<HTMLElement>(".timeline-editor__viewport");
+    if (viewport) viewport.scrollTop = viewport.scrollHeight;
+  }, [revision]);
   const onAddTrack = useCallback(() => {
     const rows = allRows(editDataSource);
     const ids = new Set<string>(rows.map((row) => row.id));
@@ -843,7 +856,9 @@ export function Timeline({
     const id = nextLocalId("local-track", (candidate) => ids.has(candidate));
     let index = 1;
     while (labelsInUse.has(t.newTrackLabel(index))) index += 1;
-    session.dispatch({ type: "addTrack", track: { id, label: t.newTrackLabel(index) } });
+    if (session.dispatch({ type: "addTrack", track: { id, label: t.newTrackLabel(index) } })) {
+      revealLastRowRef.current = true;
+    }
   }, [editDataSource, session, t]);
   const onAddClip = useCallback((rowId: string) => {
     const rows = allRows(editDataSource);
@@ -871,7 +886,6 @@ export function Timeline({
   // double-click on the row label with onRenameRow set) instead of a second
   // rename UI. It waits two frames: the menu closes and Base UI returns focus
   // to its trigger first, which would otherwise blur (and end) the field.
-  const hostRef = useRef<HTMLElement>(null);
   const onStartRename = useCallback((rowId: string) => {
     const begin = () => {
       const row = [...(hostRef.current?.querySelectorAll<HTMLElement>(".timeline-editor__row") ?? [])]

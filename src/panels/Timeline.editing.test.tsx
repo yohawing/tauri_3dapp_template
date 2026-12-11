@@ -243,6 +243,41 @@ describe("Timeline add track / add clip / track menu", () => {
     expect(rowIdsInView()).toContain("local-track-1");
   });
 
+  it("scrolls a short panel so the added track is rendered", () => {
+    // A bottom panel only a few rows tall: the list is virtualised, so a row
+    // appended below the fold is not in the DOM until the list scrolls.
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(80);
+    act(() => root.unmount());
+    root = createRoot(container);
+    act(() => {
+      root.render(
+        <I18nProvider locale="en">
+          <Timeline dataSource={fixtureTimelineDataSource} variant="full" />
+        </I18nProvider>,
+      );
+    });
+    expect(rowIdsInView()).not.toContain("row-audio");
+    const view = viewport();
+    // jsdom has no layout: the scroll height is the editor's content spacer.
+    const scrollHeight = () =>
+      Number.parseFloat(view.querySelector<HTMLElement>(".timeline-editor__content")!.style.height);
+    let top = 0;
+    Object.defineProperty(view, "scrollHeight", { configurable: true, get: scrollHeight });
+    Object.defineProperty(view, "scrollTop", {
+      configurable: true,
+      get: () => top,
+      set: (value: number) => {
+        top = Math.max(0, Math.min(value, scrollHeight() - 80));
+      },
+    });
+    click(container.querySelector<HTMLButtonElement>('.timeline-editor__tree-heading button[aria-label="Add track"]')!);
+    act(() => {
+      view.dispatchEvent(new Event("scroll"));
+    });
+    expect(top).toBeGreaterThan(0);
+    expect(rowIdsInView()).toContain("local-track-1");
+  });
+
   it("adds a one-second clip at the playhead on that row, undoably", () => {
     click(rowButton("row-key-light", "Add clip"));
     const clip = clipElement("Clip")!;
