@@ -1,10 +1,25 @@
-import { useCallback, useEffect, useRef, useState, type Dispatch, type MouseEvent as ReactMouseEvent, type SetStateAction } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentPropsWithRef,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { attachViewportInput, maybeRunViewportInputSelfTest } from "./input";
-import type { CameraState, CanvasViewportSettings } from "./canvasBackend";
+import type { CameraState, CanvasSceneContent, CanvasViewportSettings } from "./canvasBackend";
 import { BackendTransitionController } from "./backendTransition";
 import type { ViewportEnvironmentSettings, ViewportLightingSettings, ViewportTonemap } from "../settings/model";
 import { isFiniteF32 } from "../wireValidation";
+import { useT } from "../i18n";
+import type { ViewportMessageKey } from "../i18n/messages/viewport";
+import { Icon, type IconName } from "../components/icons";
+import { FormSurface, formPatch, type CustomFieldProps } from "../components/form";
+import { TearOffPopover, Tooltip, tearOffStore } from "../components/primitives";
+import { hexToLinear, rgbToHex } from "../components/property";
+import { CAMERA_FORM, DISPLAY_FORM, LIGHTING_FORM, environmentForm } from "./viewportForms";
 
 /**
  * Fixed IPC contract shared with the Rust side. Do not change field names or
@@ -58,57 +73,45 @@ export type CameraProjection = "perspective" | "orthographic";
 export type CameraViewPreset = "front" | "right" | "top" | "perspective";
 export type CameraFov = 30 | 45 | 60 | 90;
 
-type ViewportToolbarIconName =
-  | "translate"
-  | "rotate"
-  | "scale"
-  | "world"
-  | "local"
-  | "snap"
-  | "lit"
-  | "wireframe"
-  | "camera"
-  | "lighting"
-  | "environment"
-  | "show";
+const MANIPULATOR_TOOLS = [
+  { mode: "translate", icon: "move", shortcut: "W" },
+  { mode: "rotate", icon: "refresh-cw", shortcut: "E" },
+  { mode: "scale", icon: "scaling", shortcut: "R" },
+] as const satisfies readonly { mode: ManipulatorMode; icon: IconName; shortcut: string }[];
 
-function ViewportToolbarIcon({ name }: { name: ViewportToolbarIconName }) {
-  const common = {
-    className: "viewport-host__tool-icon",
-    viewBox: "0 0 24 24",
-    "aria-hidden": true,
-  } as const;
+type ViewportPopoverId = "camera" | "lighting" | "environment" | "show";
 
-  switch (name) {
-    case "translate":
-      return <svg {...common}><path d="M12 3v18M3 12h18M12 3l-3 3m3-3 3 3M21 12l-3-3m3 3-3 3" /></svg>;
-    case "rotate":
-      return <svg {...common}><path d="M18.8 8A8 8 0 1 0 20 12" /><path d="M18.8 3.8V8h-4.2" /></svg>;
-    case "scale":
-      return <svg {...common}><path d="M5 19 19 5M13 5h6v6M5 13v6h6" /></svg>;
-    case "world":
-      return <svg {...common}><circle cx="12" cy="12" r="8" /><path d="M4 12h16M12 4c2.2 2.2 3.3 4.9 3.3 8S14.2 17.8 12 20c-2.2-2.2-3.3-4.9-3.3-8S9.8 6.2 12 4" /></svg>;
-    case "local":
-      return <svg {...common}><path d="m6 16 6 3.5 6-3.5V9l-6-3.5L6 9v7Z" /><path d="m6 9 6 3.5L18 9M12 12.5v7" /></svg>;
-    case "snap":
-      return <svg {...common}><path d="M5 4v9a7 7 0 0 0 14 0V4h-4v9a3 3 0 0 1-6 0V4H5Z" /><path d="M5 8h4m6 0h4" /></svg>;
-    case "lit":
-      return <svg {...common}><circle cx="12" cy="12" r="5" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4" /></svg>;
-    case "wireframe":
-      return <svg {...common}><path d="m5 8 7-4 7 4v8l-7 4-7-4V8Z" /><path d="m5 8 7 4 7-4M12 12v8" /></svg>;
-    case "camera":
-      return <svg {...common}><path d="M4 7h4l1.5-2h5L16 7h4v11H4V7Z" /><circle cx="12" cy="12.5" r="3.5" /></svg>;
-    case "lighting":
-      return <svg {...common}><path d="M8.5 15.5c-1.3-1-2-2.5-2-4.1a5.5 5.5 0 1 1 11 0c0 1.6-.7 3.1-2 4.1-.8.7-1.1 1.2-1.1 2H9.6c0-.8-.3-1.3-1.1-2Z" /><path d="M9.5 20h5" /></svg>;
-    case "environment":
-      return <svg {...common}><circle cx="12" cy="12" r="8" /><path d="M4.6 15h14.8M7 15l3-4 2 2 2.5-3 3 5" /></svg>;
-    case "show":
-      return <svg {...common}><path d="M3 12s3.2-5 9-5 9 5 9 5-3.2 5-9 5-9-5-9-5Z" /><circle cx="12" cy="12" r="2.5" /></svg>;
-  }
+/** Tear-off panel ids are app-wide; the viewport's are namespaced. */
+const tearOffId = (id: ViewportPopoverId) => `viewport.${id}`;
+
+type RailButtonProps = ComponentPropsWithRef<"button"> & {
+  tooltip: ReactNode;
+  shortcut?: string;
+};
+
+/**
+ * A ghost rail button with a Tooltip. Popover triggers render it through
+ * `render`, so every prop (and the ref) is forwarded to the button, which the
+ * Tooltip trigger then merges its own props onto.
+ */
+function RailButton({ tooltip, shortcut, className, type = "button", ...props }: RailButtonProps) {
+  return (
+    <Tooltip content={tooltip} shortcut={shortcut}>
+      <button type={type} className={`viewport-host__tool-button${className ? ` ${className}` : ""}`} {...props} />
+    </Tooltip>
+  );
 }
 
-function ViewportToolbarChevron() {
-  return <svg className="viewport-host__tool-chevron" viewBox="0 0 8 8" aria-hidden="true"><path d="m1.5 2.5 2.5 3 2.5-3" /></svg>;
+function initialPopover(): ViewportPopoverId | null {
+  if (import.meta.env.VITE_VIEWPORT_CAMERA_MENU_SELF_TEST) return "camera";
+  if (import.meta.env.VITE_VIEWPORT_ENVIRONMENT_MENU_SELF_TEST) return "environment";
+  if (import.meta.env.VITE_VIEWPORT_LIGHTING_MENU_SELF_TEST) return "lighting";
+  return null;
+}
+
+/** Compact device-pixel-ratio text for the HUD: 1 -> "1", 1.25 -> "1.25". */
+function formatScaleFactor(scaleFactor: number): string {
+  return String(Number(scaleFactor.toFixed(2)));
 }
 
 function initialManipulatorMode(): ManipulatorMode {
@@ -155,12 +158,12 @@ const DEFAULT_LIGHTING: ViewportLightingSettings = {
   exposure: 1,
   tonemap: "none",
   ambientIntensity: 0.2,
-  ambientColor: "#ffffff",
+  ambientColor: rgbToHex([1, 1, 1]),
   shadowsEnabled: true,
   shadowResolution: 2048,
   shadowSoftness: 1,
   backgroundMode: "transparent",
-  backgroundColor: "#000000",
+  backgroundColor: rgbToHex([0, 0, 0]),
 };
 
 // Keep this wire guard aligned with `validate_camera_state` in camera.rs.
@@ -377,6 +380,17 @@ export function createLatestSerialSender<T>(
 }
 
 /** Clamp numeric viewport controls to the same finite ranges as Rust. */
+/**
+ * Lighting colours on the `set_viewport_lighting` wire. Settings keep sRGB
+ * hex (what the ColorField shows); kiss3d takes linear colour and its
+ * tonemap pass encodes with pow(c, 1/2.2), so the wire decodes with the same
+ * 2.2 gamma as the inspector and `ds_color` in renderer.rs. Sending hex/255
+ * instead made ambient and background colours show too bright.
+ */
+export function nativeLightingColor(value: string): [number, number, number] {
+  return /^#[0-9a-fA-F]{6}$/.test(value) ? hexToLinear(value, "gamma22") : [0, 0, 0];
+}
+
 export function clampFinite(value: number, min: number, max: number, fallback: number): number {
   return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 }
@@ -431,6 +445,31 @@ function reportBackendTransitionError(error: unknown): void {
 }
 
 /**
+ * Browser only: a factory for the demo fixture's Canvas content, or null when
+ * the scene data source serves another fixture (`?scene=minimal` keeps the
+ * clay cube). Loaded lazily with the Canvas backend.
+ */
+/** The demo scene's opening camera, or null when the browser runs the minimal fixture. */
+async function loadBrowserDemoCamera(): Promise<CameraState | null> {
+  const [{ sceneProjectionDataSource }, { DEMO_FIXTURE, DEMO_CAMERA }] = await Promise.all([
+    import("../scene/adapters/sceneProjectionDataSource"),
+    import("../scene/fixtures/demoScene"),
+  ]);
+  return sceneProjectionDataSource.fixture === DEMO_FIXTURE ? DEMO_CAMERA : null;
+}
+
+async function loadBrowserDemoContent(): Promise<(() => CanvasSceneContent) | null> {
+  const [{ sceneProjectionDataSource }, { DEMO_FIXTURE, DEMO_NODE_RECORDS }, { createFixtureCanvasContent }] =
+    await Promise.all([
+      import("../scene/adapters/sceneProjectionDataSource"),
+      import("../scene/fixtures/demoScene"),
+      import("../scene/adapters/threeFixtureScene"),
+    ]);
+  if (sceneProjectionDataSource.fixture !== DEMO_FIXTURE) return null;
+  return () => createFixtureCanvasContent(sceneProjectionDataSource, DEMO_NODE_RECORDS);
+}
+
+/**
  * Central transparent hole in the DOM. In "native" mode the native wgpu
  * renderer draws behind the WebView here and this component's only jobs are
  * to (a) stay visually transparent and (b) keep Rust informed of its
@@ -439,7 +478,7 @@ function reportBackendTransitionError(error: unknown): void {
  */
 export function ViewportHost({
   mode,
-  showDebugOverlay = true,
+  showDebugOverlay = false,
   fallbackReason = null,
   recoveryHint = null,
   displayMode = "lit",
@@ -458,7 +497,14 @@ export function ViewportHost({
   onEnvironmentClear,
   onLightingSettingsChange,
 }: ViewportHostProps) {
+  const t = useT("viewport");
   const hostRef = useRef<HTMLDivElement | null>(null);
+  // Mirrors hostRef as state so popovers re-render with their collision boundary.
+  const [hostElement, setHostElement] = useState<HTMLDivElement | null>(null);
+  const setHostRef = useCallback((element: HTMLDivElement | null) => {
+    hostRef.current = element;
+    setHostElement(element);
+  }, []);
   const rafIdRef = useRef<number | null>(null);
   const viewportRectSenderRef = useRef<LatestSerialSender<ViewportRect> | null>(null);
   const inputIdleRef = useRef<Promise<void>>(Promise.resolve());
@@ -473,6 +519,9 @@ export function ViewportHost({
     manipulatorOrientation: "world",
     snapEnabled: false,
   });
+  // Read when the canvas mounts, so it follows the locale at that moment.
+  const canvasLabelRef = useRef(t.canvasPreview);
+  canvasLabelRef.current = t.canvasPreview;
   const transitionControllerRef = useRef<BackendTransitionController | null>(null);
   if (transitionControllerRef.current === null) {
     const tauriAvailable = "__TAURI_INTERNALS__" in window;
@@ -490,7 +539,7 @@ export function ViewportHost({
       },
       readCamera: async () => {
         if (!tauriAvailable) {
-          return DEFAULT_CAMERA;
+          return (await loadBrowserDemoCamera()) ?? DEFAULT_CAMERA;
         }
         const camera = normalizeCameraState(await invoke<unknown>("get_camera"));
         if (!camera) {
@@ -505,12 +554,19 @@ export function ViewportHost({
       },
       prepareCanvas: async () => {
         const { mountCanvasBackend } = await import("./canvasBackend");
+        const createContent = tauriAvailable ? null : await loadBrowserDemoContent();
         return (camera: CameraState) => {
           const host = hostRef.current;
           if (!host) {
             throw new Error("ViewportHost is not mounted");
           }
-          return mountCanvasBackend(host, camera, canvasSettingsRef.current);
+          return mountCanvasBackend(
+            host,
+            camera,
+            canvasSettingsRef.current,
+            canvasLabelRef.current,
+            createContent?.(),
+          );
         };
       },
       reportError: reportBackendTransitionError,
@@ -532,50 +588,30 @@ export function ViewportHost({
     manipulatorOrientation,
     snapEnabled,
   };
-  const [showMenu, setShowMenu] = useState(false);
-  const [showCameraMenu, setShowCameraMenu] = useState(
-    () => Boolean(import.meta.env.VITE_VIEWPORT_CAMERA_MENU_SELF_TEST),
-  );
-  const [showEnvironmentMenu, setShowEnvironmentMenu] = useState(
-    () => Boolean(import.meta.env.VITE_VIEWPORT_ENVIRONMENT_MENU_SELF_TEST),
-  );
-  const [showLightingMenu, setShowLightingMenu] = useState(
-    () => Boolean(import.meta.env.VITE_VIEWPORT_LIGHTING_MENU_SELF_TEST),
-  );
-  const popoverTriggerRef = useRef<HTMLButtonElement | null>(null);
-
-  const restorePopoverFocus = useCallback(() => {
-    const trigger = popoverTriggerRef.current;
-    popoverTriggerRef.current = null;
-    if (!trigger?.isConnected) return;
-    queueMicrotask(() => trigger.focus());
+  // The HDRI row's control (Browse / Clear over IPC) is rendered by the host;
+  // the form is built once and reads the latest renderer through the ref.
+  const hdriControlRef = useRef<(props: CustomFieldProps<ViewportEnvironmentSettings>) => ReactNode>(() => null);
+  const environmentFormRef = useRef<ReturnType<typeof environmentForm> | null>(null);
+  environmentFormRef.current ??= environmentForm((props) => hdriControlRef.current(props));
+  // The toolbar popovers tear off (TearOffPopover): attached, Base UI owns
+  // dismissal and focus return, and the shared store keeps one attached at
+  // a time; detached panels stay until their x is pressed.
+  const tearOff = (id: ViewportPopoverId, title: string) => ({
+    id: tearOffId(id),
+    title,
+    labels: { detach: t.detachPanel(title), move: t.movePanel(title), close: t.closePanel(title) },
+  });
+  useEffect(() => {
+    const initial = initialPopover();
+    if (initial) tearOffStore.dispatch({ type: "open", id: tearOffId(initial) });
+    // An attached popover belongs to this host's toolbar; detached panels
+    // outlive it (their position is remembered for the session).
+    return () => {
+      for (const id of ["camera", "lighting", "environment", "show"] as const) {
+        tearOffStore.dispatch({ type: "dismiss", id: tearOffId(id) });
+      }
+    };
   }, []);
-
-  const closeViewportSettings = useCallback((restoreFocus = false) => {
-    setShowMenu(false);
-    setShowCameraMenu(false);
-    setShowEnvironmentMenu(false);
-    setShowLightingMenu(false);
-    if (restoreFocus) restorePopoverFocus();
-    else popoverTriggerRef.current = null;
-  }, [restorePopoverFocus]);
-
-  const toggleViewportPopover = useCallback((
-    event: ReactMouseEvent<HTMLButtonElement>,
-    setOpen: Dispatch<SetStateAction<boolean>>,
-    isOpen: boolean,
-  ) => {
-    const trigger = event.currentTarget;
-    if (isOpen) {
-      setOpen(false);
-      popoverTriggerRef.current = null;
-      if (trigger.isConnected) queueMicrotask(() => trigger.focus());
-      return;
-    }
-    closeViewportSettings();
-    popoverTriggerRef.current = trigger;
-    setOpen(true);
-  }, [closeViewportSettings]);
 
   useEffect(() => {
     if (mode !== "native" || !("__TAURI_INTERNALS__" in window)) return;
@@ -633,21 +669,17 @@ export function ViewportHost({
 
   useEffect(() => {
     if (mode !== "native" || !("__TAURI_INTERNALS__" in window)) return;
-    const color = (value: string): [number, number, number] => {
-      const hex = /^#[0-9a-fA-F]{6}$/.test(value) ? value.slice(1) : "000000";
-      return [0, 1, 2].map((index) => Number.parseInt(hex.slice(index * 2, index * 2 + 2), 16) / 255) as [number, number, number];
-    };
     void safeInvoke("set_viewport_lighting", {
       settings: {
         exposure: lighting.exposure,
         tonemap: lighting.tonemap,
         ambientIntensity: lighting.ambientIntensity,
-        ambientColor: color(lighting.ambientColor),
+        ambientColor: nativeLightingColor(lighting.ambientColor),
         shadowsEnabled: lighting.shadowsEnabled,
         shadowResolution: lighting.shadowResolution,
         shadowSoftness: lighting.shadowSoftness,
         backgroundMode: lighting.backgroundMode,
-        backgroundColor: color(lighting.backgroundColor),
+        backgroundColor: nativeLightingColor(lighting.backgroundColor),
       },
     });
   }, [lighting, mode]);
@@ -669,34 +701,24 @@ export function ViewportHost({
   ]);
 
   useEffect(() => {
-    if (!showMenu && !showCameraMenu && !showEnvironmentMenu && !showLightingMenu) return;
-    const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        closeViewportSettings(true);
-      }
-    };
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [closeViewportSettings, showCameraMenu, showEnvironmentMenu, showLightingMenu, showMenu]);
-
-  useEffect(() => {
     const blurViewportControlOnOutsidePointer = (event: PointerEvent) => {
       const target = event.target;
       const isViewportUi = target instanceof Element && target.closest("[data-viewport-ui]") !== null;
       if (isViewportUi) return;
 
-      closeViewportSettings();
       const activeElement = document.activeElement;
       if (activeElement instanceof HTMLElement && hostRef.current?.contains(activeElement)) {
         activeElement.blur();
       }
     };
 
-    // Capture outside clicks before the viewport toolbar's stopPropagation so
-    // a click on another panel or the viewport itself always clears focus.
+    // Capture outside clicks before the viewport rails' stopPropagation so a
+    // click on another panel or the viewport itself always clears focus.
+    // Popover dismissal itself is Base UI's; every portalled viewport popup
+    // (Popover, ColorField picker, Select list) carries data-viewport-ui.
     document.addEventListener("pointerdown", blurViewportControlOnOutsidePointer, true);
     return () => document.removeEventListener("pointerdown", blurViewportControlOnOutsidePointer, true);
-  }, [closeViewportSettings]);
+  }, []);
 
   // Coalesces any number of triggers (ResizeObserver, window resize, DPI
   // change) into at most one measurement + invoke per animation frame.
@@ -836,408 +858,262 @@ export function ViewportHost({
   }, [transitionController]);
 
   const browserNativePreview = mode === "native" && !("__TAURI_INTERNALS__" in window);
-  const cameraLabel = `${viewPreset[0].toUpperCase()}${viewPreset.slice(1)} · ${
-    projection === "perspective" ? "Perspective" : "Orthographic"
-  } · ${fov}°`;
-  const environmentName = environment.path.split(/[\\/]/).pop() || "Off";
-  const lightingLabel = `${lighting.exposure}× · ${lighting.tonemap.toUpperCase()} · ${lighting.shadowsEnabled ? "Shadows" : "No shadows"}`;
+  const nativeOnly = mode !== "native";
+  const viewLabels: Record<CameraViewPreset, string> = {
+    front: t.front,
+    right: t.right,
+    top: t.top,
+    perspective: t.perspectiveView,
+  };
+  const tonemapLabels: Record<ViewportTonemap, string> = {
+    none: t.tonemapNone,
+    reinhard: t.reinhard,
+    aces: t.aces,
+  };
+  const manipulatorLabels: Record<ManipulatorMode, string> = {
+    translate: t.move,
+    rotate: t.rotate,
+    scale: t.scale,
+  };
+  const cameraSummary = [
+    viewLabels[viewPreset],
+    projection === "perspective" ? t.perspective : t.orthographic,
+    `${fov}°`,
+  ].join(" · ");
+  const environmentName = environment.path.split(/[\\/]/).pop() || t.off;
+  const lightingSummary = [
+    `${lighting.exposure}×`,
+    tonemapLabels[lighting.tonemap],
+    lighting.shadowsEnabled ? t.shadows : t.noShadows,
+  ].join(" · ");
+  const orientationLabel = manipulatorOrientation === "world" ? t.world : t.local;
+  const displayModeLabel = displayMode === "lit" ? t.lit : t.wireframe;
+  const colorPickerLabels = { area: t.colorArea, hue: t.colorHue, hex: t.colorHex };
+  // Shared by every popover form: viewport strings, popover rows, popups kept inside the host.
+  const formSurfaceProps = {
+    text: (key: ViewportMessageKey) => t[key],
+    variant: "popover",
+    pickerLabels: colorPickerLabels,
+    collisionBoundary: hostElement,
+    viewportUi: true,
+  } as const;
+  hdriControlRef.current = ({ value, disabled }) => (
+    <div className="viewport-host__hdri">
+      <Tooltip content={value.path || t.noEnvironment}>
+        <span className="viewport-host__path">{value.path || t.noEnvironment}</span>
+      </Tooltip>
+      <button type="button" className="viewport-host__action" disabled={disabled} onClick={onEnvironmentBrowse}>
+        {t.browse}
+      </button>
+      <button
+        type="button"
+        className="viewport-host__action"
+        disabled={disabled || value.path.length === 0}
+        onClick={onEnvironmentClear}
+      >
+        {t.clear}
+      </button>
+    </div>
+  );
+  const hudText = t.hud(
+    mode === "native" ? t.backendNative : t.backendCanvas,
+    lastRect
+      ? t.hudSize(Math.round(lastRect.width), Math.round(lastRect.height), formatScaleFactor(lastRect.scaleFactor))
+      : null,
+  );
 
   const chooseCameraView = (preset: CameraViewPreset) => {
-    closeViewportSettings(true);
+    tearOffStore.dispatch({ type: "dismiss", id: tearOffId("camera") });
     if (mode === "canvas") {
       transitionController.updateCanvas((handle) => handle.setViewPreset(preset));
     }
     onCameraViewChange?.(preset);
   };
 
+  // Rails swallow pointer input so a click on a tool never orbits the camera.
+  const railPointerGuard = {
+    "data-viewport-ui": "true",
+    onPointerDown: (event: ReactPointerEvent) => event.stopPropagation(),
+    onPointerMove: (event: ReactPointerEvent) => event.stopPropagation(),
+  };
+  const popoverPlacement = {
+    side: "bottom",
+    align: "end",
+    collisionBoundary: hostElement,
+    viewportUi: true,
+  } as const;
+  const chevron = <Icon name="chevron-down" size={12} className="viewport-host__tool-chevron" />;
+
   return (
-    <div ref={hostRef} className={`viewport-host${browserNativePreview ? " viewport-host--browser-preview" : ""}`}>
-      <div
-        className="viewport-host__toolbar"
-        data-viewport-ui="true"
-        onPointerDown={(event) => event.stopPropagation()}
-        onPointerMove={(event) => event.stopPropagation()}
-      >
-        <div className="viewport-host__mode-group" role="group" aria-label="Transform manipulator">
-          <button
-            type="button"
-            className="viewport-host__tool-button viewport-host__tool-button--icon is-active"
-            aria-label={`${manipulatorMode} manipulator. Toggle to ${nextManipulatorMode(manipulatorMode)}`}
-            title={`${manipulatorMode[0].toUpperCase()}${manipulatorMode.slice(1)} (W/E/R shortcuts; click to cycle)`}
-            onClick={() => setManipulatorMode((value) => nextManipulatorMode(value))}
-          >
-            <ViewportToolbarIcon name={manipulatorMode} />
-          </button>
+    <div ref={setHostRef} className={`viewport-host${browserNativePreview ? " viewport-host--browser-preview" : ""}`}>
+      <div className="viewport-host__rail viewport-host__rail--left" role="toolbar" aria-label={t.transformTools} {...railPointerGuard}>
+        <div className="viewport-host__segments" role="group" aria-label={t.manipulator}>
+          {MANIPULATOR_TOOLS.map((tool) => {
+            const label = manipulatorLabels[tool.mode];
+            const active = manipulatorMode === tool.mode;
+            return (
+              <RailButton
+                key={tool.mode}
+                className={`viewport-host__tool-button--icon${active ? " is-active" : ""}`}
+                tooltip={label}
+                shortcut={tool.shortcut}
+                aria-label={label}
+                aria-pressed={active}
+                onClick={() => setManipulatorMode(tool.mode)}
+              >
+                <Icon name={tool.icon} size={16} />
+              </RailButton>
+            );
+          })}
         </div>
-        <div className="viewport-host__mode-group" role="group" aria-label="Manipulator orientation and snapping">
-          <button
-            type="button"
-            className={`viewport-host__tool-button viewport-host__tool-button--icon${manipulatorOrientation === "local" ? " is-active" : ""}`}
-            aria-label={`Manipulator orientation: ${manipulatorOrientation}. Toggle to ${manipulatorOrientation === "world" ? "local" : "world"}`}
-            aria-pressed={manipulatorOrientation === "local"}
-            title={`Orientation: ${manipulatorOrientation === "world" ? "World" : "Local"} (click to toggle)`}
+        <span className="viewport-host__rail-separator" aria-hidden="true" />
+        <div className="viewport-host__segments" role="group" aria-label={t.orientationAndSnapping}>
+          <RailButton
+            className="viewport-host__tool-button--icon"
+            tooltip={t.withSummary(t.orientation, orientationLabel)}
+            aria-label={t.withSummary(t.orientation, orientationLabel)}
             onClick={() => setManipulatorOrientation((value) => value === "world" ? "local" : "world")}
           >
-            <ViewportToolbarIcon name={manipulatorOrientation} />
-          </button>
-          <button
-            type="button"
-            className={`viewport-host__tool-button viewport-host__tool-button--icon${snapEnabled ? " is-active" : ""}`}
-            aria-label="Toggle transform snapping"
+            <Icon name={manipulatorOrientation === "world" ? "globe" : "axis-3d"} size={16} />
+          </RailButton>
+          <RailButton
+            className={`viewport-host__tool-button--icon${snapEnabled ? " is-active" : ""}`}
+            tooltip={t.transformSnapping}
+            aria-label={t.toggleSnap}
             aria-pressed={snapEnabled}
-            title="Transform snapping"
             onClick={() => setSnapEnabled((value) => !value)}
           >
-            <ViewportToolbarIcon name="snap" />
-          </button>
-        </div>
-        <div className="viewport-host__mode-group" role="group" aria-label="Viewport display mode">
-          <button
-            type="button"
-            className="viewport-host__tool-button viewport-host__tool-button--icon is-active"
-            aria-label={`${displayMode} display mode. Toggle to ${nextViewportDisplayMode(displayMode)}`}
-            aria-pressed={displayMode === "wireframe"}
-            title={`${displayMode === "lit" ? "Lit" : "Wireframe"} display (click to toggle)`}
-            onClick={() => onDisplaySettingsChange?.({ displayMode: nextViewportDisplayMode(displayMode) })}
-          >
-            <ViewportToolbarIcon name={displayMode} />
-          </button>
-        </div>
-        <div className="viewport-host__camera-menu">
-          <button
-            type="button"
-            className={`viewport-host__tool-button viewport-host__tool-button--icon viewport-host__tool-button--menu${showCameraMenu ? " is-active" : ""}`}
-            aria-label={`Camera settings: ${cameraLabel}`}
-            aria-expanded={showCameraMenu}
-            aria-haspopup="dialog"
-            title={cameraLabel}
-            onClick={(event) => toggleViewportPopover(event, setShowCameraMenu, showCameraMenu)}
-          >
-            <ViewportToolbarIcon name="camera" />
-            <ViewportToolbarChevron />
-          </button>
-          {showCameraMenu && (
-            <div className="viewport-host__camera-popover" role="dialog" aria-label="Camera settings">
-              <div className="viewport-host__camera-section">
-                <span className="viewport-host__camera-heading">Projection</span>
-                <div className="viewport-host__camera-options" role="group" aria-label="Projection">
-                  {(["perspective", "orthographic"] as const).map((option) => (
-                    <button
-                      key={option}
-                      type="button"
-                      className={`viewport-host__camera-option${projection === option ? " is-active" : ""}`}
-                      aria-pressed={projection === option}
-                      onClick={() => onCameraSettingsChange?.({ projection: option })}
-                    >
-                      {option[0].toUpperCase() + option.slice(1)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="viewport-host__camera-section">
-                <span className="viewport-host__camera-heading">FOV</span>
-                <div className="viewport-host__camera-options" role="group" aria-label="FOV">
-                  {([30, 45, 60, 90] as const).map((option) => (
-                    <button
-                      key={option}
-                      type="button"
-                      className={`viewport-host__camera-option${fov === option ? " is-active" : ""}`}
-                      aria-pressed={fov === option}
-                      onClick={() => onCameraSettingsChange?.({ fov: option })}
-                    >
-                      {option}°
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="viewport-host__camera-section">
-                <span className="viewport-host__camera-heading">View</span>
-                <div className="viewport-host__camera-options viewport-host__camera-options--views" role="group" aria-label="View preset">
-                  {(["front", "right", "top", "perspective"] as const).map((option) => (
-                    <button
-                      key={option}
-                      type="button"
-                      className={`viewport-host__camera-option${viewPreset === option ? " is-active" : ""}`}
-                      aria-pressed={viewPreset === option}
-                      onClick={() => chooseCameraView(option)}
-                    >
-                      {option[0].toUpperCase() + option.slice(1)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-        <div className="viewport-host__lighting-menu">
-          <button
-            type="button"
-            className={`viewport-host__tool-button viewport-host__tool-button--icon viewport-host__tool-button--menu${showLightingMenu ? " is-active" : ""}`}
-            aria-label={`Lighting settings: ${lightingLabel}`}
-            aria-expanded={showLightingMenu}
-            aria-haspopup="dialog"
-            title={lightingLabel}
-            disabled={mode !== "native"}
-            onClick={(event) => toggleViewportPopover(event, setShowLightingMenu, showLightingMenu)}
-          >
-            <ViewportToolbarIcon name="lighting" />
-            <ViewportToolbarChevron />
-          </button>
-          {showLightingMenu && (
-            <div className="viewport-host__lighting-popover" role="dialog" aria-label="Lighting settings">
-              <label className="viewport-host__environment-field">
-                <span>Exposure</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={16}
-                  step={0.1}
-                  value={lighting.exposure}
-                  disabled={mode !== "native"}
-                  onChange={(event) => onLightingSettingsChange?.({
-                    exposure: clampFinite(Number(event.currentTarget.value), 0, 16, lighting.exposure),
-                  })}
-                />
-              </label>
-              <div className="viewport-host__camera-section">
-                <span className="viewport-host__camera-heading">Tonemap</span>
-                <div className="viewport-host__camera-options" role="group" aria-label="Tonemap">
-                  {(["none", "reinhard", "aces"] as const).map((option: ViewportTonemap) => (
-                    <button
-                      key={option}
-                      type="button"
-                      className={`viewport-host__camera-option${lighting.tonemap === option ? " is-active" : ""}`}
-                      aria-pressed={lighting.tonemap === option}
-                      disabled={mode !== "native"}
-                      onClick={() => onLightingSettingsChange?.({ tonemap: option })}
-                    >
-                      {option === "aces" ? "ACES" : option[0].toUpperCase() + option.slice(1)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <label className="viewport-host__environment-field">
-                <span>Ambient</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={4}
-                  step={0.1}
-                  value={lighting.ambientIntensity}
-                  disabled={mode !== "native"}
-                  onChange={(event) => onLightingSettingsChange?.({
-                    ambientIntensity: clampFinite(Number(event.currentTarget.value), 0, 4, lighting.ambientIntensity),
-                  })}
-                />
-                <input
-                  type="color"
-                  aria-label="Ambient color"
-                  value={lighting.ambientColor}
-                  disabled={mode !== "native"}
-                  onChange={(event) => onLightingSettingsChange?.({ ambientColor: event.currentTarget.value })}
-                />
-              </label>
-              <label className={`viewport-host__show-item${mode !== "native" ? " is-disabled" : ""}`}>
-                <input
-                  type="checkbox"
-                  checked={lighting.shadowsEnabled}
-                  disabled={mode !== "native"}
-                  onChange={(event) => onLightingSettingsChange?.({ shadowsEnabled: event.currentTarget.checked })}
-                />
-                <span>Shadows</span>
-              </label>
-              <label className="viewport-host__environment-field">
-                <span>Resolution</span>
-                <select
-                  value={lighting.shadowResolution}
-                  disabled={mode !== "native" || !lighting.shadowsEnabled}
-                  onChange={(event) => onLightingSettingsChange?.({ shadowResolution: Number(event.currentTarget.value) as 512 | 1024 | 2048 })}
-                >
-                  {[512, 1024, 2048].map((value) => <option key={value} value={value}>{value}</option>)}
-                </select>
-              </label>
-              <label className="viewport-host__environment-field">
-                <span>Softness</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={8}
-                  step={0.1}
-                  value={lighting.shadowSoftness}
-                  disabled={mode !== "native" || !lighting.shadowsEnabled}
-                  onChange={(event) => onLightingSettingsChange?.({
-                    shadowSoftness: clampFinite(Number(event.currentTarget.value), 0, 8, lighting.shadowSoftness),
-                  })}
-                />
-              </label>
-              <div className="viewport-host__camera-section">
-                <span className="viewport-host__camera-heading">Background</span>
-                <div className="viewport-host__camera-options" role="group" aria-label="Background mode">
-                  {(["transparent", "solid"] as const).map((option) => (
-                    <button
-                      key={option}
-                      type="button"
-                      className={`viewport-host__camera-option${lighting.backgroundMode === option ? " is-active" : ""}`}
-                      aria-pressed={lighting.backgroundMode === option}
-                      disabled={mode !== "native"}
-                      onClick={() => onLightingSettingsChange?.({ backgroundMode: option })}
-                    >
-                      {option[0].toUpperCase() + option.slice(1)}
-                    </button>
-                  ))}
-                </div>
-                <input
-                  type="color"
-                  aria-label="Background color"
-                  value={lighting.backgroundColor}
-                  disabled={mode !== "native" || lighting.backgroundMode !== "solid"}
-                  onChange={(event) => onLightingSettingsChange?.({ backgroundColor: event.currentTarget.value })}
-                />
-              </div>
-              {environment.enabled && (
-                <div className="viewport-host__environment-note">HDRI background takes precedence while Environment is enabled.</div>
-              )}
-            </div>
-          )}
-        </div>
-        <div className="viewport-host__environment-menu">
-          <button
-            type="button"
-            className={`viewport-host__tool-button viewport-host__tool-button--icon viewport-host__tool-button--menu${showEnvironmentMenu ? " is-active" : ""}`}
-            aria-label={`Environment settings: ${environment.enabled ? environmentName : "Off"}`}
-            aria-expanded={showEnvironmentMenu}
-            aria-haspopup="dialog"
-            disabled={mode !== "native"}
-            title={environment.path || "No environment selected"}
-            onClick={(event) => toggleViewportPopover(event, setShowEnvironmentMenu, showEnvironmentMenu)}
-          >
-            <ViewportToolbarIcon name="environment" />
-            <ViewportToolbarChevron />
-          </button>
-          {showEnvironmentMenu && (
-            <div className="viewport-host__environment-popover" role="dialog" aria-label="Environment settings">
-              <div className="viewport-host__environment-actions">
-                <button
-                  type="button"
-                  className="viewport-host__camera-option"
-                  disabled={mode !== "native"}
-                  onClick={onEnvironmentBrowse}
-                >
-                  Browse…
-                </button>
-                <button
-                  type="button"
-                  className="viewport-host__camera-option"
-                  disabled={mode !== "native" || environment.path.length === 0}
-                  onClick={onEnvironmentClear}
-                >
-                  Clear
-                </button>
-              </div>
-              <div className="viewport-host__environment-path" title={environment.path}>
-                {environment.path || "No environment selected"}
-              </div>
-              <label className="viewport-host__show-item">
-                <input
-                  type="checkbox"
-                  checked={environment.enabled}
-                  disabled={mode !== "native" || environment.path.length === 0}
-                  onChange={(event) => onEnvironmentSettingsChange?.({ enabled: event.currentTarget.checked })}
-                />
-                <span>Enabled</span>
-              </label>
-              <label className="viewport-host__environment-field">
-                <span>Y Rotation</span>
-                <input
-                  type="number"
-                  min={-180}
-                  max={180}
-                  step={15}
-                  value={environment.rotationDegrees}
-                  disabled={mode !== "native" || !environment.enabled}
-                  onChange={(event) => onEnvironmentSettingsChange?.({
-                    rotationDegrees: clampFinite(Number(event.currentTarget.value), -180, 180, environment.rotationDegrees),
-                  })}
-                />
-                <small>deg</small>
-              </label>
-              <label className="viewport-host__environment-field">
-                <span>Intensity</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={8}
-                  step={0.1}
-                  value={environment.intensity}
-                  disabled={mode !== "native" || !environment.enabled}
-                  onChange={(event) => onEnvironmentSettingsChange?.({
-                    intensity: clampFinite(Number(event.currentTarget.value), 0, 8, environment.intensity),
-                  })}
-                />
-              </label>
-            </div>
-          )}
-        </div>
-        <div className="viewport-host__show-menu">
-          <button
-            type="button"
-            className={`viewport-host__tool-button viewport-host__tool-button--icon viewport-host__tool-button--menu${showMenu ? " is-active" : ""}`}
-            aria-label="Display options"
-            aria-expanded={showMenu}
-            aria-haspopup="dialog"
-            title="Display options"
-            onClick={(event) => toggleViewportPopover(event, setShowMenu, showMenu)}
-          >
-            <ViewportToolbarIcon name="show" />
-            <ViewportToolbarChevron />
-          </button>
-          {showMenu && (
-            <div className="viewport-host__show-popover" role="dialog" aria-label="Display options">
-              <label className="viewport-host__show-item">
-                <input
-                  type="checkbox"
-                  checked={showGrid}
-                  onChange={(event) => onDisplaySettingsChange?.({ showGrid: event.currentTarget.checked })}
-                />
-                <span>Grid</span>
-              </label>
-              <label className="viewport-host__show-item">
-                <input
-                  type="checkbox"
-                  checked={showBones}
-                  onChange={(event) => onDisplaySettingsChange?.({ showBones: event.currentTarget.checked })}
-                />
-                <span>Bones</span>
-              </label>
-            </div>
-          )}
+            <Icon name="magnet" size={16} />
+          </RailButton>
         </div>
       </div>
-      {browserNativePreview && <span className="viewport-host__preview-label">native wgpu surface (transparent DOM hole)</span>}
+      <div className="viewport-host__rail viewport-host__rail--right" role="toolbar" aria-label={t.viewTools} {...railPointerGuard}>
+        <RailButton
+          className="viewport-host__tool-button--icon"
+          tooltip={t.withSummary(t.display, displayModeLabel)}
+          aria-label={t.withSummary(t.displayMode, displayModeLabel)}
+          onClick={() => onDisplaySettingsChange?.({ displayMode: nextViewportDisplayMode(displayMode) })}
+        >
+          <Icon name={displayMode === "lit" ? "shaded-cube" : "box"} size={16} />
+        </RailButton>
+        <span className="viewport-host__rail-separator" aria-hidden="true" />
+        <TearOffPopover
+          {...tearOff("camera", t.camera)}
+          {...popoverPlacement}
+          ariaLabel={t.cameraSettings}
+          className="viewport-host__popover viewport-host__popover--camera"
+          trigger={
+            <RailButton
+              className="viewport-host__tool-button--menu"
+              tooltip={t.camera}
+              aria-label={t.withSummary(t.cameraSettings, cameraSummary)}
+            >
+              <Icon name="video" size={16} />
+              {chevron}
+            </RailButton>
+          }
+        >
+          <FormSurface
+            {...formSurfaceProps}
+            form={CAMERA_FORM}
+            value={{ projection, fov, viewPreset }}
+            onChange={(next, change) => {
+              if (change.key === "viewPreset") chooseCameraView(next.viewPreset);
+              else onCameraSettingsChange?.(formPatch(next, change));
+            }}
+          />
+        </TearOffPopover>
+        <TearOffPopover
+          {...tearOff("lighting", t.lighting)}
+          {...popoverPlacement}
+          ariaLabel={t.lightingSettings}
+          className="viewport-host__popover viewport-host__popover--lighting"
+          trigger={
+            <RailButton
+              className="viewport-host__tool-button--menu"
+              tooltip={t.lighting}
+              aria-label={t.withSummary(t.lightingSettings, lightingSummary)}
+              disabled={nativeOnly}
+            >
+              <Icon name="lightbulb" size={16} />
+              {chevron}
+            </RailButton>
+          }
+        >
+          <FormSurface
+            {...formSurfaceProps}
+            form={LIGHTING_FORM}
+            value={lighting}
+            disabled={nativeOnly}
+            onChange={(next, change) => onLightingSettingsChange?.(formPatch(next, change))}
+          />
+          {environment.enabled && (
+            <div className="viewport-host__note">{t.hdriBackgroundNote}</div>
+          )}
+        </TearOffPopover>
+        <TearOffPopover
+          {...tearOff("environment", t.environment)}
+          {...popoverPlacement}
+          ariaLabel={t.environmentSettings}
+          className="viewport-host__popover viewport-host__popover--environment"
+          trigger={
+            <RailButton
+              className="viewport-host__tool-button--menu"
+              tooltip={t.environment}
+              aria-label={t.withSummary(t.environmentSettings, environment.enabled ? environmentName : t.off)}
+              disabled={nativeOnly}
+            >
+              <Icon name="mountain" size={16} />
+              {chevron}
+            </RailButton>
+          }
+        >
+          <FormSurface
+            {...formSurfaceProps}
+            form={environmentFormRef.current}
+            value={environment}
+            disabled={nativeOnly}
+            onChange={(next, change) => onEnvironmentSettingsChange?.(formPatch(next, change))}
+          />
+        </TearOffPopover>
+        <TearOffPopover
+          {...tearOff("show", t.show)}
+          {...popoverPlacement}
+          ariaLabel={t.displayOptions}
+          className="viewport-host__popover viewport-host__popover--show"
+          trigger={
+            <RailButton
+              className="viewport-host__tool-button--menu"
+              tooltip={t.show}
+              aria-label={t.displayOptions}
+            >
+              <Icon name="eye" size={16} />
+              {chevron}
+            </RailButton>
+          }
+        >
+          <FormSurface
+            {...formSurfaceProps}
+            form={DISPLAY_FORM}
+            value={{ showGrid, showBones }}
+            onChange={(next, change) => onDisplaySettingsChange?.(formPatch(next, change))}
+          />
+        </TearOffPopover>
+      </div>
+      {browserNativePreview && <span className="viewport-host__preview-label">{t.browserPreview}</span>}
       {mode === "canvas" && fallbackReason && (
         <div className="viewport-host__fallback" role="status">
-          <strong>Canvas fallback</strong>
+          <strong>{t.canvasFallback}</strong>
           <span>{fallbackReason}</span>
           {recoveryHint && <small>{recoveryHint}</small>}
         </div>
       )}
-      {showDebugOverlay && <div className="viewport-host__overlay">
-        <div className="viewport-host__label">
-          {mode === "native" ? "Backend: native wgpu" : "Backend: canvas (three.js)"}
+      {showDebugOverlay && (
+        <div className="viewport-host__hud" aria-label={t.debugOverlay}>
+          <span className="viewport-host__hud-dot" aria-hidden="true" />
+          <span>{hudText}</span>
         </div>
-        {lastRect && (
-          <div className="viewport-host__rect">
-            x: {lastRect.x.toFixed(1)} y: {lastRect.y.toFixed(1)} w:{" "}
-            {lastRect.width.toFixed(1)} h: {lastRect.height.toFixed(1)} dpr:{" "}
-            {lastRect.scaleFactor.toFixed(2)}
-          </div>
-        )}
-        <div className="viewport-host__hint">
-          {mode === "native"
-            ? "Drag: orbit · Shift+Drag: pan · Wheel: zoom"
-            : "Drag: orbit · Right-drag: pan · Wheel: zoom"}
-        </div>
-      </div>}
+      )}
     </div>
   );
 }

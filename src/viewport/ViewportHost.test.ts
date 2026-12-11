@@ -6,6 +6,7 @@ import {
   createLatestSerialSender,
   createSerialInvoker,
   MAX_SERIAL_INVOKES,
+  nativeLightingColor,
   nextManipulatorMode,
   nextViewportDisplayMode,
   normalizeCameraState,
@@ -282,5 +283,21 @@ describe("ViewportHost rect sender", () => {
     resolveFirst();
     await expect(Promise.all([first, pending])).resolves.toEqual([undefined, undefined]);
     expect(calls).toEqual(["A"]);
+  });
+});
+
+describe("nativeLightingColor", () => {
+  it("sends sRGB hex as gamma-2.2 linear, matching renderer.rs ds_color", () => {
+    const [r, g, b] = nativeLightingColor("#808080");
+    // (128 / 255) ^ 2.2 = 0.2195; the old hex/255 wire sent 0.502.
+    expect(r).toBeCloseTo(0.2195, 4);
+    expect(g).toBeCloseTo(0.2195, 4);
+    expect(b).toBeCloseTo(0.2195, 4);
+  });
+
+  it("keeps the endpoints and maps malformed input to black", () => {
+    expect(nativeLightingColor("#ffffff")).toEqual([1, 1, 1]);
+    expect(nativeLightingColor("#000000")).toEqual([0, 0, 0]);
+    expect(nativeLightingColor("white")).toEqual([0, 0, 0]);
   });
 });

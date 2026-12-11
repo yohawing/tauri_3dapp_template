@@ -1,0 +1,112 @@
+/* ---------- Menu Bar / title bar ---------- */
+/* Design system v2 MenuBar, merged with the Windows title bar: a 40px
+ * `ground` strip. Row order: wordmark · menus · drag spacer · document name ·
+ * Native/Canvas · window controls. The menu triggers and popups are the
+ * `Menubar` primitive (components/primitives/Menu.css); the caption buttons
+ * are shell/WindowControls.css. No mint at rest anywhere in this bar. */
+
+.menu-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) 0 var(--space-5);
+  height: var(--toolbar-height);
+  position: relative;
+  z-index: 1000;
+  background: var(--ground);
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* Caption buttons sit flush against the window's right edge. */
+.menu-bar--with-window-controls {
+  padding-right: 0;
+}
+
+.menu-bar__title {
+  flex: 0 0 auto;
+  margin-right: var(--space-5);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  white-space: nowrap;
+}
+
+.menu-bar__menus {
+  flex: 0 0 auto;
+}
+
+/* The drag spacer: empty, flexible, and the main grab area of the bar. */
+.menu-bar__spacer {
+  flex: 1 1 auto;
+  align-self: stretch;
+  min-width: var(--space-5);
+}
+
+.menu-bar__document {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 32ch;
+  margin-right: var(--space-4);
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--font-size-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Renderer backend switch: segmented control. A layer-1 trough with a 2px
+ * inset; --radius-xs segments; the selected one is layer-3 + ink
+ * (pressed), never mint and never an ink fill. */
+.menu-bar__renderer-toggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  gap: 0;
+  padding: var(--space-1);
+  border-radius: var(--radius-control);
+  background: var(--layer-1);
+}
+
+.menu-bar--with-window-controls .menu-bar__renderer-toggle {
+  margin-right: var(--space-4);
+}
+
+.menu-bar__renderer-button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-height-sm);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-xs);
+  color: var(--ink-2);
+  background: transparent;
+  font-size: var(--font-size-label);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.menu-bar__renderer-button:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--layer-2);
+}
+
+.menu-bar__renderer-button.is-active,
+.menu-bar__renderer-button.is-active:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--layer-3);
+}
+
+.menu-bar__renderer-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (max-width: 900px) {
+  .menu-bar__document {
+    display: none;
+  }
+}

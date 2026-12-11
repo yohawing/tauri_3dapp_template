@@ -6,6 +6,8 @@ import {
   CAMERA_MIN_DISTANCE,
   CAMERA_MIN_POLAR_ANGLE,
   createCanvasRenderScheduler,
+  referenceGridFade,
+  referenceGridSegments,
   reportCanvasPerformanceSummary,
 } from "./canvasBackend";
 import { CanvasPerformanceSampler } from "./performanceSampler";
@@ -141,5 +143,28 @@ describe("Canvas camera handoff bounds", () => {
       minPolarAngle: CAMERA_MIN_POLAR_ANGLE,
       maxPolarAngle: CAMERA_MAX_POLAR_ANGLE,
     });
+  });
+});
+
+describe("Canvas reference grid", () => {
+  it("mirrors the Native grid: faded 1m segments, floor X/Z axes, no Y line", () => {
+    const segments = referenceGridSegments();
+    // renderer.rs caps the grid at 3,280 line instances.
+    expect(segments.length).toBeGreaterThan(0);
+    expect(segments.length).toBeLessThanOrEqual(3280);
+    expect(referenceGridFade(0)).toBe(1);
+    expect(referenceGridFade(20)).toBe(0);
+    for (const segment of segments) {
+      expect(segment.start[1]).toBe(0);
+      expect(segment.end[1]).toBe(0);
+      expect(segment.alpha).toBeGreaterThanOrEqual(0.02);
+      expect(segment.alpha).toBeLessThanOrEqual(1);
+      const mid = Math.hypot((segment.start[0] + segment.end[0]) / 2, (segment.start[2] + segment.end[2]) / 2);
+      expect(mid).toBeLessThan(20);
+    }
+    const hexes = new Set(segments.map((segment) => segment.hex));
+    expect(hexes).toEqual(new Set([0x141a17, 0x232b27, 0xff5f5f, 0x4d9bff]));
+    const xAxis = segments.filter((segment) => segment.hex === 0xff5f5f);
+    expect(xAxis.every((segment) => segment.start[2] === 0 && segment.alpha <= 0.55)).toBe(true);
   });
 });

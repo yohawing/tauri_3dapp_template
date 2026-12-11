@@ -1,4 +1,6 @@
-/* Inspector follows the 280px right-dock geometry in the Tauri3D shell. */
+/* Inspector, design system v2: the panel frame, a flush tab strip, a raised
+ * full-width selection bar, and empty/error states. Fields and sections are styled by
+ * the property module (src/components/property). */
 .inspector-panel {
   width: 100%;
   height: 100%;
@@ -7,47 +9,56 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: var(--surface-2);
-  color: var(--text);
-  font-family: var(--font-ui);
-  font-size: var(--font-size-xs);
+  background: var(--panel);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-body);
 }
 
+/* Tab strip: `ground` with a hairline under it, drawn as an inset shadow so
+ * the tab fills the full strip height and the active tab's `panel` face
+ * covers the hairline and runs straight into the content below; a 1.5px ink
+ * line marks it. */
 .inspector-panel__header {
   flex: 0 0 var(--panel-header-height);
   height: var(--panel-header-height);
   display: flex;
   align-items: stretch;
   min-width: 0;
-  background: var(--surface-0);
-  border-bottom: 1px solid var(--divider);
+  padding: 0;
+  background: var(--ground);
+  box-shadow: inset 0 -1px 0 var(--hairline);
 }
 
 .inspector-panel__tab {
   appearance: none;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  height: 100%;
   min-width: 0;
-  padding: 0 11px;
+  padding: 0 var(--space-5);
   border: 0;
   border-radius: 0;
-  color: var(--text-muted);
+  color: var(--ink-3);
   background: transparent;
-  font: 400 var(--font-size-2xs)/1 var(--font-ui);
+  font: 500 var(--font-size-label)/1 var(--font-sans);
   cursor: default;
 }
 
-.inspector-panel__tab:hover:not(.inspector-panel__tab--active) { color: var(--text); }
-.inspector-panel__tab--active {
-  color: var(--text-strong);
-  background: var(--surface-2);
-  box-shadow: inset 0 2px 0 var(--accent);
-  font-weight: 500;
+.inspector-panel__tab:hover:not(.inspector-panel__tab--active) {
+  color: var(--ink-2);
 }
+.inspector-panel__tab--active {
+  color: var(--ink);
+  background: var(--panel);
+  box-shadow: inset 0 -1.5px 0 var(--ink);
+}
+/* Inset ring: the tab is flush with the strip edges. */
 .inspector-panel__tab:focus-visible {
   outline: none;
-  box-shadow: inset 0 2px 0 var(--accent), var(--focus-ring);
+  box-shadow: inset 0 0 0 1px var(--focus-color);
+}
+.inspector-panel__tab--active:focus-visible {
+  box-shadow: inset 0 -1.5px 0 var(--ink), inset 0 0 0 1px var(--focus-color);
 }
 
 .inspector-selection {
@@ -55,47 +66,42 @@
   height: var(--toolbar-height);
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-3);
   min-width: 0;
-  padding: 0 8px;
-  background: var(--surface-3);
-  border-bottom: 1px solid var(--divider);
+  padding: 0 var(--space-4);
+  background: var(--raised);
+  border-bottom: 1px solid var(--hairline);
 }
 
 .inspector-selection__label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
-  color: var(--text-strong);
-  font-size: var(--font-size-xs);
+  color: var(--ink);
+  font-size: var(--font-size-body);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.inspector-selection__label::before {
-  content: "✓";
-  flex: 0 0 var(--icon-size-sm);
-  width: var(--icon-size-sm);
-  height: var(--icon-size-sm);
+/* Selection marker: the check of a selected item. Same as a checked Toggle
+   (ink fill, ground tick): it reads as checked without mint. */
+.inspector-selection__marker {
+  flex: 0 0 var(--icon-sm);
+  width: var(--icon-sm);
+  height: var(--icon-sm);
   display: grid;
   place-items: center;
-  border-radius: 2px;
-  color: var(--on-accent);
-  background: var(--accent);
-  font-size: var(--font-size-2xs);
-  line-height: 1;
+  border-radius: var(--radius-xs);
+  color: var(--ground);
+  background: var(--ink);
 }
 
 .inspector-selection__kind {
   flex: 0 0 auto;
   font-family: var(--font-mono);
-  font-size: var(--font-size-2xs);
-  letter-spacing: 0.06em;
-  color: var(--text-dim);
-  text-transform: uppercase;
+  font-size: var(--font-size-caption);
+  color: var(--ink-3);
 }
 
 .inspector-panel__content {
@@ -103,347 +109,22 @@
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  background: var(--surface-2);
+  background: var(--panel);
 }
 
-.inspector-empty {
-  padding: 12px 8px;
-  color: var(--text-muted);
-  font-size: var(--font-size-xs);
-}
-
-.inspector-loading,
-.inspector-error {
-  padding: 12px 8px;
-  color: var(--text-muted);
-  font-size: var(--font-size-xs);
-}
-
-.inspector-error {
-  color: var(--error-text);
-}
-
-.inspector-error__retry {
-  display: block;
-  margin-top: 8px;
-  padding: 3px 8px;
-  color: var(--text);
-  background: var(--surface-4);
-  border: 1px solid var(--divider-strong);
-  border-radius: 2px;
-  font: inherit;
-  cursor: pointer;
-}
-
-.inspector-error__retry:hover,
-.inspector-error__retry:focus-visible {
-  background: var(--surface-4);
-}
-
-/* Tweakpane owns the Inspector controls. The variables below keep its
- * bindings, point editors, and focus behavior while matching the compact
- * dark Inspector that preceded the migration. */
-.inspector-pane-host {
-  min-height: 100%;
+/* Sections run edge to edge; the property module pads the rows. */
+.inspector-properties {
   padding: 0;
-  box-sizing: border-box;
-  background: var(--surface-2);
 }
 
-.inspector-pane {
-  width: 100%;
-  min-height: 100%;
+.inspector-empty,
+.inspector-error {
+  padding: var(--space-5) var(--space-4);
+  color: var(--ink-3);
+  font-size: var(--font-size-body);
+  line-height: var(--leading-multiline);
 }
 
-.inspector-pane .tp-dfwv {
-  position: relative;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.inspector-pane .tp-rotv {
-  --tp-base-background-color: var(--surface-2);
-  --tp-base-border-radius: 2px;
-  --tp-base-font-family: var(--font-ui);
-  --tp-base-shadow-color: transparent;
-  --tp-blade-border-radius: 2px;
-  --tp-blade-horizontal-padding: 4px;
-  --tp-blade-value-width: min(294px, 74%);
-  --tp-button-background-color: var(--surface-4);
-  --tp-button-background-color-active: var(--accent);
-  --tp-button-background-color-focus: var(--surface-3);
-  --tp-button-background-color-hover: var(--surface-3);
-  --tp-button-foreground-color: var(--text-strong);
-  --tp-container-background-color: var(--surface-1);
-  --tp-container-background-color-active: var(--surface-4);
-  --tp-container-background-color-focus: var(--surface-3);
-  --tp-container-background-color-hover: var(--surface-3);
-  --tp-container-foreground-color: var(--text);
-  --tp-container-horizontal-padding: 8px;
-  --tp-container-vertical-padding: 4px;
-  --tp-container-unit-size: var(--control-height-sm);
-  --tp-container-unit-spacing: 2px;
-  --tp-input-background-color: var(--control-bg);
-  --tp-input-background-color-active: var(--surface-4);
-  --tp-input-background-color-focus: var(--surface-3);
-  --tp-input-background-color-hover: var(--control-bg-hover);
-  --tp-input-foreground-color: var(--text-strong);
-  --tp-label-foreground-color: var(--text-muted);
-  --tp-monitor-background-color: var(--control-bg);
-  --tp-monitor-foreground-color: var(--text);
-  --tp-groove-foreground-color: var(--divider);
-  width: 100%;
-  box-sizing: border-box;
-  border-radius: 0;
-  box-shadow: none;
-  font-size: var(--font-size-xs);
-  line-height: 1;
-}
-
-/* Flat section headers — the shared "section heading" style (11px / 600 /
-   uppercase / muted) so a Tweakpane folder title reads like every other
-   panel's section title instead of a heavier 14px bar. */
-.inspector-pane .tp-fldv_b {
-  height: var(--panel-header-height);
-  line-height: var(--panel-header-height);
-  padding-left: 8px;
-  padding-right: 8px;
-  border-radius: 0;
-  border-bottom: 1px solid var(--divider-faint);
-  color: var(--text-muted);
-  font-family: var(--font-ui);
-  font-size: var(--font-size-2xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.inspector-pane .tp-fldv_t {
-  padding-left: 12px;
-}
-
-.inspector-pane .tp-fldv_m {
-  width: 0;
-  height: 0;
-  left: 9px;
-  right: auto;
-  border-left: 4px solid transparent;
-  border-right: 4px solid transparent;
-  border-top: 5px solid var(--text-muted);
-  background: none;
-  border-radius: 0;
-  opacity: 0.9;
-  transform: none;
-}
-
-.inspector-pane .tp-fldv:not(.tp-fldv-expanded) > .tp-fldv_b > .tp-fldv_m {
-  transform: rotate(-90deg);
-}
-
-.inspector-pane .tp-fldv_i {
-  display: none;
-}
-
-.inspector-pane .tp-fldv_c {
-  padding: 5px 0 7px;
-  border-radius: 0;
-}
-
-.inspector-pane > .tp-fldv + .tp-fldv {
-  margin-top: 0;
-}
-
-.inspector-pane > .tp-fldv + .tp-fldv > .tp-fldv_b {
-  border-top: 1px solid var(--divider-faint);
-}
-
-/* Old Inspector fields used short rows and a right-aligned value block. */
-.inspector-pane .tp-lblv {
-  box-sizing: border-box;
-  min-height: var(--row-height);
-  height: var(--row-height);
-  padding-left: 8px;
-  padding-right: 8px;
-  line-height: var(--row-height);
-}
-
-.inspector-pane .tp-lblv_l {
-  padding-left: 0;
-  padding-right: 6px;
-  color: var(--text-muted);
-  font-family: var(--font-ui);
-  font-size: var(--font-size-xs);
-  line-height: var(--row-height);
-}
-
-.inspector-pane .tp-lblv_v {
-  width: min(294px, 74%);
-}
-
-.inspector-pane .tp-txtv_i,
-.inspector-pane .tp-lstv_s,
-.inspector-pane .tp-colswv_sw {
-  box-sizing: border-box;
-  height: var(--control-height-sm);
-  min-height: var(--control-height-sm);
-  border: 1px solid var(--divider);
-  border-radius: 2px;
-  color: var(--text-strong);
-  background: var(--surface-0);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
-  font-variant-numeric: tabular-nums;
-  line-height: var(--control-height-sm);
-}
-
-.inspector-pane .tp-txtv_i {
-  padding-left: 4px;
-  padding-right: 4px;
-}
-
-.inspector-pane .tp-txtv_i:hover,
-.inspector-pane .tp-lstv_s:hover,
-.inspector-pane .tp-colswv_sw:hover {
-  background: var(--surface-2);
-  border-color: var(--divider-strong);
-}
-
-.inspector-pane .tp-txtv_i:focus,
-.inspector-pane .tp-lstv_s:focus,
-.inspector-pane .tp-colswv_sw:focus {
-  background: var(--surface-3);
-  border-color: var(--accent);
-  box-shadow: var(--focus-ring);
-}
-
-.inspector-pane .tp-pndtxtv_a + .tp-pndtxtv_a {
-  margin-left: 2px;
-}
-
-.inspector-pane .tp-txtv-fst .tp-txtv_i,
-.inspector-pane .tp-txtv-mid .tp-txtv_i,
-.inspector-pane .tp-txtv-lst .tp-txtv_i {
-  border-radius: 2px;
-}
-
-/* Non-object selections keep Transform monitor-like and readable while their
- * bindings remain intentionally disabled. */
-.inspector-pane .tp-lblv.tp-v-disabled .tp-lblv_l,
-.inspector-pane .tp-pndtxtv.tp-v-disabled,
-.inspector-pane .tp-pndtxtv.tp-v-disabled .tp-txtv_i {
-  opacity: 1;
-}
-
-.inspector-pane .tp-pndtxtv.tp-v-disabled .tp-txtv_i {
-  color: var(--text);
-  background: var(--surface-0);
-}
-
-.inspector-pane .tp-pndtxtv.tp-v-disabled .tp-txtv_i:disabled {
-  opacity: 1;
-}
-
-.inspector-pane .tp-lblv.tp-v-disabled .tp-txtv_i:disabled {
-  opacity: 1;
-}
-
-/* Tweakpane keeps the point components anonymous; restore the old axis cue
- * inside each compact cell without replacing the Point3d/Point4d binding. */
-.inspector-pane .tp-pndtxtv_a {
-  position: relative;
-  min-width: 0;
-}
-
-.inspector-pane .tp-pndtxtv_a::before {
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  left: 5px;
-  color: var(--text-dim);
-  font: var(--font-size-xs)/var(--control-height-sm) var(--font-mono);
-  pointer-events: none;
-}
-
-.inspector-pane .tp-pndtxtv_a:nth-child(1)::before { content: "X"; color: var(--axis-x); }
-.inspector-pane .tp-pndtxtv_a:nth-child(2)::before { content: "Y"; color: var(--axis-y); }
-.inspector-pane .tp-pndtxtv_a:nth-child(3)::before { content: "Z"; color: var(--axis-z); }
-.inspector-pane .tp-pndtxtv_a:nth-child(4)::before { content: "W"; color: var(--axis-w); }
-
-.inspector-pane .tp-pndtxtv .tp-txtv_i {
-  padding-left: 14px;
-}
-
-.inspector-pane .tp-pndtxtv .tp-txtv_k::before {
-  opacity: 0;
-}
-
-/* Compact color rows and blue accent sliders. */
-.inspector-pane .tp-colv_s {
-  flex: 0 0 24px;
-  width: 24px;
-}
-
-.inspector-pane .tp-colv_t {
-  margin-left: 6px;
-}
-
-.inspector-pane .tp-colswv_sw {
-  height: var(--control-height-sm);
-  min-height: var(--control-height-sm);
-}
-
-.inspector-pane .tp-sldtxtv_t {
-  margin-left: 6px;
-}
-
-.inspector-pane .tp-sldv_t {
-  height: var(--control-height-sm);
-  margin-left: 6px;
-  margin-right: 6px;
-}
-
-.inspector-pane .tp-sldv_t::before {
-  height: 2px;
-  background: var(--surface-0);
-}
-
-.inspector-pane .tp-sldv_k::before {
-  background: var(--accent);
-}
-
-.inspector-pane .tp-sldv_k::after {
-  width: var(--icon-size-sm);
-  height: var(--icon-size-sm);
-  right: -0.4375rem;
-  background: var(--accent-ink);
-}
-
-/* Match the old small square checkbox and blue checked state. */
-.inspector-pane .tp-ckbv_w {
-  width: 15px;
-  height: 15px;
-  border: 1px solid var(--divider-strong);
-  border-radius: 2px;
-  background: var(--surface-0);
-}
-
-.inspector-pane .tp-ckbv_i:checked + .tp-ckbv_w {
-  background: var(--accent);
-}
-
-.inspector-pane .tp-ckbv_w svg {
-  width: 11px;
-  height: 11px;
-}
-
-.inspector-pane .tp-ckbv_w svg path {
-  stroke: var(--on-accent);
-  stroke-width: 1.6;
-}
-
-.inspector-pane-host .inspector-material-error {
-  margin: 8px 0 0;
-  color: var(--error-text);
-  font-size: var(--font-size-xs);
-  line-height: 1.35;
+.inspector-error {
+  color: var(--error);
 }

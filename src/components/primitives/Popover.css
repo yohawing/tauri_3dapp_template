@@ -1,0 +1,7 @@
+.prim-popover {
+  min-width: 12rem;
+  max-width: var(--available-width, none);
+  max-height: var(--available-height, none);
+  overflow: auto;
+  padding: var(--space-4);
+}

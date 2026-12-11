@@ -1,0 +1,127 @@
+/* Toggle, design system v2: switch (28x16 pill) and checkbox (14px). Off is a
+   layer-3 track with an ink-3 knob; on is an ink fill with a ground knob or
+   tick. Never mint: mint marks only timeline selection and the
+   HUD live dot (tokens.css, v4 accent rule). */
+
+.toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+  color: var(--ink);
+  font-size: var(--font-size-body);
+  cursor: pointer;
+  user-select: none;
+}
+
+.toggle__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.toggle__control {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  background: var(--layer-3);
+  box-shadow: var(--rim);
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.toggle__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Switch */
+
+.toggle--switch .toggle__control {
+  width: 1.75rem;
+  height: 1rem;
+  border-radius: var(--radius-pill);
+}
+
+.toggle--switch .toggle__control::after {
+  content: "";
+  position: absolute;
+  top: 0.125rem;
+  left: 0.125rem;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--ink-3);
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+.toggle--switch .toggle__input:checked + .toggle__control::after {
+  transform: translateX(0.75rem);
+  background: var(--ground);
+}
+
+/* Checkbox */
+
+.toggle--checkbox .toggle__control {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: var(--radius-xs);
+  background: var(--layer-1);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+.toggle--checkbox .toggle__control::after {
+  content: "";
+  width: 0.4375rem;
+  height: 0.25rem;
+  margin-top: -0.125rem;
+  border: solid var(--ground);
+  border-width: 0 0 1.5px 1.5px;
+  transform: rotate(-45deg);
+  opacity: 0;
+}
+
+.toggle--checkbox .toggle__input:checked + .toggle__control::after {
+  opacity: 1;
+}
+
+/* Shared states */
+
+.toggle:hover .toggle__control,
+.toggle[data-preview="hover"] .toggle__control {
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+.toggle .toggle__input:checked + .toggle__control {
+  background: var(--ink);
+  box-shadow: none;
+}
+
+/* The focus colour is ink, the same as the on fill, so a touching ring would
+   merge into a checked control. Draw it offset by a gap instead. */
+.toggle .toggle__input:focus-visible + .toggle__control {
+  outline: 1px solid var(--focus-color);
+  outline-offset: 1px;
+}
+
+.toggle:has(.toggle__input:disabled) {
+  color: var(--ink-4);
+  cursor: not-allowed;
+}
+
+.toggle .toggle__input:disabled + .toggle__control {
+  opacity: 0.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggle__control,
+  .toggle--switch .toggle__control::after {
+    transition: none;
+  }
+}

@@ -142,6 +142,19 @@ describe("reflectThreeObject", () => {
     expect(keys).not.toContain("roughness");
   });
 
+  it("reads a colour back as the same sRGB hex it was written with", () => {
+    // three.js keeps Color channels linear (ColorManagement) and `set(hex)`
+    // decodes sRGB, so the getter must encode back to sRGB for a get -> set
+    // round trip to leave the colour unchanged.
+    const material = new THREE.MeshStandardMaterial();
+    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+    const color = findField(findGroup(reflectThreeObject(mesh).groups, "Material"), "color")!;
+
+    color.set("#123456");
+
+    expect(color.get()).toBe("#123456");
+  });
+
   it("writes back material color/opacity/wireframe/metalness/roughness and notifies", () => {
     const material = new THREE.MeshStandardMaterial({ color: 0xffffff });
     const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
@@ -191,5 +204,55 @@ describe("reflectThreeObject", () => {
 
     expect(light.color.getHexString()).toBe(before);
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  describe("defaults (reset arrows)", () => {
+    const reset = (object: THREE.Object3D, title: string, key: string) =>
+      findField(findGroup(reflectThreeObject(object).groups, title), key)?.reset;
+
+    it("reads transform and visibility defaults from a fresh instance of the class", () => {
+      const object = new THREE.Object3D();
+      object.position.set(1, 2, 3);
+      object.scale.set(2, 2, 2);
+      object.visible = false;
+      expect(reset(object, "Transform", "position")).toEqual({ default: { x: 0, y: 0, z: 0 } });
+      expect(reset(object, "Transform", "rotation")).toEqual({ default: { x: 0, y: 0, z: 0 } });
+      expect(reset(object, "Transform", "scale")).toEqual({ default: { x: 1, y: 1, z: 1 } });
+      expect(reset(object, "Object", "visible")).toEqual({ default: true });
+      expect(reset(object, "Object", "name")).toEqual({ none: "read-only" });
+    });
+
+    it("reads light defaults from the light's own constructor", () => {
+      const point = new THREE.PointLight("#ff0000", 5, 10, 1);
+      expect(reset(point, "Light", "color")).toEqual({ default: "#ffffff" });
+      expect(reset(point, "Light", "intensity")).toEqual({ default: new THREE.PointLight().intensity });
+      expect(reset(point, "Light", "distance")).toEqual({ default: 0 });
+      expect(reset(point, "Light", "decay")).toEqual({ default: 2 });
+      const hemi = new THREE.HemisphereLight("#ffffff", "#123456");
+      expect(reset(hemi, "Light", "groundColor")).toEqual({ default: `#${new THREE.HemisphereLight().groundColor.getHexString()}` });
+    });
+
+    it("reads material defaults from the material's own constructor", () => {
+      const material = new THREE.MeshStandardMaterial({ color: "#336699", roughness: 0.2, metalness: 0.7, opacity: 0.5, wireframe: true });
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+      const fresh = new THREE.MeshStandardMaterial();
+      expect(reset(mesh, "Material", "color")).toEqual({ default: `#${fresh.color.getHexString()}` });
+      expect(reset(mesh, "Material", "roughness")).toEqual({ default: fresh.roughness });
+      expect(reset(mesh, "Material", "metalness")).toEqual({ default: fresh.metalness });
+      expect(reset(mesh, "Material", "opacity")).toEqual({ default: 1 });
+      expect(reset(mesh, "Material", "wireframe")).toEqual({ default: false });
+    });
+
+    it("has no default for a class that cannot be built without arguments", () => {
+      class Rig extends THREE.Object3D {
+        constructor(required: { id: string }) {
+          super();
+          this.name = required.id;
+        }
+      }
+      expect(reset(new Rig({ id: "rig" }), "Transform", "position")).toEqual({
+        none: "its class has no argument-free constructor to read three.js defaults from",
+      });
+    });
   });
 });

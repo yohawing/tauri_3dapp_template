@@ -1,0 +1,113 @@
+/*
+ * Adapter: react-arborist.
+ *
+ * Adapter rule: this file maps design tokens onto react-arborist and nothing
+ * else. No raw colours (tokens only), and react-arborist's own class names or
+ * DOM hooks are styled only here, never in component stylesheets.
+ *
+ * The outliner renders through react-arborist's hooks: `className` on the
+ * tree container (.t3-arborist), `renderRow` (.t3-arborist-row, the
+ * role="treeitem" wrapper react-arborist positions), `renderCursor`
+ * (.t3-arborist-cursor) and `renderDragPreview` (.t3-arborist-drag-*).
+ * Row content (.outliner-row) is the component's own and lives in
+ * panels/Outliner.css.
+ */
+
+/* The tree container takes focus only to hand it to a row; it draws no
+ * outline of its own. */
+.t3-arborist,
+.t3-arborist:focus,
+.t3-arborist:focus-visible {
+  outline: none;
+}
+
+/* The tree (react-window's scroll element) scrolls vertically only. Rows
+ * stay at its width: the Row hook drops react-arborist's
+ * `min-width: max-content` and the label ellipsizes, so nothing overflows
+ * sideways and a focused row can never scroll the tree horizontally.
+ * react-window writes an inline `overflow: auto` on this element, so the
+ * horizontal clamp needs !important to apply at all. */
+.t3-arborist {
+  overflow-x: hidden !important;
+}
+
+/* Row wrapper: no browser outline. Keyboard focus is an inner ring on the
+ * row content, and only on :focus-visible (a click never shows it). */
+.t3-arborist-row,
+.t3-arborist-row:focus {
+  outline: none;
+}
+
+.t3-arborist-row:focus-visible > * {
+  outline: 1px solid var(--focus-color);
+  outline-offset: -1px;
+}
+
+/* Drop target (transient feedback while dragging over a parent). */
+.t3-arborist-row--drop-target > * {
+  background: var(--layer-3);
+  box-shadow: inset 0 0 0 1px var(--ink-3);
+}
+
+.t3-arborist-row--dragging {
+  opacity: 0.4;
+}
+
+.t3-arborist-row,
+.t3-arborist-row * {
+  -webkit-user-drag: none;
+}
+
+/* Drop cursor: a 1px ink-2 line at the insertion point (transient, neutral). */
+.t3-arborist-cursor {
+  position: absolute;
+  z-index: 1;
+  height: 1px;
+  pointer-events: none;
+  background: var(--ink-2);
+}
+
+/* Drag preview: an overlay chip (kind icon + name + count) that follows the
+ * pointer. Replaces react-arborist's default faded row ghost. */
+.t3-arborist-drag-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+}
+
+.t3-arborist-drag-preview {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 16rem;
+  height: var(--control-height-sm);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  background: var(--popover);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong), var(--shadow-popover);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-label);
+  white-space: nowrap;
+}
+
+.t3-arborist-drag-preview .t3-icon {
+  color: var(--ink-3);
+}
+
+.t3-arborist-drag-preview__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t3-arborist-drag-preview__count {
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-caption);
+  font-variant-numeric: tabular-nums;
+}

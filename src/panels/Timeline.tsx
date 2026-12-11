@@ -2,19 +2,44 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   useSyncExternalStore,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactElement,
+  type ReactNode,
 } from "react";
-import { TimelineEditor } from "@yohawing/timeline-editor";
+import { TimelineEditor, type TimelineEditorLabels } from "@yohawing/timeline-editor";
 import { createLocalPlaybackController } from "@yohawing/timeline-editor/core";
 import "@yohawing/timeline-editor/styles.css";
+import { Icon } from "../components/icons";
+import { Tooltip } from "../components/primitives";
+import { BottomPanelTabs } from "../console/BottomPanelTabs";
 import { boundedDiagnosticText, safeDiagnosticText } from "../console/contracts";
+import { messagesFor, useT } from "../i18n";
 import { createSelfTestTimerBag } from "../selfTestTimers";
 import { runtimeTimelineDataSource } from "../timeline/adapters/gltfProjectionDataSource";
 import {
   type TimelineDataSource,
+  type TimelineItem,
+  type TimelineKey,
 } from "../timeline/core/contracts";
+import {
+  createTimelineSelectionGesture,
+  selectedTimelineItem,
+  selectedTimelineKeyIds,
+  timelineItemRef,
+  timelineKeyRef,
+  timelineSelectionReducer,
+} from "../timeline/selection";
+import {
+  indexTimelineSceneNodes,
+  sceneNodeForTimelineRow,
+  timelineRowIdsForNode,
+} from "../timeline/sceneNodeRows";
+import { selectSceneNode, useSceneProjection } from "../scene/adapters/sceneProjectionDataSource";
 import {
   createTimelinePlaybackDispatcher,
   createTimelinePlaybackListener,
@@ -99,20 +124,155 @@ if (import.meta.hot) {
   });
 }
 
+type TimelineMessages = ReturnType<typeof messagesFor<"timeline">>;
+
 export function formatTimelinePlaybackStatus(
   connection: PlaybackConnectionState,
   isPlaying: boolean,
+  t: TimelineMessages = messagesFor("timeline", "en"),
 ): string {
   switch (connection.kind) {
     case "browser-preview":
-      return isPlaying ? "Timeline preview playing." : "Timeline preview paused.";
+      return isPlaying ? t.previewPlaying : t.previewPaused;
     case "native-loading":
-      return "Connecting to Native playback.";
+      return t.nativeConnecting;
     case "native-unavailable":
-      return "Native playback unavailable.";
+      return t.nativeUnavailable;
     case "native-available":
-      return isPlaying ? "Native playback playing." : "Native playback paused.";
+      return isPlaying ? t.nativePlaying : t.nativePaused;
   }
+}
+
+/**
+ * The editor's user-visible strings from the `timeline` namespace. Every key
+ * is supplied (`satisfies Required<...>`), so a label upstream adds fails the
+ * type check instead of showing English in another locale.
+ */
+export function timelineEditorLabels(t: TimelineMessages): TimelineEditorLabels {
+  return {
+    editor: t.timelineEditor,
+    title: t.timeline,
+    transport: t.playbackControls,
+    skipToStart: t.goToStart,
+    previousFrame: t.previousFrame,
+    play: t.play,
+    pause: t.pause,
+    playPause: t.playPause,
+    nextFrame: t.nextFrame,
+    skipToEnd: t.goToEnd,
+    loop: t.loop,
+    toggleLoop: t.toggleLoop,
+    snap: t.snap,
+    snapOn: t.snapOn,
+    snapOff: t.snapOff,
+    snapBypassHint: t.snapBypassHint,
+    snapBypassHintUnity: t.snapBypassHintUnity,
+    playbackRate: t.playbackRate,
+    enterPlaybackRate: t.enterPlaybackRate,
+    currentTime: t.currentTime,
+    currentFrame: t.currentFrame,
+    currentSeconds: t.currentSeconds,
+    enterCurrentTime: t.enterCurrentTime,
+    settings: t.timelineSettings,
+    settingsControls: t.settingsControls,
+    operationPreset: t.operationPreset,
+    operationPresetName: t.operationPresetName,
+    autoScroll: t.autoScroll,
+    settingsDisplay: t.settingsDisplay,
+    timeDisplay: t.timeDisplay,
+    frames: t.frames,
+    seconds: t.seconds,
+    frameRate: t.frameRate,
+    framesPerSecond: t.framesPerSecond,
+    settingsPlayback: t.settingsPlayback,
+    rangeStart: t.rangeStart,
+    rangeEnd: t.rangeEnd,
+    playbackStartTime: t.playbackStartTime,
+    playbackEndTime: t.playbackEndTime,
+    speed: t.speed,
+    playbackSpeed: t.playbackSpeed,
+    tracks: t.tracks,
+    empty: t.empty,
+    trackPanelWidth: t.trackPanelWidth,
+    ungroupDropHint: t.ungroupDropHint,
+    selectTarget: t.selectPlaybackTarget,
+    selectRow: t.selectRow,
+    expandGroup: t.expandGroup,
+    collapseGroup: t.collapseGroup,
+    expandRow: t.expandRow,
+    collapseRow: t.collapseRow,
+    trackName: t.trackName,
+    renameHint: t.renameHint,
+    muted: t.mutedBadge,
+    locked: t.lockedBadge,
+    seekTimeline: t.seekTimeline,
+    timelineScrubber: t.timelineScrubber,
+    loopRange: t.loopRange,
+    loopRangeHint: t.loopRangeHint,
+    clearLoopRange: t.clearLoopRange,
+    playbackStart: t.playbackStart,
+    playbackEnd: t.playbackEnd,
+    playbackRangeStart: t.playbackRangeStart,
+    playbackRangeEnd: t.playbackRangeEnd,
+    playbackRangeHint: t.playbackRangeHint,
+    viewRange: t.viewRange,
+    viewRangeHint: t.viewRangeHint,
+    clip: t.clip,
+    clipDisabled: t.clipDisabled,
+    trimClipStart: t.trimClipStart,
+    trimClipEnd: t.trimClipEnd,
+    audioWaveform: t.audioWaveform,
+    event: t.event,
+    eventPropertiesHint: t.eventPropertiesHint,
+    toggleSidebar: t.toggleSidebar,
+    closeSidebar: t.closeSidebar,
+    resizeSidebar: t.resizeSidebar,
+  } satisfies Required<TimelineEditorLabels>;
+}
+
+/**
+ * Split the editor's tooltip text into label and shortcut. Toolbar tooltips
+ * end in the active preset's key, e.g. `Play / Pause (Space)`.
+ */
+export function splitTimelineTooltip(content: string): { label: string; shortcut?: string } {
+  const match = /^(.+?) \(([^()]+)\)$/.exec(content);
+  return match ? { label: match[1], shortcut: match[2] } : { label: content };
+}
+
+/**
+ * Editor tooltips drawn by the template's Tooltip primitive (its shared
+ * TOOLTIP_DELAY_MS, mono shortcut) instead of the native `title`, whose OS
+ * delay cannot be set. The editor removes the child's `title` first.
+ */
+function renderTimelineTooltip(content: string, child: ReactElement): ReactNode {
+  const { label, shortcut } = splitTimelineTooltip(content);
+  return <Tooltip content={label} shortcut={shortcut}>{child}</Tooltip>;
+}
+
+// Transport glyphs at the rail/transport size; play and pause are filled by
+// the icon set. The labels stay on the buttons as aria-labels.
+const TIMELINE_EDITOR_SLOTS = {
+  playIcon: <Icon name="play" size={16} />,
+  pauseIcon: <Icon name="pause" size={16} />,
+  loopIcon: <Icon name="repeat" size={16} />,
+  tooltip: renderTimelineTooltip,
+};
+
+/** A press on the editor's Canvas area (where clips and keys are hit-tested). */
+function isTimelineCanvasTarget(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(".timeline-editor__viewport") !== null;
+}
+
+/**
+ * Item selection without editing. The editor reports an item press only
+ * through `editing.onSelect`, and with `editing` set it also previews a move
+ * on drag and proposes the edit on release. Neither data source here can
+ * apply an edit (the native glTF projection is read-only, the catalog fixture
+ * is static), so the proposal is dropped and the host stops pointer moves of
+ * an item press before they reach the editor: a press selects, nothing moves.
+ */
+function ignoreTimelineItemEdit(): void {
+  // Read-only projections: no edit to apply.
 }
 
 export interface TimelineProps {
@@ -133,6 +293,8 @@ export function Timeline({
     dataSource.getRevision,
     dataSource.getRevision,
   );
+  const t = useT("timeline");
+  const labels = useMemo(() => timelineEditorLabels(t), [t]);
   const runtime = hasTauriRuntime();
   const [playbackConnection, setPlaybackConnection] = useState<PlaybackConnectionState>(() =>
     createPlaybackConnectionState(runtime),
@@ -374,22 +536,13 @@ export function Timeline({
     playbackController.getSnapshot,
   );
   const nativePlayback = playbackConnection.kind === "native-available" ? playbackConnection.snapshot : null;
-  const playbackStatus = formatTimelinePlaybackStatus(playbackConnection, playbackSnapshot.playing);
+  const playbackStatus = formatTimelinePlaybackStatus(playbackConnection, playbackSnapshot.playing, t);
 
   useEffect(() => {
     if (!import.meta.env.DEV || timelineSelfTestHasRun || !import.meta.env.VITE_TIMELINE_SELF_TEST) return;
     timelineSelfTestHasRun = true;
     let completed = false;
     const timers = createSelfTestTimerBag();
-    timers.schedule(() => {
-      const zoom = document.querySelector<HTMLInputElement>(".timeline-editor__zoom input");
-      if (zoom) {
-        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-        setter?.call(zoom, "20");
-        zoom.dispatchEvent(new Event("input", { bubbles: true }));
-        zoom.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-    }, 2000);
     timers.schedule(() => {
       const viewport = document.querySelector<HTMLElement>(".timeline-editor__viewport");
       if (!viewport) {
@@ -490,6 +643,58 @@ export function Timeline({
     return () => window.removeEventListener("keydown", handleKeyDown, true);
   }, [dispatchNativeCommand, playbackSnapshot.available, playbackSnapshot.playing, runtime]);
 
+  // Items and keys share one single selection (see timeline/selection.ts).
+  const [selection, dispatchSelection] = useReducer(timelineSelectionReducer, null);
+  const selectedItem = selectedTimelineItem(selection);
+  const selectedKeyIds = selectedTimelineKeyIds(selection);
+  const selectionGesture = useMemo(() => createTimelineSelectionGesture(dispatchSelection), []);
+  // A different projection has different items; drop a selection into the old one.
+  useEffect(() => dispatchSelection({ type: "clear" }), [dataSource]);
+  const itemSelection = useMemo(() => ({
+    onSelect: (item: TimelineItem) => selectionGesture.select(timelineItemRef(item)),
+    onCommit: ignoreTimelineItemEdit,
+  }), [selectionGesture]);
+  // A key click (no seek) selects the key; Escape reports null and clears,
+  // like the host's own Escape below. `additive` is ignored: single selection.
+  const onSelectKey = useCallback((key: TimelineKey | null) => {
+    if (key) selectionGesture.select(timelineKeyRef(key));
+    else dispatchSelection({ type: "clear" });
+  }, [selectionGesture]);
+
+  // Rows <-> scene nodes. The scene store's selectedNodeId is the only row
+  // selection: the highlighted rows are derived from it, and a row press
+  // selects the row's node there (Outliner, Inspector and Canvas follow).
+  const sceneSelectedNodeId = useSceneProjection().selectedNodeId;
+  const sceneNodeIndex = useMemo(() => indexTimelineSceneNodes(dataSource), [dataSource, revision]);
+  const bindsSceneNodes = sceneNodeIndex.rowToNode.size > 0;
+  const selectedRowIds = timelineRowIdsForNode(sceneNodeIndex, sceneSelectedNodeId);
+  // The scene store is single-select and has no "clear", so `additive` is
+  // ignored and a press on a row without a node (or on empty track-list
+  // space) leaves the scene selection as it is.
+  const onSelectRow = useCallback((rowId: string | null) => {
+    const nodeId = sceneNodeForTimelineRow(sceneNodeIndex, rowId);
+    if (nodeId !== null) selectSceneNode(nodeId);
+  }, [sceneNodeIndex]);
+  const onSelectionPointerDownCapture = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    if (event.button !== 0) return;
+    selectionGesture.pointerDownCapture(event.pointerId, isTimelineCanvasTarget(event.target));
+  }, [selectionGesture]);
+  const onSelectionPointerDown = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    if (event.button !== 0) return;
+    selectionGesture.pointerDownBubble(event.pointerId);
+  }, [selectionGesture]);
+  const onSelectionPointerMoveCapture = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    if (selectionGesture.blocksMove(event.pointerId)) event.stopPropagation();
+  }, [selectionGesture]);
+  const onSelectionPointerEnd = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    selectionGesture.pointerEnd(event.pointerId);
+  }, [selectionGesture]);
+  // The editor's convention: Esc cancels a drag and clears the selection.
+  const onSelectionKeyDown = useCallback((event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Escape" || !isTimelineCanvasTarget(event.target)) return;
+    dispatchSelection({ type: "clear" });
+  }, []);
+
   const onDiagnostic = useCallback((diagnostic: { level: "info" | "warning" | "error"; message: string; error?: unknown }) => {
     const level = diagnostic.level === "warning" ? "warn" : diagnostic.level;
     const message = diagnostic.error
@@ -506,10 +711,25 @@ export function Timeline({
   }, []);
 
   return (
-    <section className="timeline-host" aria-label="Timeline playback">
+    <section
+      className="timeline-host"
+      aria-label={t.timelinePlayback}
+      // Native playback takes play / pause / seek / setLooping only. The
+      // adapter stylesheet hides the editor's rate and loop-range controls
+      // under this attribute, so they never send a command Rust rejects.
+      data-playback={runtime ? "native" : "preview"}
+      onPointerDownCapture={onSelectionPointerDownCapture}
+      onPointerDown={onSelectionPointerDown}
+      onPointerMoveCapture={onSelectionPointerMoveCapture}
+      onPointerUp={onSelectionPointerEnd}
+      onPointerCancel={onSelectionPointerEnd}
+      onLostPointerCapture={onSelectionPointerEnd}
+      onKeyDown={onSelectionKeyDown}
+    >
       <span className="timeline-host__status" role="status" aria-live="polite" aria-atomic="true">
         {playbackStatus}
       </span>
+      <BottomPanelTabs active="timeline" />
       <TimelineEditor
         dataSource={dataSource}
         playbackController={playbackController}
@@ -518,6 +738,26 @@ export function Timeline({
         variant={variant}
         onDiagnostic={onDiagnostic}
         onPerformanceSummary={onPerformanceSummary}
+        labels={labels}
+        slots={TIMELINE_EDITOR_SLOTS}
+        // Host-owned selection: the editor draws `selectedItem` mint and
+        // reports presses through `editing.onSelect` (see itemSelection).
+        selectedItem={selectedItem}
+        editing={itemSelection}
+        selectedKeyIds={selectedKeyIds}
+        onSelectKey={onSelectKey}
+        // Only a projection whose rows bind scene nodes hands the row
+        // highlight to the host; otherwise (native glTF rows) the editor keeps
+        // its playback-target highlight.
+        selectedRowIds={bindsSceneNodes ? selectedRowIds : undefined}
+        onSelectRow={bindsSceneNodes ? onSelectRow : undefined}
+        // The editor's own title would sit inline at the start of its
+        // toolbar, sharing the row with the transport. The bottom panel's
+        // tab strip above (BottomPanelTabs) is the panel's title instead, so
+        // the tabs keep their own row in both the Timeline and Console views.
+        // Canvas colours and fonts need no locale key: the editor repaints
+        // when `lang` on <html> or a stylesheet changes.
+        showTitle={false}
       />
     </section>
   );

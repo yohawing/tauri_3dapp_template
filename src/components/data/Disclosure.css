@@ -1,0 +1,107 @@
+/* Disclosure: a --row-height summary row (12px chevron, label-size text)
+   over a collapsible body. The summary is a ghost row: no face at rest,
+   layer-1 on hover, the 1px focus ring drawn inset. The body is indented to
+   the summary text. Neutral throughout (tokens.css, v4 accent rule).
+
+   .disclosure-chevron is shared with the PropertySection header, so a
+   section heading and a disclosure turn their chevron the same way. */
+
+.disclosure-chevron {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 0.75rem;
+  height: 0.75rem;
+  color: var(--ink-3);
+  transform: rotate(-90deg);
+  transition: transform 140ms ease;
+}
+
+.disclosure-chevron[data-open] {
+  transform: none;
+}
+
+.disclosure {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.disclosure__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.disclosure__summary {
+  appearance: none;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  height: var(--row-height);
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  outline: none;
+  color: var(--ink-2);
+  background: transparent;
+  font: 500 var(--font-size-label)/1 var(--font-sans);
+  letter-spacing: var(--tracking-label);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.disclosure__summary:hover {
+  color: var(--ink);
+  background: var(--layer-1);
+}
+
+.disclosure.is-open > .disclosure__row > .disclosure__summary {
+  color: var(--ink);
+}
+
+.disclosure__summary:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--focus-color);
+}
+
+.disclosure__summary-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.disclosure__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Indented to the summary text: row padding + chevron + gap. */
+.disclosure__body {
+  min-width: 0;
+  padding: var(--space-2) 0 var(--space-2) calc(var(--space-2) + 0.75rem + var(--space-3));
+  color: var(--ink-2);
+  font-size: var(--font-size-body);
+  line-height: var(--leading-multiline);
+}
+
+.disclosure__body[hidden] {
+  display: none;
+}
+
+:root:lang(ja) .disclosure__summary {
+  font-feature-settings: "palt";
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disclosure-chevron,
+  .disclosure__summary {
+    transition: none;
+  }
+}

@@ -1,0 +1,156 @@
+/* FileDropSlot: a radius-md card on a layer-1 face. Empty draws a 1px dashed
+   ink-4 border (hairline-strong vanished on the layer-1 face, and the dashed
+   rim is the slot's only "drop here" cue), ink-3 on hover; error draws the
+   same dashed rim in the error colour. While files are dragged over it the
+   card takes the drop-target rule (layer-3 face, 1px solid ink-3 border),
+   neutral and never mint (tokens.css, v4 accent rule). Every state keeps a
+   1px border and one minimum height, so the card does not shift between
+   states. Each state shows one thing: the drop text and formats, the
+   progress, the file, or the error and formats. No visible label row. */
+
+.file-drop-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-4);
+  min-width: 0;
+  /* One height for every state, so a slot does not jump while it loads. */
+  min-height: 6rem;
+  padding: var(--space-5);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  background: var(--layer-1);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-body);
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.file-drop-slot--empty,
+.file-drop-slot--error {
+  border-style: dashed;
+  border-color: var(--ink-4);
+  cursor: pointer;
+}
+
+.file-drop-slot--error {
+  border-color: color-mix(in srgb, var(--error) 45%, transparent);
+}
+
+.file-drop-slot--empty:hover {
+  border-color: var(--ink-3);
+  background: var(--layer-2);
+}
+
+.file-drop-slot--error:hover {
+  border-color: color-mix(in srgb, var(--error) 75%, transparent);
+  background: var(--layer-2);
+}
+
+.file-drop-slot.is-dragover {
+  border-style: solid;
+  border-color: var(--ink-3);
+  background: var(--layer-3);
+}
+
+/* The label is kept for screen readers only, in every state. */
+.file-drop-slot__label--hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Empty and error: the zone fills the card and holds its text and the
+   formats, centred. It is the keyboard stop for "browse". */
+.file-drop-slot__zone {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 0;
+  border-radius: var(--radius-sm);
+  color: var(--ink-2);
+  font-size: var(--font-size-label);
+  text-align: center;
+  outline: none;
+}
+
+.file-drop-slot__formats {
+  color: var(--ink-3);
+  font-size: var(--font-size-caption);
+}
+
+.file-drop-slot--empty:hover .file-drop-slot__zone {
+  color: var(--ink);
+}
+
+.file-drop-slot__zone:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.file-drop-slot__progress {
+  padding: var(--space-2) 0;
+}
+
+/* Loaded: the file name over one quiet detail line, and the clear (x). */
+
+.file-drop-slot__file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.file-drop-slot__file-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.file-drop-slot__file-name {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-drop-slot__file-detail {
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--font-size-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Error: the mark rides inline at the head of the message, so it stays
+   next to the first word however the centred, balanced text wraps; the
+   formats stay under it as in the empty zone. */
+
+.file-drop-slot__error {
+  max-width: 100%;
+  color: var(--error);
+  line-height: var(--leading-multiline);
+  text-wrap: balance;
+}
+
+.file-drop-slot__error-icon {
+  display: inline-block;
+  margin-inline-end: var(--space-2);
+  vertical-align: -0.15em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .file-drop-slot {
+    transition: none;
+  }
+}

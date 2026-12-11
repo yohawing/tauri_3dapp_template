@@ -1,0 +1,147 @@
+/* ProgressBar and Spinner. The fill is ink-2, not ink: the ink fill is the
+   region's primary action. Neutral greys only; error swaps in the error hue.
+   Reduced motion: the indeterminate bar is a static layer-3 track and the
+   spinner does not rotate. */
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.progress__meta {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.progress__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-label);
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.progress__detail,
+.progress__elapsed {
+  flex: none;
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-caption);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.progress__track {
+  position: relative;
+  height: 0.25rem;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: var(--layer-2);
+}
+
+.progress__fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink-2);
+  transition: width 160ms ease;
+}
+
+.progress--error .progress__fill {
+  background: var(--error);
+}
+
+.progress--error .progress__label {
+  color: var(--error);
+}
+
+.progress--indeterminate .progress__fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 30%;
+  animation: progress-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+/* Spinner */
+
+.spinner {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  vertical-align: middle;
+}
+
+.spinner--14 {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+
+.spinner--16 {
+  width: var(--icon-md);
+  height: var(--icon-md);
+}
+
+.spinner__ring {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 1.5px solid var(--ink-4);
+  border-top-color: var(--ink-2);
+  border-radius: 50%;
+  animation: spinner-rotate 0.8s linear infinite;
+}
+
+@keyframes spinner-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spinner__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress__fill {
+    transition: none;
+  }
+
+  .progress--indeterminate .progress__track {
+    background: var(--layer-3);
+  }
+
+  .progress--indeterminate .progress__fill {
+    display: none;
+    animation: none;
+  }
+
+  .spinner__ring {
+    animation: none;
+  }
+}

@@ -1,19 +1,10 @@
-import { lazy, Suspense, useCallback, useState } from "react";
 import { safeDiagnosticText } from "../console/contracts";
+import { LazyPanelBoundary } from "../components/LazyPanelBoundary";
+import { useT } from "../i18n";
 import { dispatchSceneCommand, useSceneProjection } from "../scene/adapters/sceneProjectionDataSource";
-import type { SceneProjection } from "../scene/core/projection";
-import { focusLazyPanelHost, LazyPanelBoundary } from "../components/LazyPanelBoundary";
+import type { SceneCommandResult, SceneProjection } from "../scene/core/projection";
 import { InspectorView } from "./InspectorView";
-
-function createLazyTweakpaneInspector() {
-  return lazy(() =>
-    import("./TweakpaneInspector").then(({ TweakpaneInspector: Inspector }) => ({ default: Inspector })),
-  );
-}
-
-function InspectorLoading() {
-  return <div className="inspector-loading" role="status">Loading inspector…</div>;
-}
+import { SceneNodeInspector, type SceneNodeRejections } from "./SceneNodeInspector";
 
 export function latestMaterialErrors(results: SceneProjection["commandResults"], nodeId: string): string | undefined {
   const latestByProperty = new Map<string, (typeof results)[number]>();
@@ -32,50 +23,59 @@ export function latestMaterialErrors(results: SceneProjection["commandResults"],
   return errors.length > 0 ? errors.join(" · ") : undefined;
 }
 
+/** The inspector group a command property belongs to (visibility has none). */
+function rejectionGroup(property: SceneCommandResult["property"]): keyof SceneNodeRejections | null {
+  if (property === "transform") return "transform";
+  if (property === "baseColor" || property === "metallic" || property === "roughness") return "material";
+  if (property.startsWith("light")) return "light";
+  return null;
+}
+
+/** Per inspector group, the highest sequence among the node's refused commands. */
+export function latestRejections(results: SceneProjection["commandResults"], nodeId: string): SceneNodeRejections {
+  const latest: SceneNodeRejections = {};
+  for (const result of results) {
+    if (result.nodeId !== nodeId || result.applied) continue;
+    const group = rejectionGroup(result.property);
+    if (group === null) continue;
+    const seen = latest[group];
+    if (seen === undefined || result.sequence > seen) latest[group] = result.sequence;
+  }
+  return latest;
+}
+
 /**
  * Data-wired container: subscribes to the Native scene projection singleton
- * and renders the presentational `InspectorView` shell with a lazily-loaded
- * Tweakpane control surface as its content. `InspectorView` itself has no
- * data source or Tauri dependency — this file wires the app's live scene
- * data and command dispatch to it.
+ * and renders the presentational `InspectorView` shell with a
+ * `SceneNodeInspector` as its content. `InspectorView` itself has no data
+ * source or Tauri dependency — this file wires the app's live scene data and
+ * command dispatch to it. The error boundary is keyed on the selection, so a
+ * render failure clears when another node is selected.
  */
 export function Inspector() {
+  const t = useT("inspector");
   const projection = useSceneProjection();
   const selected = projection.selected;
   const summary = projection.nodes.find((node) => node.id === projection.selectedNodeId);
   const materialError = selected ? latestMaterialErrors(projection.commandResults, selected.id) : undefined;
-  const [tweakpaneGeneration, setTweakpaneGeneration] = useState(0);
-  const [TweakpaneInspector, setTweakpaneInspector] = useState(createLazyTweakpaneInspector);
-  const retryTweakpane = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
-    focusLazyPanelHost(event.currentTarget);
-    setTweakpaneGeneration((generation) => generation + 1);
-    setTweakpaneInspector(() => createLazyTweakpaneInspector());
-  }, []);
+  const rejections = selected ? latestRejections(projection.commandResults, selected.id) : undefined;
   return (
     <InspectorView summary={summary}>
       {!selected || !summary ? null : (
         <LazyPanelBoundary
-          key={`${selected.id}:${tweakpaneGeneration}`}
+          key={selected.id}
           source="inspector"
           diagnosticMessage={(error) => `Inspector controls unavailable: ${safeDiagnosticText(error)}`}
-          onError={(error, info) => console.error("[Inspector] Tweakpane controls failed to load", error, info.componentStack)}
-          fallback={(
-            <div className="inspector-error" role="alert">
-              <span>Inspector controls unavailable</span>
-              <button type="button" className="inspector-error__retry" onClick={retryTweakpane}>
-                Retry
-              </button>
-            </div>
-          )}
+          onError={(error, info) => console.error("[Inspector] controls failed to render", error, info.componentStack)}
+          fallback={<div className="inspector-error" role="alert">{t.controlsUnavailable}</div>}
         >
-          <Suspense fallback={<InspectorLoading />}>
-            <TweakpaneInspector
-              key={selected.id}
-              selected={selected}
-              materialError={materialError}
-              onCommand={dispatchSceneCommand}
-            />
-          </Suspense>
+          <SceneNodeInspector
+            key={selected.id}
+            selected={selected}
+            materialError={materialError}
+            rejections={rejections}
+            onCommand={dispatchSceneCommand}
+          />
         </LazyPanelBoundary>
       )}
     </InspectorView>

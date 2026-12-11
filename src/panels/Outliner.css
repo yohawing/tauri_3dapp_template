@@ -1,4 +1,10 @@
-/* Outliner chrome mirrors the reference shell's 220px left-dock slice. */
+/* Outliner, design system v2 (OutlinerRow / PanelTabs): panel body, flush
+   tabs, a search field, and 26px rows inset from the panel edge. The
+   selected row is a neutral layer-3 band with an ink label, no marker bar
+   (user decision 2026-12-10: the 2px mint inset curved round the row's
+   radius into a "[" and read as noise). Hover is layer-2. react-arborist's
+   own markup (row wrapper focus, drop target, cursor, drag preview) is
+   styled in styles/adapters/arborist.css. */
 
 .outliner-panel {
   width: 100%;
@@ -8,71 +14,106 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  color: var(--text);
-  background: var(--surface-2);
-  font-family: var(--font-ui);
-  font-size: var(--font-size-xs);
+  color: var(--ink);
+  background: var(--panel);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-body);
   -webkit-font-smoothing: antialiased;
 }
 
+/* Tab strip: `ground` with a hairline under it (an inset shadow, so tabs fill
+   the full height and the active `panel` face covers it and joins the body). */
 .outliner-panel__header {
   flex: 0 0 var(--panel-header-height);
   display: flex;
   align-items: stretch;
   min-height: 0;
   padding: 0;
-  background: var(--surface-0);
-  border-bottom: 1px solid var(--divider);
+  background: var(--ground);
+  box-shadow: inset 0 -1px 0 var(--hairline);
+}
+
+.outliner-panel__tabs {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
 }
 
 .outliner-panel__tab {
   appearance: none;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  height: 100%;
-  padding: 0 11px;
+  padding: 0 var(--space-5);
   border: 0;
-  color: var(--text-muted);
+  border-radius: 0;
+  color: var(--ink-3);
   background: transparent;
-  font: 400 var(--font-size-2xs)/1 var(--font-ui);
+  font: 500 var(--font-size-label)/1 var(--font-sans);
   cursor: default;
 }
 
 .outliner-panel__tab--active {
-  color: var(--text-strong);
-  background: var(--surface-2);
-  box-shadow: inset 0 2px 0 var(--accent);
-  font-weight: 500;
+  color: var(--ink);
+  background: var(--panel);
+  box-shadow: inset 0 -1.5px 0 var(--ink);
 }
 
 .outliner-panel__tab:not(:disabled):not(.outliner-panel__tab--active):hover {
-  color: var(--text);
+  color: var(--ink-2);
 }
 
 .outliner-panel__tab:disabled {
   opacity: 1;
-  color: var(--text-muted);
+  color: var(--ink-4);
+}
+
+.outliner-panel__tab:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--focus-color);
+}
+
+.outliner-panel__tab--active:focus-visible {
+  box-shadow: inset 0 -1.5px 0 var(--ink), inset 0 0 0 1px var(--focus-color);
 }
 
 .outliner-panel__actions {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--space-3);
   margin-left: auto;
-  padding: 0 8px;
-  color: var(--text-muted);
-  font-size: var(--font-size-lg);
-  line-height: 1;
+  padding: 0 var(--space-3);
+  color: var(--ink-3);
+}
+
+/* One tab's page: the tree page (search + body) or the asset browser. */
+.outliner-panel__page {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.outliner-panel__page[hidden] {
+  display: none;
 }
 
 .outliner-panel__search {
+  position: relative;
   flex: 0 0 var(--toolbar-height);
   display: flex;
   align-items: center;
   min-height: 0;
-  padding: 0 7px;
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--divider-faint);
+  padding: 0 var(--space-3);
+  background: var(--panel);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.outliner-panel__search-icon {
+  position: absolute;
+  left: calc(var(--space-3) + var(--space-3));
+  color: var(--ink-3);
+  pointer-events: none;
 }
 
 .outliner-panel__search input {
@@ -80,22 +121,30 @@
   width: 100%;
   height: var(--control-height-sm);
   min-width: 0;
-  padding: 0 6px;
-  border: 1px solid var(--divider-faint);
-  border-radius: 3px;
+  padding: 0 var(--space-3) 0 calc(var(--space-3) + var(--icon-sm) + var(--space-2));
+  border: 0;
+  border-radius: var(--radius-control);
   outline: none;
-  color: var(--text);
-  background: var(--surface-0);
-  font: 400 var(--font-size-xs)/1 var(--font-ui);
+  color: var(--ink);
+  background: var(--layer-1);
+  font: 400 var(--font-size-label)/1 var(--font-sans);
+}
+
+.outliner-panel__search input:hover {
+  background: var(--layer-2);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
 }
 
 .outliner-panel__search input::placeholder {
-  color: var(--text-dim);
+  color: var(--ink-3);
   opacity: 1;
 }
 
-.outliner-panel__search input:focus {
-  border-color: var(--accent-strong);
+/* Typing: a quiet layer-3 face with one hairline-strong rim (no ring). */
+.outliner-panel__search input:focus,
+.outliner-panel__search input:focus-visible {
+  background: var(--layer-3);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
 }
 
 .outliner-panel__search input::-webkit-search-cancel-button {
@@ -105,56 +154,85 @@
 .outliner-panel__body {
   flex: 1;
   min-height: 0;
-  padding: 2px 0;
+  padding: var(--space-2) 0;
   overflow: auto;
-  background: var(--surface-2);
+  background: var(--panel);
 }
 
-/* react-arborist supplies row positioning/indentation through the inline style. */
+.outliner-panel__empty {
+  margin: 0;
+  padding: var(--space-5) var(--space-4);
+  color: var(--ink-3);
+  font-size: var(--font-size-label);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* react-arborist positions each row wrapper absolutely at full width and
+   hands this node its indentation through the inline paddingLeft; the
+   horizontal margin insets the row from the panel edge. */
 .outliner-row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-3);
   height: var(--row-height);
   min-width: 0;
-  color: var(--text);
-  font-size: var(--font-size-xs);
+  margin: 0 var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-size: var(--font-size-body);
   line-height: 1;
   white-space: nowrap;
   cursor: default;
 }
 
-.outliner-row--selected {
-  color: var(--on-accent);
-  background: var(--accent);
+.outliner-row:hover {
+  background: var(--layer-2);
+}
+
+.outliner-row--selected,
+.outliner-row--selected:hover {
+  color: var(--ink);
+  background: var(--layer-3);
 }
 
 .outliner-row__caret {
   appearance: none;
-  flex: 0 0 var(--icon-size-md);
+  flex: 0 0 var(--icon-md);
   display: grid;
   place-items: center;
-  width: var(--icon-size-md);
-  height: var(--icon-size-md);
+  width: var(--icon-md);
+  height: var(--icon-md);
   padding: 0;
   border: 0;
-  color: var(--text-muted);
+  border-radius: var(--radius-control);
+  color: var(--ink-3);
   background: transparent;
-  font-size: var(--font-size-md);
-  line-height: 1;
+  line-height: 0;
   cursor: pointer;
 }
 
+.outliner-row__caret .t3-icon {
+  transition: transform 120ms ease;
+}
+
+.outliner-row__caret--open .t3-icon {
+  transform: rotate(90deg);
+}
+
+.outliner-row__caret:hover {
+  color: var(--ink);
+}
+
 .outliner-row__caret:focus-visible {
-  outline: 1px solid var(--accent-strong);
-  outline-offset: -1px;
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .outliner-row__kind {
-  flex: 0 0 0.5rem;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 2px;
+  flex: 0 0 auto;
+  color: var(--outliner-kind-color, var(--ink-3));
 }
 
 .outliner-row__label {
@@ -164,64 +242,47 @@
   text-overflow: ellipsis;
 }
 
-.outliner-row--hidden .outliner-row__label {
-  opacity: 0.45;
-}
-
-.outliner-row__tag {
+.outliner-row--selected .outliner-row__kind {
   flex: 0 0 auto;
-  padding-right: 2px;
-  color: var(--text-dim);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-2xs);
+  color: var(--ink-2);
 }
 
-.outliner-row--selected .outliner-row__tag {
-  color: var(--on-accent);
+.outliner-row--hidden .outliner-row__label,
+.outliner-row--hidden .outliner-row__kind {
+  flex: 0 0 auto;
+  color: var(--ink-4);
 }
 
 .outliner-row__visibility {
-  flex: 0 0 var(--icon-size-md);
+  flex: 0 0 var(--control-height-sm);
   display: grid;
   place-items: center;
-  width: var(--icon-size-md);
-  height: var(--icon-size-md);
-  margin-right: 4px;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  margin-right: var(--space-1);
   padding: 0;
   border: 0;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   outline: none;
-  color: var(--text-muted);
+  color: var(--ink-3);
   background: transparent;
   font: inherit;
   line-height: 0;
   cursor: pointer;
 }
 
-.outliner-row--selected .outliner-row__visibility {
-  color: var(--on-accent);
-}
-
 .outliner-row--hidden .outliner-row__visibility {
-  color: var(--text-dim);
-}
-
-.outliner-row__visibility svg {
-  width: 1.125rem;
-  height: 1.125rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.1;
-}
-
-.outliner-row__visibility circle {
-  fill: currentColor;
-  stroke: none;
+  color: var(--ink-4);
 }
 
 .outliner-row__visibility:hover,
 .outliner-row__visibility:focus-visible {
-  background: var(--divider);
+  color: var(--ink);
+  background: var(--layer-3);
+}
+
+.outliner-row__visibility:focus-visible {
+  box-shadow: var(--focus-ring);
 }
 
 .outliner-row__visibility--placeholder {

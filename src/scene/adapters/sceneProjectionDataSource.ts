@@ -19,7 +19,10 @@ import type {
   SceneNodeSummary,
   SceneProjection,
   SceneTransform,
+  SelectedSceneNode,
 } from "../core/projection";
+import { DEMO_FIXTURE } from "../fixtures/demoScene";
+import type { SceneFixture } from "../fixtures/sceneFixture";
 
 // Generated bone IDs append `::bone::<index>` to a valid Scene instance ID,
 // so runtime node IDs use a wider wire cap than persisted IDs/labels.
@@ -282,7 +285,7 @@ export function normalizeSceneProjection(value: unknown): SceneProjection | null
   };
 }
 
-const FIXTURE_PROJECTION: SceneProjection = {
+const MINIMAL_PROJECTION: SceneProjection = {
   epoch: 1,
   revision: 1,
   selectedNodeId: "cube",
@@ -368,8 +371,14 @@ export class SceneProjectionDataSource {
     dispatch: false,
   };
 
-  constructor(private readonly runtime = hasTauriRuntime()) {
-    const initial = runtime ? EMPTY_RUNTIME_PROJECTION : FIXTURE_PROJECTION;
+  /** Browser-only: edits to nodes that are no longer selected. */
+  private readonly fixtureEdits = new Map<string, SelectedSceneNode>();
+
+  constructor(
+    private readonly runtime = hasTauriRuntime(),
+    readonly fixture: SceneFixture = MINIMAL_FIXTURE,
+  ) {
+    const initial = runtime ? EMPTY_RUNTIME_PROJECTION : fixture.projection;
     this.snapshot = initial;
     this.canonicalSnapshot = initial;
     if (runtime && import.meta.env.DEV) {
@@ -431,11 +440,15 @@ export class SceneProjectionDataSource {
     if (!this.runtime) {
       const selected = this.snapshot.nodes.some((node) => node.id === nodeId) ? nodeId : null;
       if (selected === null) return;
+      const details = this.fixtureEdits.get(selected) ?? this.fixture.details(selected);
+      if (!details) return;
+      // Keep the outgoing node's edits so they survive a selection round-trip.
+      if (this.snapshot.selected) this.fixtureEdits.set(this.snapshot.selected.id, this.snapshot.selected);
       this.snapshot = {
         ...this.snapshot,
         revision: this.snapshot.revision + 1,
         selectedNodeId: selected,
-        selected: fixtureDetails(selected),
+        selected: details,
       };
       this.emit();
       return;
@@ -462,6 +475,18 @@ export class SceneProjectionDataSource {
       command,
     };
     if (!this.runtime) {
+      const rejection = this.fixture.reject(command);
+      if (rejection !== null) {
+        if (!this.snapshot.nodes.some((node) => node.id === command.nodeId)) return;
+        this.snapshot = {
+          ...this.snapshot,
+          revision: this.snapshot.revision + 1,
+          lastProcessedSequence: envelope.sequence,
+          commandResults: [...this.snapshot.commandResults, resultFor(envelope, false, rejection)].slice(-32),
+        };
+        this.emit();
+        return;
+      }
       if (command.type === "setVisibility") {
         const node = this.snapshot.nodes.find((candidate) => candidate.id === command.nodeId);
         if (!node) return;
@@ -896,8 +921,8 @@ function applyFixtureLightCommand(light: SceneLight, command: SceneCommand): Sce
   }
 }
 
-function fixtureDetails(nodeId: string): SceneProjection["selected"] {
-  if (nodeId === "cube") return FIXTURE_PROJECTION.selected;
+function minimalDetails(nodeId: string): SceneProjection["selected"] {
+  if (nodeId === "cube") return MINIMAL_PROJECTION.selected;
   if (nodeId === "key-light") {
     return {
       id: nodeId,
@@ -935,7 +960,23 @@ function fixtureDetails(nodeId: string): SceneProjection["selected"] {
   };
 }
 
-export const sceneProjectionDataSource = new SceneProjectionDataSource();
+/** The original 3-node browser fixture (Scene, Key Light, Cube). */
+export const MINIMAL_FIXTURE: SceneFixture = {
+  projection: MINIMAL_PROJECTION,
+  details: minimalDetails,
+  reject: () => null,
+};
+
+/** Browser fixture for the app singleton: the demo scene unless `?scene=minimal`. */
+function browserFixture(): SceneFixture {
+  if (typeof window === "undefined") return MINIMAL_FIXTURE;
+  return new URLSearchParams(window.location.search).get("scene") === "minimal" ? MINIMAL_FIXTURE : DEMO_FIXTURE;
+}
+
+export const sceneProjectionDataSource = new SceneProjectionDataSource(
+  hasTauriRuntime(),
+  hasTauriRuntime() ? MINIMAL_FIXTURE : browserFixture(),
+);
 
 // Vite HMR can recreate React modules without unloading the page.  Stop the
 // timer owned by the old singleton so duplicate polling loops do not survive.

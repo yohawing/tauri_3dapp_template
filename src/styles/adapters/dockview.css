@@ -1,0 +1,307 @@
+/*
+ * Adapter: dockview-react.
+ *
+ * Adapter rule: this file maps design tokens onto dockview and nothing else.
+ * No raw colours (tokens only), and every `.dv-` / `.dockview-` selector in
+ * the app lives here, never in component stylesheets.
+ *
+ * Sections:
+ *   1. shell     - the viewport hole through dockview's opaque layers
+ *   2. theme     - `dockview-theme-t3` (src/shell/dockTheme.ts): every
+ *                  `--dv-*` variable dockview reads, mapped to tokens
+ *   3. legacy    - the PanelTabs look for hosts still on `themeAbyss`
+ *                  (formerly src/dockview-tabs-outliner-theme.css)
+ */
+
+/* ---------- shell: the viewport hole ---------- */
+
+.dockview-shell {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+  background: transparent;
+}
+
+/* Neutralize every opaque layer in the ancestor chain that sits behind panel
+ * content, so the viewport panel's transparency isn't blocked. The chain,
+ * confirmed against node_modules/dockview-react/dist/styles/dockview.css and
+ * the live DOM, is:
+ *
+ *   .dockview-shell (ours, transparent)
+ *     -> .dv-dockview            (root grid element; opaque in every theme)
+ *          -> grid/branch/leaf nodes (no background rule — already fine)
+ *               -> .dv-groupview      (per-tab-group content pane; opaque)
+ *                    -> .dv-content-container (no background rule — already fine)
+ *                         -> .dv-react-part    (dockview-react's fixed
+ *                              per-panel wrapper class, no background rule)
+ *                              -> .dock-panel-content (ours, see below)
+ *     -> .dv-resize-container    (wraps each *floating* group; not used by
+ *                                  our default layout, and no longer reachable
+ *                                  by dragging a panel out — see `disableDnd`
+ *                                  on <DockviewReact> in App.tsx — but still
+ *                                  reachable programmatically via api.addGroup
+ *                                  ({ floating: true }), so this stays
+ *                                  neutralized in case that's ever wired up)
+ *
+ * Each of these three paints `var(--dv-group-view-background-color)`
+ * directly (verified via grep of the stylesheet), so all three are listed
+ * explicitly rather than relying on one to imply the others.
+ *
+ * Deliberately NOT included: .dv-tab / .dv-tab-group-chip,
+ * .dv-tabs-overflow-container, .dv-context-menu, .dv-floating-titlebar. These
+ * are dock chrome rather than the content backdrop, and must stay opaque for
+ * the UI to stay readable if they're ever shown. `.dv-tabs-and-actions-container`
+ * (the tab bar) used to be listed here for the same reason, but every group's
+ * tab bar is now hidden via `group.header.hidden = true` (set in App.tsx's
+ * `onDidAddGroup`, not CSS) — display:none takes it out of the render tree
+ * entirely, so its background color is moot and it isn't listed here anymore. */
+.dockview-shell .dv-dockview,
+.dockview-shell .dv-groupview,
+.dockview-shell .dv-resize-container {
+  background-color: transparent;
+}
+
+/* Opaque wrapper painted around every panel's React content — this is what
+ * actually gives Outliner/Inspector/Timeline their solid panel look now that
+ * `.dv-groupview` above no longer provides one. */
+.dock-panel-content {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.dock-panel-content:not(.dock-panel-content--viewport) {
+  background: var(--panel);
+}
+
+/* The viewport panel's content wrapper must stay fully transparent — this is
+ * the hole the native wgpu surface (or, in canvas mode, the three.js canvas)
+ * renders through. */
+.dock-panel-content--viewport {
+  background: transparent;
+}
+
+/* ---------- theme: dockview-theme-t3 ---------- */
+
+/* dockview defines its variables per theme class, not on :root, so this one
+ * block has to supply all of them (the list matches every `var(--dv-*)`
+ * read in dockview-core 7.0.4's dockview.css). No mint anywhere: a
+ * dragged sash and a drop target are neutral ink-3 / layer-3. */
+.dockview-theme-t3 {
+  /* Group content: transparent, so the viewport hole stays open. */
+  --dv-group-view-background-color: transparent;
+
+  /* Group header (tab strip): one panel header tall, label-size text. */
+  --dv-tabs-and-actions-container-height: var(--panel-header-height);
+  --dv-tabs-and-actions-container-font-size: var(--font-size-label);
+  --dv-tabs-and-actions-container-background-color: var(--ground);
+  --dv-tab-font-size: inherit;
+  --dv-tab-margin: 0;
+  --dv-tab-border-radius: 0;
+  --dv-tab-close-icon-size: var(--icon-sm);
+  --dv-tab-divider-color: transparent;
+
+  /* Tabs: flush with the `ground` strip. The visible tab is ink on `panel`
+   * (it joins the content below) with an ink underline; the others are
+   * ink-3. Never mint: mint is reserved for timeline
+   * selection. */
+  --dv-activegroup-visiblepanel-tab-background-color: var(--panel);
+  --dv-activegroup-hiddenpanel-tab-background-color: transparent;
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--panel);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
+  --dv-activegroup-visiblepanel-tab-color: var(--ink);
+  --dv-activegroup-hiddenpanel-tab-color: var(--ink-3);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--ink);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--ink-3);
+  --dv-icon-hover-background-color: var(--layer-2);
+  --dv-tabs-container-scrollbar-color: var(--layer-3);
+  --dv-scrollbar-background-color: var(--layer-3);
+
+  /* Separators and sashes: a hairline between groups; the sash itself is
+   * invisible until it is dragged (see the :hover rule below). */
+  --dv-separator-border: var(--hairline);
+  --dv-paneview-header-border-color: var(--hairline);
+  --dv-paneview-active-outline-color: transparent;
+  --dv-sash-color: transparent;
+  --dv-active-sash-color: var(--ink-3);
+  --dv-active-sash-transition-duration: 0.1s;
+  --dv-active-sash-transition-delay: 0s;
+  --dv-sash-border-radius: 0;
+
+  /* Drop target: a neutral layer-3 wash with a crisp ink-3 edge, no blur. */
+  --dv-drag-over-background-color: var(--layer-3);
+  --dv-drag-over-border-color: var(--ink-3);
+  --dv-drag-over-border: 1px solid var(--ink-3);
+
+  /* Floating groups and dockview's own menus sit on the popover plane. */
+  --dv-floating-box-shadow: var(--shadow-popover);
+  --dv-floating-border: 1px solid var(--hairline-strong);
+  --dv-floating-group-border: 1px solid var(--hairline-strong);
+  --dv-floating-group-dragging-opacity: 0.5;
+  --dv-floating-titlebar-height: var(--panel-header-height);
+  --dv-floating-titlebar-background-color: var(--popover);
+  --dv-floating-titlebar-border-bottom: 1px solid var(--hairline);
+  --dv-context-menu-background-color: var(--popover);
+  --dv-context-menu-color: var(--ink);
+  --dv-dropdown-border-radius: var(--radius-lg);
+
+  /* Geometry. */
+  --dv-border-radius: 0;
+  --dv-spacing-padding: 0;
+  --dv-overlay-z-index: 999;
+
+  /* Tab groups (chips): neutral, no rainbow. */
+  --dv-tab-group-color-grey: var(--ink-3);
+  --dv-tab-group-color-blue: var(--ink-3);
+  --dv-tab-group-color-red: var(--ink-3);
+  --dv-tab-group-color-yellow: var(--ink-3);
+  --dv-tab-group-color-green: var(--ink-3);
+  --dv-tab-group-color-pink: var(--ink-3);
+  --dv-tab-group-color-purple: var(--ink-3);
+  --dv-tab-group-color-cyan: var(--ink-3);
+  --dv-tab-group-color-orange: var(--ink-3);
+  --dv-tab-group-chip-padding: var(--space-1) var(--space-3);
+  --dv-tab-group-chip-border-radius: var(--radius-control);
+  --dv-tab-group-chip-font-size: var(--font-size-caption);
+  --dv-tab-group-line-height: 1px;
+  --dv-tab-group-line-opacity: 1;
+}
+
+/* A resting pointer over a sash shows a hairline-strong edge; ink-3 only
+ * while the sash is actually being dragged (:active). */
+.dockview-theme-t3 .dv-split-view-container .dv-sash-container .dv-sash:not(.disabled):hover:not(:active) {
+  background-color: var(--hairline-strong);
+}
+
+/* Group header: the `ground` strip with a hairline under it, drawn as an
+ * inset shadow so a full-height tab covers it. */
+.dockview-theme-t3 .dv-tabs-and-actions-container {
+  font-family: var(--font-sans);
+  box-shadow: inset 0 -1px 0 var(--hairline);
+}
+
+.dockview-theme-t3 .dv-tabs-container {
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+}
+
+/* Tabs: sentence case as written, full strip height, flush (no chip, no
+ * radius). The visible tab is ink on `panel` (from the variables above) with
+ * a 1.5px ink line on its bottom edge; the others are ink-3, ink-2 on hover. */
+.dockview-theme-t3 .dv-tab {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 var(--space-5);
+  border-radius: 0;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.dockview-theme-t3 .dv-tab.dv-active-tab {
+  box-shadow: inset 0 -1.5px 0 var(--ink);
+}
+
+.dockview-theme-t3 .dv-tab.dv-inactive-tab:hover {
+  color: var(--ink-2);
+}
+
+/* dockview draws tab focus as an outline on an ::after box in the divider
+ * colour; use an inset focus-colour ring on the flush tab
+ * instead (all four sides, so it reads apart from the active tab's underline). */
+.dockview-theme-t3 .dv-tab:focus-within::after,
+.dockview-theme-t3 .dv-tab:focus::after {
+  content: none;
+}
+
+.dockview-theme-t3 .dv-tab:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--focus-color);
+}
+
+.dockview-theme-t3 .dv-tab.dv-active-tab:focus-visible {
+  box-shadow: inset 0 -1.5px 0 var(--ink), inset 0 0 0 1px var(--focus-color);
+}
+
+/* Same as themeAbyss: the drop-target anchor does not animate in from the
+ * previous group; it just appears. */
+.dockview-theme-t3 .dv-drop-target-container .dv-drop-target-anchor.dv-drop-target-anchor-container-changed {
+  opacity: 0;
+  transition: none;
+}
+
+/* ---------- legacy: PanelTabs look on themeAbyss ---------- */
+
+/* Moved from src/dockview-tabs-outliner-theme.css, which is now an @import
+ * shim of this file. Hosts that still pass `themeAbyss` and show dockview's
+ * native tab strip (yw-retarget-web) keep the same PanelTabs look as before;
+ * the template itself uses `dockview-theme-t3` above, so none of this applies
+ * to it. Delete once hosts move to `dockview-theme-t3`.
+ *
+ * The last rule hides dockview-core 7.0.4's always-present tab close button
+ * (`.dv-default-tab-action`); it needs the full three-class chain to beat the
+ * base stylesheet's `.dv-tab .dv-default-tab .dv-default-tab-action`. */
+
+.dockview-theme-abyss {
+  --dv-tabs-and-actions-container-height: var(--panel-header-height);
+  --dv-tabs-and-actions-container-font-size: var(--font-size-label);
+  --dv-tabs-and-actions-container-background-color: var(--ground);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--panel);
+  --dv-activegroup-hiddenpanel-tab-background-color: transparent;
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--panel);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
+  --dv-activegroup-visiblepanel-tab-color: var(--ink);
+  --dv-activegroup-hiddenpanel-tab-color: var(--ink-3);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--ink);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--ink-3);
+  --dv-tab-divider-color: transparent;
+  --dv-icon-hover-background-color: var(--layer-2);
+  --dv-tabs-container-scrollbar-color: var(--layer-3);
+}
+
+.dockview-theme-abyss .dv-tabs-and-actions-container {
+  font-family: var(--font-sans);
+  box-shadow: inset 0 -1px 0 var(--hairline);
+}
+
+.dockview-theme-abyss .dv-tabs-container {
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+}
+
+.dockview-theme-abyss .dv-tab {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 var(--space-5);
+  border-radius: 0;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.dockview-theme-abyss .dv-tab.dv-active-tab {
+  box-shadow: inset 0 -1.5px 0 var(--ink);
+}
+
+.dockview-theme-abyss .dv-tab.dv-inactive-tab:hover {
+  color: var(--ink-2);
+}
+
+.dockview-theme-abyss .dv-tab:focus-within::after,
+.dockview-theme-abyss .dv-tab:focus::after {
+  content: none;
+}
+
+.dockview-theme-abyss .dv-tab:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--focus-color);
+}
+
+.dockview-theme-abyss .dv-tab.dv-active-tab:focus-visible {
+  box-shadow: inset 0 -1.5px 0 var(--ink), inset 0 0 0 1px var(--focus-color);
+}
+
+.dockview-theme-abyss .dv-tab .dv-default-tab .dv-default-tab-action {
+  display: none;
+}

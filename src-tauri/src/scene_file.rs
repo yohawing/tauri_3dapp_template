@@ -883,6 +883,37 @@ fn user_facing_absolute_path(path: PathBuf) -> PathBuf {
     path
 }
 
+#[cfg(test)]
+mod user_facing_absolute_path_tests {
+    use super::user_facing_absolute_path;
+    use std::path::PathBuf;
+
+    #[test]
+    fn preserves_normal_path() {
+        let path = PathBuf::from("assets").join("model.glb");
+
+        assert_eq!(user_facing_absolute_path(path.clone()), path);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn removes_verbatim_drive_prefix() {
+        assert_eq!(
+            user_facing_absolute_path(PathBuf::from(r"\\?\C:\work\a.glb")),
+            PathBuf::from(r"C:\work\a.glb")
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn removes_verbatim_unc_prefix() {
+        assert_eq!(
+            user_facing_absolute_path(PathBuf::from(r"\\?\UNC\server\share\a.glb")),
+            PathBuf::from(r"\\server\share\a.glb")
+        );
+    }
+}
+
 fn unique_id<'a>(base: &str, existing: impl Iterator<Item = &'a str>) -> String {
     let existing = existing.collect::<std::collections::HashSet<_>>();
     if !existing.contains(base) {
@@ -1645,9 +1676,11 @@ mod tests {
         assert_eq!(imported.assets.last().unwrap().id, "hero-model-2");
         assert_eq!(
             PathBuf::from(&imported.assets.last().unwrap().path),
-            asset_path
-                .canonicalize()
-                .expect("canonicalize imported asset")
+            user_facing_absolute_path(
+                asset_path
+                    .canonicalize()
+                    .expect("canonicalize imported asset"),
+            )
         );
         assert_eq!(imported.instances.last().unwrap().id, "hero-model-2-1-2");
         assert_eq!(imported.instances.last().unwrap().asset, "hero-model-2");

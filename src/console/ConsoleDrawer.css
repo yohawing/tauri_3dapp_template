@@ -1,0 +1,243 @@
+/* ---------- Console drawer ---------- */
+/* Design system v2 ConsoleEntry: a panel body of mono rows; warn/error rows
+ * are marked by a coloured level tag and a 2px left edge (the row itself is
+ * never tinted); a quiet segmented level filter (selected = layer-3 + ink,
+ * never mint); and ghost icon buttons. Auto-scroll "on" is pressed
+ * (layer-3), not coloured. The Console is an integrated bottom panel when
+ * opened from the View menu or the Timeline tab. */
+
+.console-drawer {
+  flex: 0 0 auto;
+  min-height: 120px;
+  max-height: 65vh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  z-index: 1100;
+  color: var(--ink);
+  background: var(--panel);
+  border-top: 1px solid var(--hairline);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-body);
+}
+
+.console-drawer--embedded {
+  width: 100%;
+  height: 100% !important;
+  min-height: 0;
+  max-height: none;
+  border-top: 0;
+  /* The 1100 above lifts the floating drawer over the shell. Docked in the
+     bottom panel it must stay under dockview's group sash (z 99), as the
+     Timeline view does, or the sash stops working over the Console view. */
+  z-index: auto;
+}
+
+.console-drawer__resize-handle {
+  position: absolute;
+  z-index: 1;
+  top: -3px;
+  right: 0;
+  left: 0;
+  height: 7px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+/* Hairline on hover; ink-3 while it is being dragged or keyboard-focused
+   (transient feedback, neutral). */
+.console-drawer__resize-handle:hover {
+  background: var(--hairline-strong);
+}
+
+.console-drawer__resize-handle:active,
+.console-drawer__resize-handle:focus-visible {
+  outline: none;
+  background: var(--ink-3);
+}
+
+.console-drawer--embedded .console-drawer__resize-handle {
+  display: none;
+}
+
+.console-drawer__header {
+  display: flex;
+  flex: 0 0 calc(var(--panel-header-height) + var(--toolbar-height));
+  flex-direction: column;
+  align-items: stretch;
+  min-height: calc(var(--panel-header-height) + var(--toolbar-height));
+  background: var(--panel);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.console-drawer__controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  height: var(--toolbar-height);
+  flex: 0 0 var(--toolbar-height);
+  padding: 0 var(--space-4);
+}
+
+/* Quiet SegmentedControl: a layer-1 trough with a 2px inset; segments are
+   --radius-xs, the selected one layer-3 + ink. */
+.console-drawer__filter {
+  display: inline-flex;
+  gap: 0;
+  padding: var(--space-1);
+  border-radius: var(--radius-control);
+  background: var(--layer-1);
+}
+
+.console-drawer__filter-button {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-height-sm);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-xs);
+  color: var(--ink-2);
+  background: transparent;
+  font-size: var(--font-size-label);
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.console-drawer__filter-button:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--layer-2);
+}
+
+.console-drawer__filter-button.is-active,
+.console-drawer__filter-button.is-active:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--layer-3);
+}
+
+.console-drawer__search {
+  width: 200px;
+  flex: 0 0 200px;
+  height: var(--control-height-sm);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  outline: none;
+  color: var(--ink);
+  background: var(--layer-1);
+  font-size: var(--font-size-label);
+  line-height: 1;
+}
+
+.console-drawer__search:hover {
+  background: var(--layer-2);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+/* Typing: a quiet layer-3 face with one hairline-strong rim (no ring). */
+.console-drawer__search:focus,
+.console-drawer__search:focus-visible {
+  background: var(--layer-3);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+.console-drawer__search::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+
+/* Ghost icon buttons (copy, clear, auto-scroll): no background or rim at
+   rest. Auto-scroll on is pressed layer-3 + ink. */
+.console-drawer__button {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 var(--control-height-sm);
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--ink-2);
+  background: transparent;
+  line-height: 0;
+  cursor: pointer;
+}
+
+.console-drawer__button:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--layer-2);
+}
+
+.console-drawer__button:active:not(:disabled),
+.console-drawer__button.is-active,
+.console-drawer__button.is-active:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--layer-3);
+}
+
+.console-drawer__button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.console-drawer__copy-status {
+  color: var(--ink-3);
+  font-size: var(--font-size-caption);
+  white-space: nowrap;
+}
+
+.console-drawer__entries {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: var(--space-2) 0;
+  overflow: auto;
+  user-select: text;
+  background: var(--panel);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-label);
+  line-height: 1.375rem;
+  list-style: none;
+}
+
+.console-drawer__entry {
+  display: grid;
+  grid-template-columns: auto auto auto minmax(0, 1fr);
+  gap: var(--space-4);
+  min-height: var(--row-height);
+  align-items: center;
+  padding: 0 var(--space-5);
+  color: var(--ink);
+}
+
+.console-drawer__entry:hover {
+  background: var(--layer-1);
+}
+
+.console-drawer__entry--warn {
+  box-shadow: inset 2px 0 0 var(--warning);
+}
+
+.console-drawer__entry--error {
+  box-shadow: inset 2px 0 0 var(--error);
+}
+
+.console-drawer__timestamp { color: var(--ink-3); }
+.console-drawer__source { color: var(--ink-2); }
+.console-drawer__entry .console-drawer__level { color: var(--ink-3); }
+.console-drawer__entry--warn .console-drawer__level { color: var(--warning); }
+.console-drawer__entry--error .console-drawer__level { color: var(--error); }
+.console-drawer__message { overflow-wrap: anywhere; }
+.console-drawer__empty { padding: var(--space-5); color: var(--ink-3); font-family: var(--font-sans); }
+
+@media (max-width: 900px) {
+  .console-drawer__search {
+    width: 100px;
+    flex-basis: 100px;
+  }
+
+  .console-drawer__filter-button {
+    padding: 0 var(--space-3);
+  }
+}

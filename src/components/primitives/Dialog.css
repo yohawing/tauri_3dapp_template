@@ -1,0 +1,64 @@
+.prim-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-dialog-backdrop);
+  background: color-mix(in srgb, var(--ground) 72%, transparent);
+}
+
+.prim-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: var(--z-dialog);
+  display: flex;
+  flex-direction: column;
+  width: min(32rem, calc(100vw - var(--space-8)));
+  max-height: calc(100vh - var(--space-8));
+  transform: translate(-50%, -50%);
+}
+
+.prim-dialog--sm {
+  width: min(22rem, calc(100vw - var(--space-8)));
+}
+
+.prim-dialog--lg {
+  width: min(40rem, calc(100vw - var(--space-8)));
+}
+
+.prim-dialog__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--toolbar-height);
+  padding: var(--space-2) var(--space-3) 0 var(--space-6);
+}
+
+.prim-dialog__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--font-size-body);
+  font-weight: 500;
+  letter-spacing: var(--tracking-tight);
+}
+
+.prim-dialog__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-4) var(--space-6) var(--space-6);
+}
+
+.prim-dialog__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6);
+  border-top: 1px solid var(--hairline);
+}
+
+/* layout="custom": the children own the whole popup (no header, no padding). */
+.prim-dialog--custom {
+  overflow: hidden;
+}

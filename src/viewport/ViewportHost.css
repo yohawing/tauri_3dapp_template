@@ -1,0 +1,283 @@
+/* ---------- ViewportHost ---------- */
+/* Design system v3: the host stays transparent (the native surface renders
+ * through it). Chrome floating over the viewport is two ghost tool rails on a
+ * quiet `overlay` rail (transform tools top-left, view tools top-right), Base
+ * UI popovers portalled to the body, and one mono HUD chip bottom-left.
+ * Static mint never appears here; the HUD live dot is the one mint mark. */
+
+.viewport-host {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  background: transparent;
+  touch-action: none;
+  cursor: grab;
+}
+
+/* ---------- Tool rails ---------- */
+
+.viewport-host__rail {
+  position: absolute;
+  z-index: 5;
+  top: var(--space-4);
+  display: flex;
+  max-width: calc(50% - var(--space-6));
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  color: var(--ink-2);
+  background: var(--overlay);
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-label);
+  cursor: default;
+}
+
+.viewport-host__rail--left {
+  left: var(--space-4);
+}
+
+.viewport-host__rail--right {
+  right: var(--space-4);
+  justify-content: flex-end;
+}
+
+.viewport-host__segments {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.viewport-host__rail-separator {
+  width: 1px;
+  height: 0.875rem;
+  margin: 0 var(--space-1);
+  background: var(--hairline-strong);
+}
+
+/* Ghost at rest: no fill, no rim. */
+.viewport-host__tool-button {
+  display: inline-flex;
+  height: var(--control-height);
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--ink-2);
+  background: transparent;
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.viewport-host__segments .viewport-host__tool-button {
+  border-radius: var(--radius-xs);
+}
+
+.viewport-host__tool-button--icon {
+  width: var(--control-height);
+  min-width: var(--control-height);
+  padding: 0;
+}
+
+.viewport-host__tool-chevron {
+  opacity: 0.72;
+}
+
+.viewport-host__tool-button:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--layer-2);
+}
+
+/* Selected manipulator segment, local orientation, snap on, and an open
+ * popover trigger (attached, or torn off: data-detached): pressed layer-3
+ * with ink. The rail itself is the trough for its segment groups, so
+ * segments take --radius-xs. */
+.viewport-host__tool-button.is-active,
+.viewport-host__tool-button[data-popup-open],
+.viewport-host__tool-button[data-detached] {
+  color: var(--ink);
+  background: var(--layer-3);
+}
+
+.viewport-host__tool-button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.viewport-host__tool-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+/* ---------- Popover contents (portalled; not under .viewport-host) ---------- */
+/* Every popover body is a FormSurface (variant "popover"): [heading] then
+   [Label | Control] rows. Widths leave the control cell room for the widest
+   segmented control in en and ja. */
+
+.viewport-host__popover--camera,
+.viewport-host__popover--lighting,
+.viewport-host__popover--environment {
+  width: 19rem;
+}
+
+.viewport-host__popover--show {
+  width: 12rem;
+}
+
+/* The HDRI row's control cell: the file path, then Browse and Clear. */
+.viewport-host__hdri {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.viewport-host__path {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 var(--space-3);
+  line-height: var(--control-height-sm);
+  color: var(--ink-2);
+  background: var(--layer-1);
+  border-radius: var(--radius-control);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Browse / Clear: ghost buttons with ink text. */
+.viewport-host__action {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: var(--control-height-sm);
+  padding: 0 var(--space-3);
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-size: var(--font-size-label);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.viewport-host__action:hover:not(:disabled) {
+  background: var(--layer-2);
+}
+
+.viewport-host__action:active:not(:disabled) {
+  background: var(--layer-3);
+}
+
+.viewport-host__action:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.viewport-host__action:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.viewport-host__note {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  color: var(--warning);
+  border-top: 1px solid var(--hairline);
+  font-size: var(--font-size-label);
+  line-height: var(--leading-multiline);
+}
+
+/* ---------- HUD ---------- */
+
+.viewport-host__hud {
+  position: absolute;
+  z-index: 1;
+  bottom: var(--space-4);
+  left: var(--space-4);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--control-height-sm);
+  padding: 0 var(--space-3);
+  color: var(--ink-2);
+  background: var(--overlay);
+  line-height: 1;
+  border-radius: var(--radius-control);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* The live dot: flat mint, no halo. */
+.viewport-host__hud-dot {
+  width: 0.375rem;
+  height: 0.375rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--mint);
+}
+
+/* Browser-only stand-in for the native surface (no native renderer behind
+ * the WebView), so this one may paint the viewport backdrop. */
+.viewport-host--browser-preview {
+  display: grid;
+  place-items: center;
+  background-color: var(--viewport-bg);
+  background-image: radial-gradient(circle, var(--layer-2) 1px, transparent 1.5px);
+  background-size: 24px 24px;
+  background-position: 12px 12px;
+}
+
+.viewport-host__preview-label {
+  color: var(--ink-4);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-caption);
+}
+
+.viewport-host__fallback {
+  position: absolute;
+  z-index: 4;
+  top: var(--space-5);
+  left: 50%;
+  display: grid;
+  gap: var(--space-1);
+  max-width: min(680px, calc(100% - 32px));
+  padding: var(--space-4) var(--space-6);
+  color: var(--ink);
+  background: var(--overlay);
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong), inset 2px 0 0 var(--warning), var(--shadow-popover);
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.viewport-host__fallback strong {
+  color: var(--warning);
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.viewport-host__fallback span,
+.viewport-host__fallback small {
+  overflow: hidden;
+  font-size: var(--font-size-label);
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viewport-host__fallback small {
+  color: var(--ink-3);
+}

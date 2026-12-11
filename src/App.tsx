@@ -3,7 +3,6 @@ import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
   DockviewReact,
-  themeAbyss,
   type DockviewApi,
   type DockviewIDisposable,
   type DockviewReadyEvent,
@@ -11,6 +10,15 @@ import {
 } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
 import "./App.css";
+// The former monolithic App.css, split by pure move. Import order IS the
+// cascade order of the original file; keep these contiguous and in sequence.
+// (Its dockview section now lives in styles/adapters/dockview.css, imported
+// from index.css with the other adapters.)
+import "./panels/MenuBar.css";
+import "./viewport/ViewportHost.css";
+import "./console/ConsoleDrawer.css";
+import "./settings/SettingsModal.css";
+import "./styles/controls-shared.css";
 import {
   actionById,
   findShortcutAction,
@@ -54,11 +62,18 @@ import {
   onRendererStatusChanged,
   type RendererStatus,
 } from "./viewport/rendererStatus";
-import { buildDefaultLayout } from "./shell/layout";
+import { LIGHTING_SELF_TEST_BACKGROUND } from "./selfTestFixtures";
+import { buildDefaultLayout, dockPanelTitles, type DockPanelId } from "./shell/layout";
+import { dockTheme } from "./shell/dockTheme";
+import { WindowControls } from "./shell/WindowControls";
+import { SceneAssetImportContext } from "./scene/sceneAssetImport";
 import { useSceneFileController } from "./scene/useSceneFileController";
 import { createSelfTestTimerBag, type SelfTestTimerBag } from "./selfTestTimers";
 import { focusLazyPanelHost, LazyPanelBoundary } from "./components/LazyPanelBoundary";
+import { BottomPanelTabs } from "./console/BottomPanelTabs";
 import { redoSceneTransform, undoSceneTransform } from "./scene/adapters/sceneProjectionDataSource";
+import { I18nProvider, messagesFor, resolveLocale } from "./i18n";
+import { FieldResetTextProvider } from "./shell/FieldResetTextProvider";
 
 let backendSelfTestHasRun = false;
 let dockSelfTestHasRun = false;
@@ -74,6 +89,13 @@ function createLazyConsoleDrawer() {
     import("./console/ConsoleDrawer").then(({ ConsoleDrawer }) => ({ default: ConsoleDrawer })),
   );
 }
+
+// One lazy ConsoleDrawer for every mount of the Console view. The Timeline /
+// Console tabs remount the bottom panel's body on each switch; a fresh
+// `lazy()` per mount suspended every time, so each switch to the Console
+// showed "Loading console…" in place of the whole panel (tabs included)
+// for React's ~300ms fallback throttle. Retry replaces it after a failed load.
+let sharedLazyConsoleDrawer = createLazyConsoleDrawer();
 
 function createLazyOutliner() {
   return lazy(() =>
@@ -110,6 +132,15 @@ function LazyOutlinerPanel() {
       </Suspense>
     </LazyPanelBoundary>
   );
+}
+
+/**
+ * Backend the viewport starts on. A plain browser has no native wgpu surface
+ * (Native would only show the transparent hole), so it starts on Canvas; the
+ * user can still pick a backend from the menu. Not persisted.
+ */
+export function initialViewportMode(perfBackend: string | undefined, tauriRuntime: boolean): ViewportMode {
+  return perfBackend === "canvas" || !tauriRuntime ? "canvas" : "native";
 }
 
 export function recoverModeAfterBackendError(
@@ -195,11 +226,12 @@ const ConsoleStoreContext = createContext<ConsoleStore | null>(null);
 
 function LazyConsolePanel({ store }: { store: ConsoleStore }) {
   const [generation, setGeneration] = useState(0);
-  const [ConsoleDrawer, setConsoleDrawer] = useState(createLazyConsoleDrawer);
+  const [ConsoleDrawer, setConsoleDrawer] = useState(() => sharedLazyConsoleDrawer);
   const retry = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
     focusLazyPanelHost(event.currentTarget);
     setGeneration((current) => current + 1);
-    setConsoleDrawer(() => createLazyConsoleDrawer());
+    sharedLazyConsoleDrawer = createLazyConsoleDrawer();
+    setConsoleDrawer(() => sharedLazyConsoleDrawer);
   }, []);
   return (
     <LazyPanelBoundary
@@ -208,13 +240,23 @@ function LazyConsolePanel({ store }: { store: ConsoleStore }) {
       diagnosticMessage={(error) => `Console unavailable: ${safeDiagnosticText(error)}`}
       onError={(error, info) => console.error("[Console] failed to load", error, info.componentStack)}
       fallback={(
-        <div role="alert">
-          <span>Console unavailable</span>
-          <button type="button" onClick={retry}>Retry</button>
-        </div>
+        <>
+          <BottomPanelTabs active="console" />
+          <div role="alert">
+            <span>Console unavailable</span>
+            <button type="button" onClick={retry}>Retry</button>
+          </div>
+        </>
       )}
     >
-      <Suspense fallback={<div role="status">Loading console…</div>}>
+      {/* The tab strip stays while the Console loads or fails, so the
+          Timeline tab is always there to switch back. */}
+      <Suspense fallback={(
+        <>
+          <BottomPanelTabs active="console" />
+          <div role="status">Loading console…</div>
+        </>
+      )}>
         <ConsoleDrawer store={store} className="console-drawer--embedded" />
       </Suspense>
     </LazyPanelBoundary>
@@ -249,7 +291,7 @@ const DOCK_COMPONENTS: Record<string, React.FunctionComponent<IDockviewPanelProp
     <div className="dock-panel-content dock-panel-content--viewport">
       <ViewportHost
         mode={(props.params.mode as ViewportMode) ?? "native"}
-        showDebugOverlay={(props.params.showDebugOverlay as boolean | undefined) ?? true}
+        showDebugOverlay={(props.params.showDebugOverlay as boolean | undefined) ?? false}
         fallbackReason={(props.params.fallbackReason as string | null | undefined) ?? null}
         recoveryHint={(props.params.recoveryHint as string | null | undefined) ?? null}
         displayMode={(props.params.displayMode as "lit" | "wireframe" | undefined) ?? "lit"}
@@ -299,7 +341,7 @@ function App() {
   }, []);
   const [inspectorVisible, setInspectorVisible] = useState(true);
   const [viewportMode, setViewportMode] = useState<ViewportMode>(() =>
-    import.meta.env.VITE_PERF_BACKEND === "canvas" ? "canvas" : "native",
+    initialViewportMode(import.meta.env.VITE_PERF_BACKEND, "__TAURI_INTERNALS__" in window),
   );
   const viewportModeRef = useRef(viewportMode);
   viewportModeRef.current = viewportMode;
@@ -317,6 +359,19 @@ function App() {
     document.documentElement.style.fontSize = `${settings.ui.scale * 16}px`;
     requestViewportRemeasure();
   }, [settings.ui.scale]);
+  const locale = resolveLocale(settings.ui.language);
+  // App renders the I18nProvider itself, so it reads its own dictionaries
+  // directly rather than through useT (which would see the default, en).
+  const menuText = messagesFor("menu", locale);
+  const shellText = messagesFor("shell", locale);
+  const localeRef = useRef(locale);
+  localeRef.current = locale;
+  // `:root:lang(ja)` in tokens.css switches the Japanese typography, so the
+  // document language must follow the resolved locale, not the raw setting.
+  useLayoutEffect(() => {
+    document.documentElement.lang = locale;
+    requestViewportRemeasure();
+  }, [locale]);
   // Seed from wall time so a frontend reload in the same native process does
   // not restart its request ordering below the Rust-side latest sequence.
   const environmentRequestSequenceRef = useRef(Date.now());
@@ -400,6 +455,7 @@ function App() {
     newScene: onNewScene,
     openScene: onOpenScene,
     importAsset: onImportAsset,
+    importAssetAtPath: onImportAssetAtPath,
     saveScene: onSaveScene,
     saveSceneAs: onSaveSceneAs,
   } = useSceneFileController({
@@ -744,7 +800,7 @@ function App() {
     addGroupSubRef.current = api.onDidAddGroup((group) => {
       group.header.hidden = true;
     });
-    buildDefaultLayout(api, viewportModeRef.current);
+    buildDefaultLayout(api, viewportModeRef.current, localeRef.current);
     api.getPanel("timeline")?.update({
       params: { view: consoleVisibleRef.current ? "console" : "timeline" },
     });
@@ -784,19 +840,29 @@ function App() {
       api.addPanel({
         id: "inspector",
         component: "inspector",
-        title: "Inspector",
+        title: dockPanelTitles(localeRef.current).inspector,
         position: { direction: "right", referencePanel: "viewport" },
         initialWidth: 280,
       });
     }
   }, []);
 
+  // Panels keep the title they were added with; retitle them on a language
+  // change (aria labels and floating-group titles read it).
+  useEffect(() => {
+    const api = apiRef.current;
+    if (!api) return;
+    for (const [id, title] of Object.entries(dockPanelTitles(locale)) as [DockPanelId, string][]) {
+      api.getPanel(id)?.api.setTitle(title);
+    }
+  }, [locale]);
+
   const onResetLayout = useCallback(() => {
     const api = apiRef.current;
     if (!api) {
       return;
     }
-    buildDefaultLayout(api, viewportMode);
+    buildDefaultLayout(api, viewportMode, locale);
     api.getPanel("timeline")?.update({
       params: { view: consoleVisible ? "console" : "timeline" },
     });
@@ -804,61 +870,61 @@ function App() {
       params: viewportPanelParams,
     });
     requestViewportRemeasure();
-  }, [consoleVisible, viewportMode, viewportPanelParams]);
+  }, [consoleVisible, locale, viewportMode, viewportPanelParams]);
 
   const actions = useMemo<readonly EditorAction[]>(
     () => [
       {
         id: "file.new",
-        label: "New",
+        label: menuText.newScene,
         shortcut: { code: "KeyN", primary: true },
         enabled: !sceneFileBusy,
         run: onNewScene,
       },
       {
         id: "file.open",
-        label: "Open…",
+        label: menuText.open,
         shortcut: { code: "KeyO", primary: true },
         enabled: !sceneFileBusy,
         run: onOpenScene,
       },
       {
         id: "file.import",
-        label: "Import Asset…",
+        label: menuText.importAsset,
         enabled: !sceneFileBusy,
         run: onImportAsset,
       },
       {
         id: "file.save",
-        label: "Save",
+        label: menuText.save,
         shortcut: { code: "KeyS", primary: true },
         enabled: !sceneFileBusy && sceneFileStatus.canSave,
         run: onSaveScene,
       },
       {
         id: "file.saveAs",
-        label: "Save As…",
+        label: menuText.saveAs,
         shortcut: { code: "KeyS", primary: true, shift: true },
         enabled: !sceneFileBusy && sceneFileStatus.hasDocument,
         run: onSaveSceneAs,
       },
       {
         id: "edit.undoTransform",
-        label: "Undo Transform",
+        label: menuText.undoTransform,
         shortcut: { code: "KeyZ", primary: true },
         enabled: viewportMode === "native",
         run: undoSceneTransform,
       },
       {
         id: "edit.redoTransform",
-        label: "Redo Transform",
+        label: menuText.redoTransform,
         shortcut: { code: "KeyY", primary: true },
         enabled: viewportMode === "native",
         run: redoSceneTransform,
       },
       {
         id: "renderer.native",
-        label: "Native",
+        label: menuText.native,
         shortcut: { code: "Digit1", primary: true },
         enabled: rendererStatus.nativeAvailable,
         checked: viewportMode === "native",
@@ -866,7 +932,7 @@ function App() {
       },
       {
         id: "renderer.canvas",
-        label: "Canvas",
+        label: menuText.canvas,
         shortcut: { code: "Digit2", primary: true },
         enabled: true,
         checked: viewportMode === "canvas",
@@ -874,7 +940,7 @@ function App() {
       },
       {
         id: "view.inspector.toggle",
-        label: inspectorVisible ? "Hide Inspector" : "Show Inspector",
+        label: inspectorVisible ? menuText.hideInspector : menuText.showInspector,
         shortcut: { code: "KeyI", primary: true },
         enabled: true,
         checked: inspectorVisible,
@@ -882,20 +948,20 @@ function App() {
       },
       {
         id: "view.console.toggle",
-        label: `${consoleVisible ? "Hide" : "Show"} Console${consoleErrorCount > 0 ? ` • ${consoleErrorCount}` : ""}`,
+        label: menuText.toggleConsole(consoleVisible, consoleErrorCount),
         enabled: true,
         checked: consoleVisible,
         run: () => setConsoleVisible((visible) => !visible),
       },
       {
         id: "view.settings.open",
-        label: "Settings…",
+        label: menuText.settings,
         enabled: true,
         run: () => setSettingsOpen(true),
       },
       {
         id: "view.layout.reset",
-        label: "Reset Layout",
+        label: menuText.resetLayout,
         shortcut: { code: "Digit0", primary: true, shift: true },
         enabled: true,
         run: onResetLayout,
@@ -905,6 +971,7 @@ function App() {
       inspectorVisible,
       consoleVisible,
       consoleErrorCount,
+      menuText,
       onNewScene,
       onOpenScene,
       onImportAsset,
@@ -1103,7 +1170,7 @@ function App() {
       lightingSelfTestRef.current({ shadowsEnabled: true, shadowResolution: 512, shadowSoftness: 2 });
     }, 4000);
     timers.schedule(() => {
-      lightingSelfTestRef.current({ shadowResolution: 1024, backgroundMode: "solid", backgroundColor: "#172033" });
+      lightingSelfTestRef.current({ shadowResolution: 1024, backgroundMode: "solid", backgroundColor: LIGHTING_SELF_TEST_BACKGROUND });
     }, 6000);
     timers.schedule(() => {
       const finalShadowResolution = requestedTest === "shadow-512"
@@ -1114,7 +1181,7 @@ function App() {
       lightingSelfTestRef.current({
         shadowResolution: finalShadowResolution,
         backgroundMode: requestedTest === "solid" ? "solid" : "transparent",
-        backgroundColor: "#172033",
+        backgroundColor: LIGHTING_SELF_TEST_BACKGROUND,
         tonemap: "aces",
       });
       appendDiagnostic("info", "viewport", "Viewport lighting self-test completed");
@@ -1267,34 +1334,33 @@ function App() {
   }, []);
 
   return (
+    <I18nProvider locale={locale}>
+    <FieldResetTextProvider>
     <UiScaleContext.Provider value={settings.ui.scale}>
+    <SceneAssetImportContext.Provider value={onImportAssetAtPath}>
     <div className="app-shell">
       <MenuBar
         actions={actions}
         backendLabel={
           viewportMode === "native"
-            ? "Native wgpu"
+            ? shellText.nativeBackend
             : rendererStatus.nativeAvailable
-              ? "Canvas (three.js)"
-              : "Canvas fallback"
+              ? shellText.canvasBackend
+              : shellText.canvasFallback
         }
         documentLabel={sceneFileStatus.displayName}
         isMac={isMac}
+        // macOS keeps its native traffic lights (tauri.macos.conf.json).
+        windowControls={isMac ? undefined : <WindowControls />}
       />
       <ConsoleStoreContext.Provider value={consoleStore}>
       <div className="dockview-shell">
-        {/* themeAbyss is kept deliberately even though App.css nulls out its
-            headline feature (`--dv-group-view-background-color`, painted on
-            .dv-dockview/.dv-groupview/.dv-resize-container) to preserve the
-            viewport hole. It still supplies every other themed value dockview
-            reads — sash/splitter color, context menu, watermark — so the dock
-            chrome that remains (now just sashes, since the tab bar is hidden
-            and dnd is off, below) stays readable and matches the rest of the
-            (dark) app UI. Swapping to a plainer base theme would only save
-            deleting one CSS custom property we already override; it wouldn't
-            remove any risk, so themeAbyss stays. */}
+        {/* dockTheme (dockview-theme-t3) maps every --dv-* variable to design
+            tokens in styles/adapters/dockview.css: transparent group content
+            for the viewport hole, hairline separators, and neutral (ink-3)
+            dragged sashes and drop targets; no mint. */}
         <DockviewReact
-          theme={themeAbyss}
+          theme={dockTheme}
           components={DOCK_COMPONENTS}
           onReady={onReady}
           // No tab bar means no drag handle, but stray drop-target overlays /
@@ -1321,7 +1387,10 @@ function App() {
         onClose={() => setSettingsOpen(false)}
       />
     </div>
+    </SceneAssetImportContext.Provider>
     </UiScaleContext.Provider>
+    </FieldResetTextProvider>
+    </I18nProvider>
   );
 }
 

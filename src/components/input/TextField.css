@@ -1,0 +1,147 @@
+/* TextField / TextArea: text inputs in the field look of Select, ScrubField
+   and the ColorField hex. The control rests on layer-1 with no rim; hover
+   is layer-2 with one hairline-strong rim; typing is a quiet layer-3 face
+   with that rim (typing is not focus, so no ring; never mint). Rims are
+   inset shadows, so the control's outer height is exactly its height
+   token (md 28 / sm 22) and the input fills it. Label above (label size,
+   ink-2), hint (ink-3) and error (error hue) below in caption size. */
+
+.text-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  font-family: var(--font-sans);
+}
+
+.text-field__label {
+  color: var(--ink-2);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+  letter-spacing: var(--tracking-label);
+  line-height: var(--leading-multiline);
+}
+
+.text-field__hint,
+.text-field__error {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--font-size-caption);
+  line-height: var(--leading-multiline);
+}
+
+.text-field__error {
+  color: var(--error);
+}
+
+.text-field__control {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: var(--control-height);
+  padding: 0 var(--space-1) 0 var(--space-4);
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  background: var(--layer-1);
+  cursor: text;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.text-field__control--sm {
+  height: var(--control-height-sm);
+  padding-left: var(--space-3);
+}
+
+.text-field__control:hover {
+  background: var(--layer-2);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+/* Typing: a quiet layer-3 face with one hairline-strong rim (no ring). */
+.text-field__control:focus-within {
+  background: var(--layer-3);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+/* Invalid: the rim is the status part. */
+.text-field__control.is-invalid,
+.text-field__control.is-invalid:hover,
+.text-field__control.is-invalid:focus-within {
+  box-shadow: inset 0 0 0 1px var(--error);
+}
+
+/* Read-only: no face, a hairline rim; focus (to select or copy) is the ring. */
+.text-field__control.is-readonly,
+.text-field__control.is-readonly:hover {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+
+.text-field__control.is-readonly:focus-within {
+  background: transparent;
+  box-shadow: var(--focus-ring);
+}
+
+.text-field__control.is-disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.text-field__control.is-disabled:hover {
+  background: var(--layer-1);
+  box-shadow: none;
+}
+
+.text-field__icon {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.text-field__input {
+  appearance: none;
+  flex: 1;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  color: inherit;
+  background: transparent;
+  font: 400 var(--font-size-label)/1 var(--font-sans);
+  letter-spacing: var(--tracking-label);
+}
+
+/* No clear button: keep the text off the right edge. */
+.text-field__input:last-child {
+  padding-right: var(--space-3);
+}
+
+.text-field__input::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+
+.text-field__input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.text-field__control.is-readonly .text-field__input {
+  color: var(--ink-2);
+}
+
+.text-field__input:disabled {
+  cursor: not-allowed;
+}
+
+.text-field__clear {
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .text-field__control {
+    transition: none;
+  }
+}

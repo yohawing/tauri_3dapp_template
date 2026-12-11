@@ -1,0 +1,69 @@
+/* EmptyState: a centred placeholder that fills its panel or list. Neutral
+   and quiet: an ink-4 glyph (inert), an ink-2 title, an ink-3 description
+   kept to a readable measure, then the actions. Compact drops a type step
+   and the spacing for small panels. */
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: var(--space-7) var(--space-6);
+  text-align: center;
+  font-family: var(--font-sans);
+}
+
+.empty-state--compact {
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-4);
+}
+
+.empty-state__icon {
+  flex: none;
+  margin-bottom: var(--space-2);
+  color: var(--ink-4);
+}
+
+.empty-state__title,
+.empty-state__description {
+  max-width: 24rem;
+  margin: 0;
+  line-height: var(--leading-multiline);
+  overflow-wrap: anywhere;
+}
+
+.empty-state__title {
+  color: var(--ink-2);
+  font-size: var(--font-size-body);
+  font-weight: 500;
+}
+
+.empty-state__description {
+  color: var(--ink-3);
+  font-size: var(--font-size-label);
+}
+
+.empty-state--compact .empty-state__title {
+  font-size: var(--font-size-label);
+}
+
+.empty-state--compact .empty-state__description {
+  max-width: 16rem;
+  font-size: var(--font-size-caption);
+}
+
+.empty-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.empty-state--compact .empty-state__actions {
+  margin-top: var(--space-2);
+}

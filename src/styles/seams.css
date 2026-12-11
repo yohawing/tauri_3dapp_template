@@ -1,0 +1,46 @@
+/*
+ * WebView / native seams: defaults for things the browser draws on its own.
+ * Every rule is wrapped in :where() (zero specificity) so any component rule
+ * wins. Colours come from tokens only.
+ */
+
+:root {
+  color-scheme: dark;
+}
+
+/* Keyboard focus: a crisp --focus-color (ink) outline, never blurred. Components that draw
+ * their own ring use `outline: none; box-shadow: var(--focus-ring)`. */
+:where(:focus-visible) {
+  outline: 1px solid var(--focus-color);
+  outline-offset: 0;
+}
+
+::selection {
+  background: var(--ink-wash);
+  color: var(--ink);
+}
+
+/* Native number spinners and the search cancel button are replaced by our
+ * own controls. */
+:where(input[type="number"])::-webkit-inner-spin-button,
+:where(input[type="number"])::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+:where(input[type="number"]) {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+:where(input[type="search"])::-webkit-search-cancel-button,
+:where(input[type="search"])::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* Images and icons are never dragged out as ghost images; drag previews are
+ * drawn by the app. */
+:where(img, svg) {
+  -webkit-user-drag: none;
+}

@@ -1,0 +1,75 @@
+/* FormSurface variants. The rows and headings themselves are PropertyPanel's
+   (PropertyPanel.css); this file only sets what differs per surface. */
+
+/* Popover: the popover plane supplies the padding, so rows run flush; the
+   label column is a fixed width so every popover lines up the same way. */
+.form-surface--popover {
+  --property-inset: 0;
+  --property-label-width: 6rem; /* fits トーンマップ + the 18px reset arrow; 5rem truncated it */
+}
+
+.form-surface--popover .property-section + .property-section {
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+}
+
+.form-surface--popover .property-section__body {
+  padding: 0;
+}
+
+.form-surface--popover .property-section--static .property-section__head {
+  padding: 0;
+}
+
+/* A disabled row dims its label with its control. */
+.property-row[data-disabled] .property-row__label,
+.property-row[data-disabled] > .property-row__text {
+  opacity: 0.55;
+}
+
+/* Settings: one heading over a grouped card per section (layer-1, hairline
+   rim and dividers); described rows; controls a fixed 10rem. */
+.form-surface--settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.form-surface__title {
+  margin: 0 0 var(--space-5);
+  color: var(--ink);
+  font-size: var(--font-size-heading);
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+}
+
+.form-surface__card {
+  border-radius: var(--radius-md);
+  background: var(--layer-1);
+  box-shadow: var(--rim);
+}
+
+.form-surface__card > .property-row {
+  padding: var(--space-5) var(--space-6);
+}
+
+.form-surface__card > .property-row + .property-row {
+  border-top: 1px solid var(--hairline);
+}
+
+.form-surface--settings .scalar-field,
+.form-surface--settings .prim-select,
+.form-surface--settings .segmented {
+  width: 10rem;
+}
+
+@media (max-width: 720px) {
+  .form-surface--settings .property-row--described {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-4);
+  }
+
+  .form-surface--settings .property-row--described .property-row__value {
+    justify-content: flex-start;
+  }
+}

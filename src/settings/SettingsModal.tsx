@@ -1,12 +1,19 @@
-import { useEffect, useRef } from "react";
-import { CheckboxInput, CompactSelect } from "../components/controls/CompactControls";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { FormSurface } from "../components/form";
+import { Icon } from "../components/icons";
+import { Dialog, DialogCloseButton, DialogTitle } from "../components/primitives";
+import { useT } from "../i18n";
+import type { SettingsMessageKey } from "../i18n/messages/settings";
+import { boundSearchQuery } from "../searchQuery";
+import type { Settings } from "./model";
 import {
-  CONSOLE_LEVELS,
-  UI_SCALES,
-  isUiScale,
-  type ConsoleLevel,
-  type Settings,
-} from "./model";
+  SETTINGS_REGISTRY,
+  isCategoryAtDefaults,
+  restoreCategoryDefaults,
+  searchSettings,
+  type SettingsCategory,
+  type SettingsSection,
+} from "./registry";
 
 export interface SettingsModalProps {
   open: boolean;
@@ -22,70 +29,52 @@ export function updateSettings(settings: Settings, update: (current: Settings) =
   return update(settings);
 }
 
-const FOCUSABLE_SELECTOR = [
-  "button:not([disabled])",
-  "input:not([disabled])",
-  "select:not([disabled])",
-  "textarea:not([disabled])",
-  "a[href]",
-  "[tabindex]:not([tabindex='-1'])",
-].join(",");
+/** How long the armed "Restore defaults" button waits for its second press. */
+export const RESTORE_CONFIRM_MS = 4000;
 
-function focusableElements(dialog: HTMLElement): HTMLElement[] {
-  return Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-    (element) => element.tabIndex >= 0,
-  );
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || target.tagName === "INPUT" || target.tagName === "TEXTAREA";
 }
 
+/**
+ * A two-pane settings window on the Dialog primitive: a category sidebar with
+ * search, and a content pane of grouped cards: the registry's typed form
+ * sections drawn by FormSurface (`[heading]` / `[Label | Control]` rows). Every control applies immediately. Esc clears the
+ * search first and closes the dialog second; "/" focuses the search.
+ */
 export function SettingsModal({ open, settings, onChange, onClose }: SettingsModalProps) {
-  const dialogRef = useRef<HTMLElement | null>(null);
-  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
-  const onCloseRef = useRef(onClose);
+  const t = useT("settings");
+  const text = (key: SettingsMessageKey) => t[key];
+  const baseId = useId();
   const settingsRef = useRef(settings);
-  onCloseRef.current = onClose;
   settingsRef.current = settings;
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  const tabRefs = useRef(new Map<string, HTMLButtonElement>());
 
+  const [categoryId, setCategoryId] = useState(SETTINGS_REGISTRY[0].id);
+  const [query, setQuery] = useState("");
+  const queryRef = useRef(query);
+  queryRef.current = query;
+  const [restoreArmed, setRestoreArmed] = useState(false);
+
+  const category = SETTINGS_REGISTRY.find((entry) => entry.id === categoryId) ?? SETTINGS_REGISTRY[0];
+  const searching = query.trim().length > 0;
+  const results = useMemo(() => (searching ? searchSettings(query, (key) => t[key]) : []), [query, searching, t]);
+
+  // A fresh open starts unarmed and without a stale query.
   useEffect(() => {
-    if (!open) return;
-
-    const previouslyFocused = document.activeElement;
-    closeButtonRef.current?.focus();
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        onCloseRef.current();
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const dialog = dialogRef.current;
-      if (!dialog) return;
-      const focusable = focusableElements(dialog);
-      if (focusable.length === 0) {
-        event.preventDefault();
-        return;
-      }
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = document.activeElement;
-      if (!dialog.contains(active) || (!event.shiftKey && active === last)) {
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus();
-      } else if (event.shiftKey && active === first) {
-        event.preventDefault();
-        last.focus();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      if (previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) {
-        previouslyFocused.focus();
-      }
-    };
+    if (!open) {
+      setQuery("");
+      setRestoreArmed(false);
+    }
   }, [open]);
 
-  if (!open) return null;
+  useEffect(() => {
+    if (!restoreArmed) return;
+    const timer = window.setTimeout(() => setRestoreArmed(false), RESTORE_CONFIRM_MS);
+    return () => window.clearTimeout(timer);
+  }, [restoreArmed]);
 
   const commitSettings = (update: (current: Settings) => Settings) => {
     const next = updateSettings(settingsRef.current, update);
@@ -93,146 +82,185 @@ export function SettingsModal({ open, settings, onChange, onClose }: SettingsMod
     onChange(next);
   };
 
-  const setDebugOverlay = (debugOverlay: boolean) => {
-    commitSettings((current) =>
-      ({
-        ...current,
-        viewport: { ...current.viewport, debugOverlay },
-      }),
-    );
+  const selectCategory = (id: string, focus = false) => {
+    setCategoryId(id);
+    setQuery("");
+    setRestoreArmed(false);
+    if (focus) tabRefs.current.get(id)?.focus();
   };
 
-  const setUiScale = (value: string) => {
-    const scale = Number(value);
-    if (!isUiScale(scale)) return;
-    commitSettings((current) => ({
-      ...current,
-      ui: { ...current.ui, scale },
-    }));
+  const onNavKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const index = SETTINGS_REGISTRY.findIndex((entry) => entry.id === category.id);
+    const last = SETTINGS_REGISTRY.length - 1;
+    let next: number | null = null;
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") next = index >= last ? 0 : index + 1;
+    else if (event.key === "ArrowUp" || event.key === "ArrowLeft") next = index <= 0 ? last : index - 1;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = last;
+    if (next === null) return;
+    event.preventDefault();
+    selectCategory(SETTINGS_REGISTRY[next].id, true);
   };
 
-  const setMinimumLevel = (minimumLevel: ConsoleLevel) => {
-    commitSettings((current) =>
-      ({
-        ...current,
-        console: { ...current.console, minimumLevel },
-      }),
-    );
+  const onFrameKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (isEditableTarget(event.target)) return;
+    event.preventDefault();
+    searchRef.current?.focus();
+    searchRef.current?.select();
   };
 
-  const setAutoScroll = (autoScroll: boolean) => {
-    commitSettings((current) =>
-      ({
-        ...current,
-        console: { ...current.console, autoScroll },
-      }),
-    );
+  const atDefaults = isCategoryAtDefaults(settings, category);
+  const onRestore = () => {
+    if (atDefaults) return;
+    if (!restoreArmed) {
+      setRestoreArmed(true);
+      return;
+    }
+    setRestoreArmed(false);
+    commitSettings((current) => restoreCategoryDefaults(current, category));
   };
 
-  const interceptPointer = (event: React.PointerEvent<HTMLDivElement>) => {
-    event.stopPropagation();
-    if (event.currentTarget === event.target) onClose();
-  };
+  const tabId = (id: string) => `${baseId}-tab-${id}`;
+  const panelId = `${baseId}-panel`;
+
+  // Consecutive categories with the same group share one caption.
+  const navGroups: { groupKey: SettingsMessageKey; categories: SettingsCategory[] }[] = [];
+  for (const entry of SETTINGS_REGISTRY) {
+    const lastGroup = navGroups[navGroups.length - 1];
+    if (lastGroup?.groupKey === entry.groupKey) lastGroup.categories.push(entry);
+    else navGroups.push({ groupKey: entry.groupKey, categories: [entry] });
+  }
+
+  // Search results are drawn as one section per matching category.
+  const sections: readonly SettingsSection[] = searching
+    ? results.map((group) => ({ id: group.category.id, titleKey: group.category.titleKey, fields: group.items }))
+    : category.sections;
 
   return (
-    <div
-      className="settings-modal__backdrop"
-      role="presentation"
-      onPointerDown={interceptPointer}
+    <Dialog
+      open={open}
+      onOpenChange={(next, reason) => {
+        if (next) return;
+        if (reason === "escape-key" && queryRef.current.length > 0) {
+          setQuery("");
+          searchRef.current?.focus();
+          return;
+        }
+        onClose();
+      }}
+      title={t.settings}
+      closeLabel={t.closeSettings}
+      className="settings-modal"
+      layout="custom"
+      initialFocus={searchRef}
     >
-      <section
-        ref={dialogRef}
-        className="settings-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="settings-modal-title"
-        onPointerDown={(event) => event.stopPropagation()}
-      >
-        <header className="settings-modal__header">
-          <h2 id="settings-modal-title" className="settings-modal__title">
-            Settings
-          </h2>
-          <button
-            ref={closeButtonRef}
-            type="button"
-            className="settings-modal__close"
-            aria-label="Close Settings"
-            onClick={onClose}
+      <div className="settings-modal__frame" onKeyDown={onFrameKeyDown}>
+        <aside className="settings-modal__sidebar">
+          <label className="settings-modal__search">
+            <Icon name="search" size={14} className="settings-modal__search-icon" />
+            <input
+              ref={searchRef}
+              className="settings-modal__search-input"
+              type="text"
+              role="searchbox"
+              value={query}
+              placeholder={t.searchPlaceholder}
+              aria-label={t.searchSettings}
+              aria-controls={panelId}
+              onChange={(event) => setQuery(boundSearchQuery(event.currentTarget.value))}
+            />
+            <kbd className="settings-modal__search-key" aria-hidden="true">/</kbd>
+          </label>
+          <div
+            className="settings-modal__nav"
+            role="tablist"
+            aria-orientation="vertical"
+            aria-label={t.categories}
+            onKeyDown={onNavKeyDown}
           >
-            ×
-          </button>
-        </header>
+            {navGroups.map((group) => (
+              <div key={group.groupKey} className="settings-modal__nav-group" role="presentation">
+                <div className="settings-modal__nav-caption" aria-hidden="true">{t[group.groupKey]}</div>
+                {group.categories.map((entry) => {
+                  const active = entry.id === category.id;
+                  return (
+                    <button
+                      key={entry.id}
+                      ref={(element) => {
+                        if (element) tabRefs.current.set(entry.id, element);
+                        else tabRefs.current.delete(entry.id);
+                      }}
+                      id={tabId(entry.id)}
+                      type="button"
+                      role="tab"
+                      className="settings-modal__category"
+                      aria-selected={active}
+                      aria-controls={panelId}
+                      tabIndex={active ? 0 : -1}
+                      onClick={() => selectCategory(entry.id)}
+                    >
+                      <Icon name={entry.icon} size={14} />
+                      <span className="settings-modal__category-label">{t[entry.titleKey]}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </aside>
 
-        <div className="settings-modal__body">
-          <section className="settings-modal__section" aria-labelledby="settings-appearance-title">
-            <h3 id="settings-appearance-title" className="settings-modal__section-title">
-              Appearance
-            </h3>
-            <label className="settings-modal__field">
-              <span className="settings-modal__label">UI scale</span>
-              <CompactSelect
-                className="settings-modal__select"
-                value={settings.ui.scale}
-                onChange={(event) => setUiScale(event.currentTarget.value)}
-              >
-                {UI_SCALES.map((scale) => (
-                  <option key={scale} value={scale}>
-                    {Math.round(scale * 100)}%
-                  </option>
-                ))}
-              </CompactSelect>
-            </label>
-          </section>
+        <section className="settings-modal__main">
+          <header className="settings-modal__header">
+            <DialogTitle className="settings-modal__crumbs">
+              <span className="settings-modal__crumb">{t.settings}</span>
+              <span className="settings-modal__crumb-separator" aria-hidden="true"> / </span>
+              <span className="settings-modal__crumb settings-modal__crumb--current">
+                {searching ? t.searchPlaceholder : t[category.titleKey]}
+              </span>
+            </DialogTitle>
+            <div className="settings-modal__header-actions">
+              {!searching && (
+                <button
+                  type="button"
+                  className="settings-modal__restore"
+                  data-armed={restoreArmed || undefined}
+                  // aria-disabled, not disabled: the button keeps focus after it restores.
+                  aria-disabled={atDefaults || undefined}
+                  onClick={onRestore}
+                  onBlur={() => setRestoreArmed(false)}
+                >
+                  <Icon name="rotate-ccw" size={14} />
+                  <span>{restoreArmed ? t.confirmRestoreDefaults : t.restoreDefaults}</span>
+                </button>
+              )}
+              <DialogCloseButton label={t.closeSettings} />
+            </div>
+          </header>
 
-          <section className="settings-modal__section" aria-labelledby="settings-viewport-title">
-            <h3 id="settings-viewport-title" className="settings-modal__section-title">
-              Viewport
-            </h3>
-            <label className="settings-modal__checkbox-row">
-              <CheckboxInput
-                className="settings-modal__checkbox"
-                checked={settings.viewport.debugOverlay}
-                onChange={(event) => setDebugOverlay(event.currentTarget.checked)}
-              />
-              <span>Show debug overlay</span>
-            </label>
-          </section>
-
-          <section className="settings-modal__section" aria-labelledby="settings-console-title">
-            <h3 id="settings-console-title" className="settings-modal__section-title">
-              Console
-            </h3>
-            <label className="settings-modal__field">
-              <span className="settings-modal__label">Minimum level</span>
-              <CompactSelect
-                className="settings-modal__select"
-                value={settings.console.minimumLevel}
-                onChange={(event) => setMinimumLevel(event.currentTarget.value as ConsoleLevel)}
-              >
-                {CONSOLE_LEVELS.map((level) => (
-                  <option key={level} value={level}>
-                    {level[0].toUpperCase() + level.slice(1)}
-                  </option>
-                ))}
-              </CompactSelect>
-            </label>
-            <label className="settings-modal__checkbox-row">
-              <CheckboxInput
-                className="settings-modal__checkbox"
-                checked={settings.console.autoScroll}
-                onChange={(event) => setAutoScroll(event.currentTarget.checked)}
-              />
-              <span>Auto-scroll new entries</span>
-            </label>
-          </section>
-        </div>
-
-        <footer className="settings-modal__footer">
-          <button type="button" className="settings-modal__button" onClick={onClose}>
-            Close
-          </button>
-        </footer>
-      </section>
-    </div>
+          <div
+            id={panelId}
+            className="settings-modal__scroll"
+            role="tabpanel"
+            aria-labelledby={searching ? undefined : tabId(category.id)}
+            aria-label={searching ? t.searchSettings : undefined}
+          >
+            <div className="settings-modal__content">
+              {searching && results.length === 0 ? (
+                <p className="settings-modal__empty">{t.noResults}</p>
+              ) : (
+                <FormSurface
+                  form={sections}
+                  value={settings}
+                  variant="settings"
+                  text={text}
+                  onChange={(next) => commitSettings(() => next)}
+                />
+              )}
+            </div>
+          </div>
+        </section>
+      </div>
+    </Dialog>
   );
 }

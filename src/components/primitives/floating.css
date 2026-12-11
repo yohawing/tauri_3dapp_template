@@ -1,0 +1,140 @@
+/*
+ * Shared surfaces for every floating primitive (menus, popovers, select
+ * lists, dialogs). The popover plane is the one elevated surface: `popover`
+ * fill, `hairline-strong` rim, `shadow-popover` drop. No blur and no
+ * mint; the keyboard focus ring is the neutral --focus-color (ink).
+ */
+
+/* Above --z-dialog, so a list or popover opened inside a Dialog is not
+   drawn under it. */
+.prim-positioner {
+  z-index: var(--z-floating);
+  outline: none;
+}
+
+.prim-plane {
+  border-radius: var(--radius-lg);
+  background: var(--popover);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong), var(--shadow-popover);
+  color: var(--ink);
+  font-size: var(--font-size-body);
+  outline: none;
+}
+
+/* A list of 26px rows inside a plane: menus and select lists. */
+.prim-list {
+  display: flex;
+  flex-direction: column;
+  min-width: 13.75rem;
+  max-height: var(--available-height, none);
+  overflow-y: auto;
+  padding: var(--space-2);
+}
+
+.prim-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  height: var(--row-height);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--font-size-body);
+  line-height: 1;
+  text-align: left;
+  white-space: nowrap;
+  cursor: default;
+  outline: none;
+  user-select: none;
+}
+
+.prim-item[data-highlighted],
+.prim-item[data-popup-open] {
+  background: var(--layer-2);
+}
+
+.prim-item:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.prim-item[data-disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.prim-item__check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  color: var(--ink-2);
+}
+
+.prim-item__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.prim-item__chevron {
+  color: var(--ink-3);
+}
+
+.prim-separator {
+  height: 1px;
+  margin: var(--space-2) var(--space-3);
+  border: 0;
+  background: var(--hairline);
+}
+
+/* Shortcut hint: mono, ink-3, pushed to the row end. */
+.prim-kbd {
+  margin-left: auto;
+  padding-left: var(--space-5);
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-caption);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+/* Square ghost icon button at control height (dialog close). */
+.prim-icon-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  outline: none;
+}
+
+.prim-icon-button:hover {
+  background: var(--layer-2);
+  color: var(--ink);
+}
+
+.prim-icon-button:active {
+  background: var(--layer-3);
+}
+
+.prim-icon-button:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .prim-item,
+  .prim-icon-button {
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+}

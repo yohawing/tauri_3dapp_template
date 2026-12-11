@@ -1,0 +1,88 @@
+/* ErrorBlock: a failure with detail. A radius-md card on a neutral layer-1
+   face with no edge bar: the error hue marks only the glyph and the title,
+   never a border or a wash over the card. The message is ink-2; the raw
+   text is a mono caption block on one more layer-1 step that wraps long
+   lines and scrolls past 12rem. */
+
+.error-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-5);
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  background: var(--layer-1);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-body);
+}
+
+.error-block__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* Centred on the first title line. */
+.error-block__icon {
+  flex: none;
+  margin-top: var(--space-1);
+  color: var(--error);
+}
+
+.error-block__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.error-block__title,
+.error-block__message {
+  margin: 0;
+  line-height: var(--leading-multiline);
+  overflow-wrap: anywhere;
+}
+
+.error-block__title {
+  color: var(--error);
+  font-weight: 500;
+}
+
+.error-block__message {
+  color: var(--ink-2);
+}
+
+/* The detail disclosure sits flush with the text column. */
+.error-block__detail {
+  margin-left: calc(var(--icon-sm) + var(--space-4) - var(--space-2));
+}
+
+.error-block__pre {
+  max-height: 12rem;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  outline: none;
+  color: var(--ink-2);
+  background: var(--layer-1);
+  font: var(--font-size-caption) / var(--leading-multiline) var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.error-block__pre:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.error-block__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: calc(var(--icon-sm) + var(--space-4));
+}

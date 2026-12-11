@@ -1,0 +1,268 @@
+/* Property panel, design system v2: no cards. A section is a full-width
+   28px header row on `panel` (chevron, sentence-case title, options "...")
+   with a hairline between sections, then label/value rows padded by
+   --property-inset. Sections run edge to edge in their panel. The label
+   column is fixed per panel so values line up across sections; its width
+   is clamped to fit 位置 / 回転 / スケール / ラフネス and English labels
+   such as "Roughness" or "Cast shadows" without clipping (the 4.5rem floor
+   is what guarantees that). 26% leaves a 360px inspector enough value width
+   for three "-12.345" axis fields. */
+
+.property-panel {
+  --property-label-width: clamp(4.5rem, 26%, 7.5rem);
+  /* Side padding of headers and rows: the panel padding. */
+  --property-inset: var(--space-4);
+
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+
+.property-section {
+  min-width: 0;
+}
+
+.property-section + .property-section {
+  border-top: 1px solid var(--hairline);
+}
+
+/* The header row: the disclosure button (or static heading) fills it; the
+   options trigger, its sibling, sits over the right end. The row's height is
+   the head's, so a trigger changes nothing about it. */
+.property-section__header {
+  position: relative;
+}
+
+.property-section__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  height: var(--control-height);
+  padding: 0 var(--property-inset);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 500 var(--font-size-label)/1 var(--font-ui);
+  letter-spacing: var(--tracking-label);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The hover band covers the whole row, the trigger included. */
+.property-section__header:hover > .property-section__head {
+  background: var(--layer-1);
+}
+
+/* Room for the trigger, so a long title ellipsizes before it. */
+.property-section__head--menu {
+  padding-right: calc(var(--property-inset) + var(--control-height-sm) + var(--space-2));
+}
+
+/* A static heading (popovers): no disclosure, a quiet caption-size title. */
+.property-section__head--static {
+  height: var(--row-height);
+  color: var(--ink-2);
+  font-size: var(--font-size-caption);
+  cursor: default;
+}
+
+.property-section__header:hover > .property-section__head--static {
+  background: transparent;
+}
+
+/* Inset ring: the header row is flush with the panel edges. */
+.property-section__head:focus-visible {
+  outline: 0;
+  box-shadow: inset 0 0 0 1px var(--focus-color);
+}
+
+/* The chevron is the shared DisclosureChevron (data/Disclosure.css): the
+   same 12px turn as a Disclosure, reduced motion included. */
+
+.property-section__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Options trigger: a ghost icon-only button, ink-3 at rest and ink on
+   hover or while its menu is open. Its glyph lines up with the inset. */
+.property-section__menu {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--property-inset) - var(--space-2));
+  color: var(--ink-3);
+  transform: translateY(-50%);
+}
+
+.property-section__menu[data-popup-open] {
+  color: var(--ink);
+  background: var(--layer-2);
+}
+
+.property-section__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--property-inset) var(--space-4);
+}
+
+.property-section__body[hidden] {
+  display: none;
+}
+
+.property-section__error,
+.property-row__error {
+  margin: 0;
+  color: var(--error);
+  font-size: var(--font-size-caption);
+  line-height: var(--leading-multiline);
+}
+
+.property-row {
+  display: grid;
+  grid-template-columns: var(--property-label-width, 6rem) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-4);
+  row-gap: var(--space-1);
+  min-height: var(--control-height-sm);
+}
+
+/* Label cell: the label text, then the reset arrow. The text truncates
+   first, so the arrow is never clipped. */
+.property-row__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.property-row__label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--font-size-caption);
+  letter-spacing: var(--tracking-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Reset to default: an icon-only ghost button, ink-3 at rest, ink-2 on
+   hover, no fill. 22px tall (--control-height-sm) so it fits the shortest
+   row; narrow, so the label keeps its room. */
+.property-row__reset {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.125rem;
+  height: var(--control-height-sm);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.property-row__reset:hover {
+  color: var(--ink-2);
+}
+
+.property-row__reset:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.property-row__value {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.property-row__value > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* A switch or checkbox sits flush right in the control cell, like a
+   settings list; the label stays in the label cell. Only the toggle's own
+   box moves (margin, not a stretched hit area), so its click target and
+   tab stop are unchanged. */
+.property-row__value > .toggle {
+  flex: 0 1 auto;
+  margin-left: auto;
+}
+
+.property-row__error {
+  grid-column: 2;
+}
+
+/* Settings rows: the same two cells with a richer label cell (title over a
+   description); the control cell keeps a fixed width on the right. */
+.property-row--described {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-7);
+  min-height: 0;
+}
+
+.property-row__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* The title line is always as tall as the arrow, so it appears without
+   moving the description. */
+.property-row--described .property-row__head {
+  min-height: var(--control-height-sm);
+}
+
+.property-row--described .property-row__label {
+  color: var(--ink);
+  font-size: var(--font-size-body);
+  font-weight: 500;
+  letter-spacing: normal;
+}
+
+.property-row__description {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--font-size-label);
+  line-height: var(--leading-multiline);
+}
+
+.property-row--described .property-row__value {
+  justify-content: flex-end;
+}
+
+.property-row--described .property-row__value > * {
+  flex: none;
+}
+
+:root:lang(ja) .property-section__head,
+:root:lang(ja) .property-row__label {
+  font-feature-settings: "palt";
+}
+
+/* TextValue: read-only. */
+
+.property-text {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--font-size-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.property-text--mono {
+  font: var(--font-size-label) var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}

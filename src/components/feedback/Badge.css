@@ -1,0 +1,50 @@
+/* Badge: a short status label. The brief asked for about 18px; the nearest
+   step on the height scale (design/sizeAudit.ts) is --control-height-sm.
+   Faces and text are grey steps except warn and error, which use their
+   status wash and hue. ok is never mint (tokens.css, v4 accent rule). */
+
+.badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-height-sm);
+  max-width: 100%;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-xs);
+  color: var(--ink-3);
+  background: var(--layer-1);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+  letter-spacing: var(--tracking-label);
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.badge__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.badge--info {
+  color: var(--ink);
+  background: var(--layer-2);
+}
+
+.badge--ok {
+  color: var(--ink-2);
+  background: var(--layer-1);
+}
+
+.badge--warn {
+  color: var(--warning);
+  background: var(--warning-wash);
+}
+
+.badge--error {
+  color: var(--error);
+  background: var(--error-wash);
+}

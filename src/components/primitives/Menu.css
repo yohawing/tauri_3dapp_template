@@ -1,0 +1,50 @@
+/* Menubar: ghost triggers. An open menu presses its trigger (layer-3 + ink);
+ * mint never marks an open menu. */
+
+.prim-menubar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.prim-menubar__trigger {
+  display: inline-flex;
+  align-items: center;
+  height: var(--row-height);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--font-size-body);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: default;
+  outline: none;
+}
+
+.prim-menubar__trigger:hover {
+  background: var(--layer-2);
+  color: var(--ink);
+}
+
+.prim-menubar__trigger[data-pressed],
+.prim-menubar__trigger[data-popup-open] {
+  background: var(--layer-3);
+  color: var(--ink);
+}
+
+.prim-menubar__trigger:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.prim-menubar__trigger[data-disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .prim-menubar__trigger {
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+}

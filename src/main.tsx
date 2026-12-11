@@ -1,6 +1,9 @@
 import React, { lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
+import "@fontsource-variable/noto-sans-jp";
 import "./index.css";
 
 const ShellComponentsPage = lazy(() =>
@@ -31,6 +34,15 @@ class ShellComponentsErrorBoundary extends React.Component<
       </main>
     );
   }
+}
+
+// Dev only: `window.__t3SizeAudit()` checks rendered heights against the
+// height scale (src/design/sizeAudit.ts), in the browser and the Tauri WebView.
+// `window.__t3FormAudit()` checks the "Label | Input" field-row rule
+// (src/design/formAudit.ts).
+if (import.meta.env.DEV) {
+  void import("./design/sizeAudit").then(({ installSizeAudit }) => installSizeAudit());
+  void import("./design/formAudit").then(({ installFormAudit }) => installFormAudit());
 }
 
 const shellMode = new URLSearchParams(window.location.search).get("shell");

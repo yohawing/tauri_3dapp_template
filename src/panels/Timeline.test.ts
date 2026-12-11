@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { formatTimelinePlaybackStatus, visibleTimelineRowQuery, visibleTimelineTicks } from "./Timeline";
+import {
+  formatTimelinePlaybackStatus,
+  splitTimelineTooltip,
+  timelineEditorLabels,
+  visibleTimelineRowQuery,
+  visibleTimelineTicks,
+} from "./Timeline";
+import { DEFAULT_TIMELINE_EDITOR_LABELS } from "@yohawing/timeline-editor";
+import { messagesFor } from "../i18n";
 import { createPlaybackConnectionState } from "../timeline/playbackState";
 import type { TimelinePlaybackSnapshot } from "../timeline/playback";
 
@@ -70,5 +78,42 @@ describe("Timeline playback status", () => {
     expect(formatTimelinePlaybackStatus({ kind: "native-unavailable", latestEpoch: 1, latestRevision: 2 }, false)).toBe(
       "Native playback unavailable.",
     );
+  });
+});
+
+describe("Timeline editor labels and tooltips", () => {
+  it("passes a string for every editor label in both locales", () => {
+    for (const locale of ["en", "ja"] as const) {
+      const labels = timelineEditorLabels(messagesFor("timeline", locale));
+      expect(Object.keys(labels).sort(), locale).toEqual(Object.keys(DEFAULT_TIMELINE_EDITOR_LABELS).sort());
+      expect(labels.selectTarget?.("Root"), locale).toContain("Root");
+    }
+    expect(timelineEditorLabels(messagesFor("timeline", "ja")).playPause).toBe("再生 / 一時停止");
+  });
+
+  it("renders no English in ja apart from shortcut keys, units and product names", () => {
+    const ja = timelineEditorLabels(messagesFor("timeline", "ja"));
+    // Values that stay as the editor renders them in every locale.
+    const kept = new Set(["muted", "locked", "framesPerSecond"]);
+    const english = Object.entries(ja).flatMap(([key, value]) => {
+      if (kept.has(key)) return [];
+      const text = typeof value === "function" ? (value as (arg: never) => string)("x" as never) : value;
+      // Strip key names (Alt, Shift, Ctrl, Left/Right) and the argument before looking for words.
+      const rest = String(text).replace(/\b(?:Alt|Shift|Ctrl|Left|Right|x)\b/g, "");
+      return /[A-Za-z]{2,}/.test(rest) ? [`${key}: ${text}`] : [];
+    });
+    expect(english).toEqual([]);
+    expect(ja.framesPerSecond(30)).toBe("30 fps");
+    expect(ja.operationPresetName("default")).toBe("デフォルト");
+    expect(ja.operationPresetName("maya")).toBe("Maya");
+    expect(ja.expandRow("Cube")).toBe("Cube を展開");
+    expect(ja.clip("Spin")).toBe("クリップ Spin");
+  });
+
+  it("splits the preset shortcut off a toolbar tooltip", () => {
+    expect(splitTimelineTooltip("Play / Pause (Space)")).toEqual({ label: "Play / Pause", shortcut: "Space" });
+    expect(splitTimelineTooltip("Snap to frames: On · Alt-drag to bypass")).toEqual({
+      label: "Snap to frames: On · Alt-drag to bypass",
+    });
   });
 });

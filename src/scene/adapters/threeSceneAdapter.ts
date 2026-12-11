@@ -7,7 +7,7 @@
  * own Canvas fallback (`viewport/canvasBackend.ts`), or an external consumer
  * like yw-retarget-web's three.js viewport — has no such IPC layer to poll,
  * but still wants to feed the same presentational `OutlinerView`/
- * `InspectorView`/`TweakpaneInspector` components. This module is that
+ * `InspectorView`/`SceneNodeInspector` components. This module is that
  * bridge: walk a live three.js tree into the same read-only DTOs, without
  * ever putting a three.js object into React state itself (only the
  * serializable snapshot goes through React; the objects stay in a plain
@@ -92,7 +92,7 @@ export function snapshotThreeScene(root: THREE.Object3D, options: ThreeSceneAdap
 }
 
 /** `SceneTransform` for one three.js object's *local* transform (parent-
- * relative, matching `TweakpaneInspector`'s expectation for a scene-graph
+ * relative, matching `SceneNodeInspector`'s expectation for a scene-graph
  * node — the same convention `SelectedSceneNode.transform` already uses for
  * the native/Tauri scene). */
 export function threeObjectTransform(object: THREE.Object3D): SceneTransform {

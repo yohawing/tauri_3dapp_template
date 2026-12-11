@@ -1,0 +1,415 @@
+/*
+ * Adapter: @yohawing/timeline-editor (upstream main 95aadf8).
+ *
+ * Adapter rule: this file maps design tokens onto the timeline editor and
+ * nothing else. No raw colours (tokens only), and `.timeline-editor*`
+ * selectors and `--timeline-*` variables are set only here, never in
+ * component stylesheets.
+ *
+ * Cascade: the editor stylesheet is imported by the Timeline panel, which
+ * loads before src/index.css, so rules here win at equal specificity. The
+ * variable block uses `:root .timeline-editor` (0,2,0) so it also beats the
+ * editor's own palette on `.timeline-editor` whatever the load order.
+ *
+ * The editor owns its palette in CSS: DOM rules and the Canvas layer read the
+ * same `--timeline-*` variables (the Canvas through getComputedStyle on the
+ * editor root, which hands it the resolved token). Every colour variable the
+ * editor reads is set below so no stock hue (its blue accent, yellow loop
+ * band, teal clips, red/green range handles) leaks through.
+ */
+
+/* ---------- Variables ---------- */
+:root .timeline-editor {
+  /* DOM surfaces, text and lines. */
+  --timeline-surface-0: var(--panel);
+  --timeline-surface-1: var(--panel);
+  --timeline-surface-2: var(--panel);
+  --timeline-surface-3: var(--raised);
+  --timeline-text: var(--ink);
+  --timeline-text-muted: var(--ink-2);
+  --timeline-text-dim: var(--ink-3);
+  --timeline-heading-text: var(--ink);
+  --timeline-text-bright: var(--ink);
+  --timeline-text-on-accent: var(--ground);
+  --timeline-text-shadow: var(--ground);
+  --timeline-divider: var(--hairline);
+  --timeline-divider-hover: var(--hairline-strong);
+  /* The editor's accent paints the is-active wash, drop targets, the rename
+     field's border and a few focus outlines; none of those is a selection,
+     so the accent is neutral ink and its soft wash is layer-3. The focus
+     outlines are re-pointed at --focus-color below. */
+  --timeline-accent: var(--ink);
+  --timeline-accent-soft: var(--layer-3);
+  --timeline-font: var(--font-sans);
+  --timeline-mono: var(--font-mono);
+
+  /* Geometry on the height scale: 28px controls, 26px rows and ruler, the
+     40px toolbar the title tab sits in. */
+  --timeline-control-height: var(--control-height);
+  --timeline-row-height: var(--row-height);
+  --timeline-ruler-height: var(--row-height);
+  --timeline-toolbar-height: var(--toolbar-height);
+  --timeline-tabs-height: var(--toolbar-height);
+
+  /* Canvas: track rows are `panel`, group rows `raised`, lines `hairline`. */
+  --timeline-row-even: var(--panel);
+  --timeline-row-odd: var(--panel);
+  --timeline-row-group: var(--raised);
+  --timeline-row-divider: var(--hairline);
+  --timeline-grid-major: var(--hairline-strong);
+  --timeline-grid-frame: var(--hairline);
+  --timeline-grid-minor: var(--hairline);
+  /* Keys are ink-2. A selected key and a selected clip, cue or marker
+     (--timeline-selection) are selection, so mint: two of the three mint
+     spots in the timeline. */
+  --timeline-key: var(--ink-2);
+  --timeline-key-selected: var(--mint);
+  --timeline-key-border: var(--ground);
+  --timeline-key-column: var(--ink-2);
+  --timeline-selection: var(--mint);
+  --timeline-clip-bg: var(--layer-3);
+  --timeline-clip-border: var(--hairline-strong);
+  --timeline-clip-text: var(--ink);
+  --timeline-clip-text-dark: var(--ground);
+  --timeline-clip-loop-line: var(--ink-3);
+  --timeline-clip-loop-shadow: var(--ground);
+  --timeline-cue-label: var(--ink-2);
+  --timeline-waveform: var(--ink-2);
+  --timeline-trim-hover: var(--layer-3);
+  --timeline-drop-indicator: var(--ink);
+  --timeline-drop-bg: var(--raised);
+  --timeline-drop-text: var(--ink);
+
+  /* DOM states. */
+  --timeline-playhead: var(--ink);
+  /* A selected row (host selection `.is-selected`, or the editor's own
+     playback-target `.is-target-selected`): neutral layer-3 fill and a mint
+     2px edge (the third mint spot; the Outliner's selected row is a plain
+     layer-3 band with no edge). The
+     editor draws that edge in --timeline-focus, so the edge has its own
+     variable here and the row rule below swaps it in. */
+  --timeline-row-selected: var(--layer-3);
+  --timeline-selection-edge: var(--mint);
+  --timeline-row-hover: var(--layer-1);
+  --timeline-lane-hover: var(--layer-3);
+  --timeline-focus: var(--focus-color);
+  --timeline-control-hover: var(--layer-2);
+  --timeline-active-text: var(--ink);
+  --timeline-active-border: transparent;
+  --timeline-group-text: var(--ink-2);
+  /* Row swatch when a row carries no colour of its own. */
+  --timeline-track-color: var(--ink-3);
+
+  /* Loop band, view range bar and playback range: neutral, never tinted. */
+  --timeline-loop-fill: var(--layer-2);
+  --timeline-loop-border: var(--ink-3);
+  --timeline-loop-control-bg: var(--raised);
+  --timeline-loop-control-text: var(--ink);
+  --timeline-loop-control-hover: var(--layer-3);
+  --timeline-scrollbar: var(--layer-3);
+  --timeline-scrollbar-hover: var(--ink-4);
+  --timeline-range-border: var(--hairline-strong);
+  --timeline-range-grip: var(--ink-3);
+  --timeline-playback-start: var(--ink-3);
+  --timeline-playback-end: var(--ink-3);
+  --timeline-inspector-shadow: var(--ground);
+}
+
+/* ---------- Frame ---------- */
+.timeline-editor {
+  flex: 1 1 auto;
+  min-height: 0;
+  font-size: var(--font-size-body);
+}
+
+/* ---------- Toolbar ---------- */
+/* The host turns the editor's inline title tab off (showTitle={false}); the
+   bottom panel's tab strip above the editor is the title (see
+   src/console/BottomPanelTabs.tsx), so this row holds only controls. */
+.timeline-editor__toolbar {
+  padding: 0 var(--space-4);
+}
+
+/* ---------- Transport ---------- */
+/* Buttons are ghost at rest (no fill, no rim). Loop and Snap on are
+   pressed: layer-3 with ink, never tinted. Play/pause is the one ink-filled
+   button in the timeline area. Glyphs are the 16px icon size. */
+.timeline-editor__button,
+.timeline-editor__readout {
+  border: 0;
+  border-radius: var(--radius-control);
+}
+
+.timeline-editor__button {
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-height);
+  line-height: 1;
+}
+
+.timeline-editor__button svg {
+  width: var(--icon-md);
+  height: var(--icon-md);
+}
+
+.timeline-editor__button:hover:not(:disabled),
+.timeline-editor__readout:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--layer-2);
+}
+
+.timeline-editor__button.is-active {
+  color: var(--ink);
+  background: var(--layer-3);
+}
+
+.timeline-editor__button--play-toggle,
+.timeline-editor__button--play-toggle:hover:not(:disabled) {
+  color: var(--ground);
+  background: var(--ink);
+}
+
+.timeline-editor__button--play-toggle:active:not(:disabled) {
+  background: var(--ink-2);
+}
+
+/* The rate readout is text, not a glyph: label size, mono. */
+.timeline-editor__button--rate {
+  width: auto;
+  min-width: var(--control-height);
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-label);
+}
+
+.timeline-editor__button:disabled,
+.timeline-editor__readout:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.timeline-editor__button:focus-visible,
+.timeline-editor__readout:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* The readout is a field: layer-1, no rim at rest. */
+.timeline-editor__readout {
+  height: var(--control-height-sm);
+  padding: 0 var(--space-3);
+  background: var(--layer-1);
+  color: var(--ink);
+  line-height: 1;
+}
+
+/* Typing into the readout or a rate field: the template's typing state, a
+   layer-3 face and one hairline-strong rim. */
+.timeline-editor__time-input,
+.timeline-editor .timeline-editor__rate-input {
+  box-sizing: border-box;
+  height: var(--control-height-sm);
+  min-height: 0;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--layer-3);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-label);
+  outline: none;
+}
+
+/* Native playback runs at 1x over the whole clip and takes no loop range
+   (the Rust command set is play / pause / seek / setLooping), so the rate
+   button, the settings Speed field and the loop-range lane are hidden
+   rather than left to issue commands the adapter drops. */
+.timeline-host[data-playback="native"] .timeline-editor__button--rate,
+.timeline-host[data-playback="native"] .timeline-editor__settings-panel label:has(> .timeline-editor__rate-input),
+.timeline-host[data-playback="native"] .timeline-editor__loop-lane {
+  display: none;
+}
+
+/* ---------- Settings popover ---------- */
+/* The editor's own popover (upstream UI; its fields are not template form
+   rows). Drawn as the template's popover plane, with 22px fields in the
+   field look: layer-1 at rest, the focus ring on keyboard focus. */
+.timeline-editor__settings-panel {
+  gap: var(--space-3);
+  min-width: 15rem;
+  padding: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--popover);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong), var(--shadow-popover);
+  color: var(--ink);
+}
+
+.timeline-editor__settings-heading {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--ink-3);
+  font-size: var(--font-size-caption);
+  font-weight: 500;
+  letter-spacing: var(--tracking-label);
+}
+
+.timeline-editor__settings-panel label {
+  min-height: var(--control-height-sm);
+  gap: var(--space-5);
+  color: var(--ink-2);
+  font-size: var(--font-size-label);
+}
+
+.timeline-editor__settings-panel input,
+.timeline-editor__settings-panel select {
+  width: 6rem;
+  height: var(--control-height-sm);
+  min-height: 0;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--layer-1);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-label);
+}
+
+.timeline-editor__settings-panel select {
+  font-family: var(--font-sans);
+}
+
+.timeline-editor__settings-panel :is(input, select):hover:not(:disabled) {
+  background: var(--layer-2);
+}
+
+.timeline-editor__settings-panel :is(input, select):focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.timeline-editor__settings-panel option {
+  background: var(--popover);
+  color: var(--ink);
+}
+
+/* Auto scroll: a 22px hard-edged box, an ink mark when checked. */
+.timeline-editor__settings-panel input[type="checkbox"],
+.timeline-editor__settings-panel input[type="checkbox"]:hover:not(:disabled) {
+  appearance: none;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+  cursor: pointer;
+}
+
+.timeline-editor__settings-panel input[type="checkbox"]:checked {
+  background: var(--ink);
+  box-shadow: inset 0 0 0 0.4375rem var(--popover);
+}
+
+.timeline-editor__settings-panel input[type="checkbox"]:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--hairline-strong), var(--focus-ring);
+}
+
+.timeline-editor__settings-panel input[type="checkbox"]:checked:focus-visible {
+  box-shadow: inset 0 0 0 0.4375rem var(--popover), var(--focus-ring);
+}
+
+/* ---------- Type ---------- */
+.timeline-editor__row-disclosure { font-size: var(--font-size-label); }
+
+.timeline-editor__readout,
+.timeline-editor__fps,
+.timeline-editor__tree-heading,
+.timeline-editor__row { font-size: var(--font-size-label); }
+
+.timeline-editor__tick,
+.timeline-editor--compact .timeline-editor__tree-heading,
+.timeline-editor--compact .timeline-editor__row { font-size: var(--font-size-caption); }
+
+/* Sentence-case headings: no tracked caps, no heavy weight at label size. */
+.timeline-editor__tree-heading,
+.timeline-editor__row--group,
+.timeline-editor__row-label {
+  letter-spacing: var(--tracking-label);
+  font-weight: 500;
+}
+
+.timeline-editor__row-label { font-size: inherit; }
+
+/* ---------- Rows ---------- */
+.timeline-editor__row--target:focus-visible,
+.timeline-editor__row--selectable:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--timeline-focus);
+}
+
+/* `.is-selected` is the host-owned row selection (Timeline passes
+   selectedRowIds derived from the scene selection); `.is-target-selected` is
+   the editor's own playback-target highlight, used when it does not. */
+.timeline-editor__row--target.is-target-selected,
+.timeline-editor__row.is-selected {
+  box-shadow: inset 2px 0 0 var(--timeline-selection-edge);
+}
+
+/* Upstream points these outlines at the accent or bright text; keyboard
+   focus is always the one 1px --focus-color ring. */
+.timeline-editor__row-label[role="button"]:focus-visible,
+.timeline-editor__event-cue:focus-visible,
+.timeline-editor__playback-handle:focus-visible,
+.timeline-editor__range-thumb:focus-visible {
+  outline: 1px solid var(--focus-color);
+}
+
+.timeline-editor__track-divider:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Renaming a track is typing: layer-3 face, one hairline-strong rim. */
+.timeline-editor__row-name-input {
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--layer-3);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+  outline: none;
+}
+
+.timeline-editor__track-actions button {
+  border-radius: var(--radius-control);
+}
+
+.timeline-editor__track-actions button[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--layer-3);
+}
+
+/* ---------- Playhead, loop and range ---------- */
+/* A 1px ink line (--timeline-playhead) with an 8px ink cap; no blur. */
+.timeline-editor__playhead { box-shadow: none; }
+
+.timeline-editor__playhead::after {
+  left: -0.25rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 0 0 var(--radius-xs) var(--radius-xs);
+}
+
+/* Hard-edged: the loop clear button, the view range thumb and the range
+   grips are squared off (the editor rounds the clear button fully). */
+.timeline-editor__loop-clear {
+  border-radius: var(--radius-xs);
+}
+
+.timeline-editor__range-thumb {
+  border-radius: var(--radius-control);
+}
+
+.timeline-editor__range-handle::after,
+.timeline-editor__playback-handle {
+  border-radius: 0;
+}

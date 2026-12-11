@@ -12,26 +12,31 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@base-ui/react": "^1.9.0",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@fontsource-variable/noto-sans-jp": "^5.3.2",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-dialog": "^2.7.2",
     "@yohawing/timeline-editor": "file:vendor/timeline-editor",
     "dockview-react": "^7.0.4",
+    "lucide-react": "^1.89.0",
     "react": "^19.1.0",
     "react-arborist": "^3.16.0",
     "react-dom": "^19.1.0",
-    "three": "^0.185.1",
-    "tweakpane": "^4.0.5"
+    "three": "^0.185.1"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",
-    "@tweakpane/core": "^2.0.5",
     "@types/node": "^22.15.0",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "@types/three": "^0.185.4",
     "@vitejs/plugin-react": "^4.6.0",
+    "jsdom": "^26.1.0",
     "typescript": "~5.8.3",
     "vite": "^7.0.4",
+    "vite-plugin-devtools-json": "^1.1.2",
     "vitest": "^4.1.10"
   }
 }

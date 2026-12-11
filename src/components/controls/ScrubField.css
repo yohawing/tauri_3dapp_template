@@ -1,0 +1,149 @@
+/* ScrubField / AxisField, design system v2: drag-to-scrub number fields. A
+   field rests on layer-1 with no rim; scrubbing and typing are both a quiet
+   layer-3 face with one hairline-strong rim (never mint, never a bright ring;
+   the cursor, caret and selection tell them apart); keyboard focus without
+   typing is the 1px focus ring. AxisField joins its three fields into one control: a single layer-1 field split into segments by 1px
+   `ground` dividers, with each state drawn on its segment. */
+
+.axis-field {
+  /* Its three segments restyle by the width the row gives the whole group. */
+  container: axis-field / inline-size;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--layer-1);
+}
+
+.scrub-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--control-height-sm);
+  min-width: 0;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--layer-1);
+  line-height: 1;
+  cursor: ew-resize;
+  user-select: none;
+  touch-action: none;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.scrub-field:hover,
+.scrub-field[data-preview="hover"] {
+  background: var(--layer-2);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+.scrub-field:not(.is-editing):has(.scrub-field__input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+
+.scrub-field__key {
+  flex: none;
+  min-width: 0.625rem;
+  color: var(--ink-3);
+  font: 500 var(--font-size-caption)/1 var(--font-mono);
+  text-align: center;
+}
+
+.scrub-field__key--x { color: var(--axis-x); }
+.scrub-field__key--y { color: var(--axis-y); }
+.scrub-field__key--z { color: var(--axis-z); }
+
+.scrub-field__input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: var(--ink);
+  background: transparent;
+  font: var(--font-size-label)/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  cursor: inherit;
+}
+
+.scrub-field__unit {
+  flex: none;
+  color: var(--ink-3);
+  font: var(--font-size-caption)/1 var(--font-mono);
+}
+
+.scrub-field.is-scrubbing,
+.scrub-field[data-selected] {
+  background: var(--layer-3);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+.scrub-field.is-editing,
+.scrub-field.is-editing:hover {
+  cursor: text;
+  background: var(--layer-3);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+.scrub-field.is-editing .scrub-field__input {
+  cursor: text;
+  user-select: text;
+}
+
+.scrub-field[aria-disabled="true"] {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* AxisField segments: square, transparent over the group's layer-1 face,
+   split by 1px ground dividers. The group clips its corners, so a segment's
+   rings are drawn inset. */
+.axis-field > .scrub-field {
+  border-radius: 0;
+  background: transparent;
+}
+
+.axis-field > .scrub-field + .scrub-field {
+  border-left: 1px solid var(--ground);
+}
+
+.axis-field > .scrub-field:hover,
+.axis-field > .scrub-field[data-preview="hover"] {
+  background: var(--layer-1);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+.axis-field > .scrub-field:not(.is-editing):has(.scrub-field__input:focus-visible) {
+  box-shadow: inset 0 0 0 1px var(--focus-color);
+}
+
+.axis-field > .scrub-field.is-scrubbing,
+.axis-field > .scrub-field[data-selected],
+.axis-field > .scrub-field.is-editing,
+.axis-field > .scrub-field.is-editing:hover {
+  background: var(--layer-3);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+/* Below 18rem a segment is under ~6rem, too narrow for "-12.345 m" with the
+   unit and full padding: tighten the segment and drop the unit suffix (it is
+   aria-hidden decoration; the row label names the quantity). The number
+   itself never clips down to a 360px inspector. */
+@container axis-field (max-width: 18rem) {
+  .scrub-field {
+    gap: var(--space-2);
+    padding: 0 var(--space-2);
+  }
+
+  .scrub-field__unit {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scrub-field { transition: none; }
+}

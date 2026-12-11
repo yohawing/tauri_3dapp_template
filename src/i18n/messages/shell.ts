@@ -1,0 +1,68 @@
+const en = {
+  viewport: "Viewport",
+  timeline: "Timeline",
+  console: "Console",
+  outliner: "Outliner",
+  inspector: "Inspector",
+  scene: "Scene",
+  assets: "Assets",
+  builtInScene: "Built-in Scene",
+  windowControls: "Window controls",
+  minimize: "Minimize",
+  maximize: "Maximize",
+  restore: "Restore",
+  close: "Close",
+  nativeBackend: "Native wgpu",
+  canvasBackend: "Canvas (three.js)",
+  canvasFallback: "Canvas fallback",
+  outlinerUnavailable: "Outliner unavailable",
+  consoleUnavailable: "Console unavailable",
+  loadingOutliner: "Loading outliner…",
+  loadingConsole: "Loading console…",
+  retry: "Retry",
+  emptyLayout: "No panels open",
+  /** Accessible name of a form row's reset-to-default arrow. */
+  resetToDefault: (label: string) => `Reset ${label} to default`,
+  /** Tooltip of the reset arrow: the default, formatted like the field. */
+  defaultValue: (value: string) => `Default: ${value}`,
+  /** A toggle's value in the reset tooltip. */
+  on: "On",
+  off: "Off",
+  /** Section options menu item: restore every row of the section to its default. */
+  resetSection: "Reset",
+  /** Accessible name of a property section's "..." options trigger. */
+  sectionOptions: (title: string) => (title ? `${title} options` : "Options"),
+};
+
+const ja = {
+  viewport: "ビューポート",
+  timeline: "タイムライン",
+  console: "コンソール",
+  outliner: "アウトライナー",
+  inspector: "インスペクター",
+  scene: "シーン",
+  assets: "アセット",
+  builtInScene: "組み込みシーン",
+  windowControls: "ウィンドウ操作",
+  minimize: "最小化",
+  maximize: "最大化",
+  restore: "元のサイズに戻す",
+  close: "閉じる",
+  nativeBackend: "Native wgpu",
+  canvasBackend: "Canvas (three.js)",
+  canvasFallback: "Canvas フォールバック",
+  outlinerUnavailable: "アウトライナーを読み込めません",
+  consoleUnavailable: "コンソールを読み込めません",
+  loadingOutliner: "アウトライナーを読み込み中…",
+  loadingConsole: "コンソールを読み込み中…",
+  retry: "再試行",
+  emptyLayout: "開いているパネルはありません",
+  resetToDefault: (label: string) => `${label}をデフォルトに戻す`,
+  defaultValue: (value: string) => `デフォルト: ${value}`,
+  on: "オン",
+  off: "オフ",
+  resetSection: "リセット",
+  sectionOptions: (title: string) => (title ? `${title}のオプション` : "オプション"),
+} satisfies typeof en;
+
+export const shellMessages = { en, ja };

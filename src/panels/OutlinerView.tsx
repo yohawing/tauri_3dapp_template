@@ -1,6 +1,26 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Tree, type NodeRendererProps } from "react-arborist";
-import type { SceneNodeSummary } from "../scene/core/projection";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import {
+  Tree,
+  type CursorProps,
+  type DragPreviewProps,
+  type NodeRendererProps,
+  type RowRendererProps,
+} from "react-arborist";
+import { Icon, type IconName } from "../components/icons";
+import { Tooltip } from "../components/primitives";
+import { useT } from "../i18n";
+import type { SceneNodeKind, SceneNodeSummary } from "../scene/core/projection";
 import { boundSearchQuery, MAX_SEARCH_QUERY_BYTES, normalizeSearchQuery } from "../searchQuery";
 import "./Outliner.css";
 
@@ -33,33 +53,33 @@ interface SceneNode extends SceneNodeSummary {
   toggleVisibility?: (node: SceneNodeSummary) => void;
 }
 
+/** The panel's two pages. */
+export type OutlinerTab = "outliner" | "assets";
+
+const OUTLINER_TABS: readonly OutlinerTab[] = ["outliner", "assets"];
+
 export const MAX_OUTLINER_QUERY_BYTES = MAX_SEARCH_QUERY_BYTES;
 export const normalizeOutlinerQuery = normalizeSearchQuery;
 
-const kindMeta = {
-  scene: { tag: "ROOT", color: "#d7a448" },
-  light: { tag: "LIGHT", color: "#f5c15d" },
-  mesh: { tag: "MESH", color: "#8c79d8" },
-  bone: { tag: "BONE", color: "#d89252" },
-} as const;
+// Kind icons are ink-3 by default; a host can recolour them through
+// --outliner-kind-color (see Outliner.css). The icon alone shows the kind (user
+// decision 2026-12-10: a "mesh"/"light" text tag beside it said the same thing
+// twice); the tag is the icon's accessible name, a raw identifier left
+// untranslated.
+const kindMeta: Record<SceneNodeKind, { tag: string; icon: IconName }> = {
+  scene: { tag: "root", icon: "layers" },
+  light: { tag: "light", icon: "lightbulb" },
+  mesh: { tag: "mesh", icon: "box" },
+  bone: { tag: "bone", icon: "bone" },
+};
 
 // react-arborist positions virtual rows numerically, so this must match the
 // --row-height design token rather than relying on the CSS height alone.
-const OUTLINER_ROW_HEIGHT = 25;
-const OUTLINER_INDENT = 19;
-
-function VisibilityIcon({ hidden }: { hidden: boolean }) {
-  return hidden ? (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path d="m3 3 10 10M6.4 5.1A4.8 4.8 0 0 1 8 4.8c3.2 0 5.3 3.2 5.3 3.2a9 9 0 0 1-1.6 1.8M9.8 10.8A4.9 4.9 0 0 1 8 11.2C4.8 11.2 2.7 8 2.7 8a9 9 0 0 1 1.5-1.7" />
-    </svg>
-  ) : (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M2.7 8S4.8 4.8 8 4.8 13.3 8 13.3 8 11.2 11.2 8 11.2 2.7 8 2.7 8Z" />
-      <circle cx="8" cy="8" r="1.55" />
-    </svg>
-  );
-}
+const OUTLINER_ROW_HEIGHT = 26;
+// Per-level indent: 12px keeps a child's caret clear of its parent's (the
+// caret is 16px) while a depth-9 bone row still shows its name in the
+// default 228px panel (19px left "Head Top" as "He…").
+const OUTLINER_INDENT = 12;
 
 function toTree(
   nodes: SceneNodeSummary[],
@@ -107,14 +127,16 @@ function Node({
   dragHandle,
   onSelect,
 }: NodeRendererProps<SceneNode> & { onSelect: (nodeId: string) => void }) {
+  const t = useT("outliner");
   const hidden = node.data.uiHidden === true;
   const meta = kindMeta[node.data.kind];
   const supportsVisibility = node.data.kind !== "bone";
+  const selected = useContext(OutlinerSelectedNodeId) === node.data.id;
   return (
     <div
       ref={dragHandle}
       style={style}
-      className={`outliner-row${node.isSelected ? " outliner-row--selected" : ""}${hidden ? " outliner-row--hidden" : ""}`}
+      className={`outliner-row${selected ? " outliner-row--selected" : ""}${hidden ? " outliner-row--hidden" : ""}`}
       onClick={() => {
         node.select();
         onSelect(node.data.id);
@@ -123,38 +145,109 @@ function Node({
       {node.isInternal ? (
         <button
           type="button"
-          className="outliner-row__caret"
-          aria-label={`${node.isOpen ? "Collapse" : "Expand"} ${node.data.label}`}
+          className={`outliner-row__caret${node.isOpen ? " outliner-row__caret--open" : ""}`}
+          aria-label={node.isOpen ? t.collapse(node.data.label) : t.expand(node.data.label)}
           aria-expanded={node.isOpen}
           onClick={(event) => {
             event.stopPropagation();
             node.toggle();
           }}
         >
-          {node.isOpen ? "▾" : "▸"}
+          <Icon name="chevron-right" size={12} />
         </button>
       ) : (
         <span className="outliner-row__caret" aria-hidden="true" />
       )}
-      <span className="outliner-row__kind" style={{ backgroundColor: meta.color }} />
+      <Icon name={meta.icon} size={14} className="outliner-row__kind" aria-label={meta.tag} />
       <span className="outliner-row__label">{node.data.label}</span>
-      <span className="outliner-row__tag">{meta.tag}</span>
       {supportsVisibility ? (
-        <button
-          type="button"
-          className="outliner-row__visibility"
-          aria-label={`${hidden ? "Show" : "Hide"} ${node.data.label}`}
-          title="Toggle visibility"
-          onClick={(event) => {
-            event.stopPropagation();
-            node.data.toggleVisibility?.(node.data);
-          }}
-        >
-          <VisibilityIcon hidden={hidden} />
-        </button>
+        <Tooltip content={t.toggleVisibility}>
+          <button
+            type="button"
+            className="outliner-row__visibility"
+            aria-label={hidden ? t.show(node.data.label) : t.hide(node.data.label)}
+            onClick={(event) => {
+              event.stopPropagation();
+              node.data.toggleVisibility?.(node.data);
+            }}
+          >
+            <Icon name={hidden ? "eye-off" : "eye"} size={14} />
+          </button>
+        </Tooltip>
       ) : (
         <span className="outliner-row__visibility outliner-row__visibility--placeholder" aria-hidden="true" />
       )}
+    </div>
+  );
+}
+
+/* react-arborist render hooks. Their structural look (focus ring, drop
+ * target, cursor, drag preview) lives in styles/adapters/arborist.css. */
+
+function Row({ node, attrs, innerRef, children }: RowRendererProps<SceneNode>) {
+  const className = [
+    "t3-arborist-row",
+    node.willReceiveDrop ? "t3-arborist-row--drop-target" : "",
+    node.isDragging ? "t3-arborist-row--dragging" : "",
+  ].filter(Boolean).join(" ");
+  // react-arborist sets `min-width: max-content` on the wrapper so a wide row
+  // grows past the viewport; here the label ellipsizes instead, so the row
+  // stays at the tree's width and the eye column stays pinned at its edge.
+  return (
+    <div
+      {...attrs}
+      style={{ ...attrs.style, minWidth: 0 }}
+      ref={innerRef}
+      className={className}
+      onFocus={(event) => event.stopPropagation()}
+      onClick={node.handleClick}
+    >
+      {children}
+    </div>
+  );
+}
+
+function Cursor({ top, left, indent }: CursorProps) {
+  return (
+    <div
+      className="t3-arborist-cursor"
+      aria-hidden="true"
+      style={{ top: top - 1, left, right: indent }}
+    />
+  );
+}
+
+/**
+ * The scene store's selected node id. Rows read the highlight from here, not
+ * from react-arborist's own selection. Arborist's select() skips a node that
+ * is not visible yet, then scrollTo() opens its parents: on first mount (store
+ * selects Cube, Scene collapsed) Cube was revealed but never highlighted while
+ * the Inspector showed it. The `selection` prop still drives the reveal and
+ * scroll-into-view.
+ */
+const OutlinerSelectedNodeId = createContext<string | null>(null);
+
+/** Lets the drag preview (rendered by react-arborist outside any row) look up
+ * the dragged node's label and kind. */
+const OutlinerNodeLookup = createContext<(id: string) => SceneNodeSummary | undefined>(() => undefined);
+
+function DragPreview({ offset, id, dragIds, isDragging }: DragPreviewProps) {
+  const lookup = useContext(OutlinerNodeLookup);
+  if (!isDragging || !offset || id === null) return null;
+  const node = lookup(id);
+  if (!node) return null;
+  return (
+    <div className="t3-arborist-drag-layer" aria-hidden="true">
+      <div
+        className="t3-arborist-drag-preview"
+        style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
+      >
+        <Icon name={kindMeta[node.kind].icon} size={14} />
+        <span className="t3-arborist-drag-preview__label">{node.label}</span>
+        {dragIds.length > 1 && (
+          <span className="t3-arborist-drag-preview__count">{dragIds.length}</span>
+        )}
+      </div>
     </div>
   );
 }
@@ -225,6 +318,20 @@ export interface OutlinerViewProps {
    * map, so a caller can persist it (see `openState` above). Fires whether
    * or not `openState` is controlled. */
   onOpenStateChange?: (openState: OutlinerOpenState) => void;
+  /** Enables drag-and-drop reordering and receives the drop. Omit (the app's
+   * default) to keep the tree drag-free; the component catalog passes one
+   * to show the drag preview, drop cursor and drop-target states. */
+  onMove?: (args: { dragIds: string[]; parentId: string | null; index: number }) => void;
+  /**
+   * Content of the Assets tab. Omit to keep that tab disabled (the
+   * presentational default; the catalog renders the tree alone).
+   */
+  assets?: ReactNode;
+  /** Selected tab. Like `openState`, a caller that wants it to survive this
+   * component unmounting (a dockview tab switch) keeps it outside and feeds
+   * it back; omit to let OutlinerView keep it while mounted. */
+  activeTab?: OutlinerTab;
+  onActiveTabChange?: (tab: OutlinerTab) => void;
 }
 
 /**
@@ -244,7 +351,44 @@ export function OutlinerView({
   openState,
   defaultOpen = false,
   onOpenStateChange,
+  onMove,
+  assets,
+  activeTab,
+  onActiveTabChange,
 }: OutlinerViewProps) {
+  const t = useT("outliner");
+  const tabIds = useId();
+  const tabButtons = useRef<Partial<Record<OutlinerTab, HTMLButtonElement | null>>>({});
+  const [uncontrolledTab, setUncontrolledTab] = useState<OutlinerTab>("outliner");
+  const assetsAvailable = assets !== undefined;
+  const requestedTab = activeTab ?? uncontrolledTab;
+  // Without a tab strip (a host with its own tabs) or without assets content,
+  // only the tree can show.
+  const tab: OutlinerTab = showTabStrip && assetsAvailable ? requestedTab : "outliner";
+  const chooseTab = useCallback(
+    (next: OutlinerTab) => {
+      if (activeTab === undefined) setUncontrolledTab(next);
+      onActiveTabChange?.(next);
+    },
+    [activeTab, onActiveTabChange],
+  );
+  // Tablist keyboard (WAI-ARIA tabs, automatic activation): arrows move and
+  // select, Home/End jump; a disabled tab is skipped.
+  const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const enabled = OUTLINER_TABS.filter((candidate) => candidate === "outliner" || assetsAvailable);
+    const index = enabled.indexOf(tab);
+    let next: OutlinerTab | undefined;
+    if (event.key === "ArrowRight") next = enabled[(index + 1) % enabled.length];
+    else if (event.key === "ArrowLeft") next = enabled[(index - 1 + enabled.length) % enabled.length];
+    else if (event.key === "Home") next = enabled[0];
+    else if (event.key === "End") next = enabled[enabled.length - 1];
+    if (next === undefined) return;
+    event.preventDefault();
+    chooseTab(next);
+    tabButtons.current[next]?.focus();
+  };
+  const tabId = (which: OutlinerTab) => `${tabIds}-tab-${which}`;
+  const panelId = (which: OutlinerTab) => `${tabIds}-panel-${which}`;
   const { ref: bodyRef, size } = useElementSize<HTMLDivElement>();
   const tree = useMemo(
     () => toTree(nodes, onToggleVisibility, query),
@@ -268,45 +412,116 @@ export function OutlinerView({
     [effectiveOpenState, defaultOpen, isControlled, onOpenStateChange],
   );
 
+  const nodeLookup = useMemo(() => {
+    const byId = new Map(nodes.map((node) => [node.id, node]));
+    return (id: string) => byId.get(id);
+  }, [nodes]);
+  const trimmedQuery = query.trim();
+  const emptyMessage = tree.length > 0
+    ? null
+    : normalizeOutlinerQuery(query).length > 0 ? t.noMatches(trimmedQuery) : t.empty;
+
   return (
     <div className="outliner-panel">
       {showTabStrip && (
         <div className="outliner-panel__header">
-          <button type="button" className="outliner-panel__tab outliner-panel__tab--active">Outliner</button>
-          <button type="button" className="outliner-panel__tab" disabled>Assets</button>
-          <span className="outliner-panel__actions" aria-hidden="true">＋ ⋯</span>
+          <div className="outliner-panel__tabs" role="tablist" aria-label={t.panelTabs} onKeyDown={onTabKeyDown}>
+            {OUTLINER_TABS.map((which) => {
+              const selected = tab === which;
+              const disabled = which === "assets" && !assetsAvailable;
+              return (
+                <button
+                  key={which}
+                  ref={(element) => {
+                    tabButtons.current[which] = element;
+                  }}
+                  type="button"
+                  role="tab"
+                  id={tabId(which)}
+                  aria-selected={selected}
+                  aria-controls={disabled ? undefined : panelId(which)}
+                  tabIndex={selected ? 0 : -1}
+                  disabled={disabled}
+                  className={`outliner-panel__tab${selected ? " outliner-panel__tab--active" : ""}`}
+                  onClick={() => chooseTab(which)}
+                >
+                  {which === "outliner" ? t.outliner : t.assets}
+                </button>
+              );
+            })}
+          </div>
+          {tab === "outliner" && (
+            <span className="outliner-panel__actions" aria-hidden="true">
+              <Icon name="plus" size={14} />
+              <Icon name="ellipsis" size={14} />
+            </span>
+          )}
         </div>
       )}
-      <label className="outliner-panel__search">
-        <span className="sr-only">Search scene nodes</span>
-        <input
-          type="search"
-          value={query}
-          placeholder="Search…"
-          aria-label="Search scene nodes"
-          onChange={(event) => onQueryChange(boundSearchQuery(event.currentTarget.value))}
-        />
-      </label>
-      <div className="outliner-panel__body" ref={bodyRef}>
-        {size && size.width > 0 && size.height > 0 && (
-          <Tree<SceneNode>
-            data={tree}
-            aria-label="Scene nodes"
-            width={size.width}
-            height={size.height}
-            rowHeight={OUTLINER_ROW_HEIGHT * uiScale}
-            indent={OUTLINER_INDENT * uiScale}
-            openByDefault={defaultOpen}
-            initialOpenState={effectiveOpenState}
-            onToggle={handleToggle}
-            disableEdit
-            disableDrag
-            selection={selectedNodeId ?? undefined}
-          >
-            {(props) => <Node {...props} onSelect={onSelect} />}
-          </Tree>
-        )}
+      {/* The tree page stays mounted while Assets shows, so its scroll and
+          react-arborist state survive a tab switch; hidden, it measures 0
+          and renders no rows. */}
+      <div
+        className="outliner-panel__page"
+        hidden={tab !== "outliner"}
+        {...(showTabStrip
+          ? { role: "tabpanel", id: panelId("outliner"), "aria-labelledby": tabId("outliner") }
+          : null)}
+      >
+        <label className="outliner-panel__search">
+          <span className="sr-only">{t.searchSceneNodes}</span>
+          <Icon name="search" size={14} className="outliner-panel__search-icon" />
+          <input
+            type="search"
+            value={query}
+            placeholder={t.search}
+            aria-label={t.searchSceneNodes}
+            onChange={(event) => onQueryChange(boundSearchQuery(event.currentTarget.value))}
+          />
+        </label>
+        <div className="outliner-panel__body" ref={bodyRef}>
+          {emptyMessage !== null ? (
+            <p className="outliner-panel__empty">{emptyMessage}</p>
+          ) : size && size.width > 0 && size.height > 0 && (
+            <OutlinerNodeLookup.Provider value={nodeLookup}>
+              <OutlinerSelectedNodeId.Provider value={selectedNodeId}>
+                <Tree<SceneNode>
+                  data={tree}
+                  aria-label={t.sceneNodes}
+                  className="t3-arborist"
+                  width={size.width}
+                  height={size.height}
+                  rowHeight={OUTLINER_ROW_HEIGHT * uiScale}
+                  indent={OUTLINER_INDENT * uiScale}
+                  openByDefault={defaultOpen}
+                  initialOpenState={effectiveOpenState}
+                  onToggle={handleToggle}
+                  disableEdit
+                  disableDrag={!onMove}
+                  disableDrop={!onMove}
+                  onMove={onMove}
+                  renderRow={Row}
+                  renderCursor={Cursor}
+                  renderDragPreview={DragPreview}
+                  selection={selectedNodeId ?? undefined}
+                >
+                  {(props) => <Node {...props} onSelect={onSelect} />}
+                </Tree>
+              </OutlinerSelectedNodeId.Provider>
+            </OutlinerNodeLookup.Provider>
+          )}
+        </div>
       </div>
+      {tab === "assets" && (
+        <div
+          className="outliner-panel__page"
+          role="tabpanel"
+          id={panelId("assets")}
+          aria-labelledby={tabId("assets")}
+        >
+          {assets}
+        </div>
+      )}
     </div>
   );
 }

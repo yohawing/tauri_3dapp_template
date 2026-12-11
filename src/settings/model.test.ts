@@ -45,10 +45,10 @@ describe("settings persistence", () => {
     expect(first).not.toBe(DEFAULT_SETTINGS);
   });
 
-  it("restores a saved v5 payload", () => {
+  it("restores a saved v6 payload", () => {
     const storage = new MemoryStorage();
     const settings = {
-      ui: { scale: 1.25 as const },
+      ui: { scale: 1.25 as const, language: "ja" as const },
       viewport: {
         debugOverlay: false,
         displayMode: "wireframe" as const,
@@ -66,12 +66,12 @@ describe("settings persistence", () => {
           exposure: 1.25,
           tonemap: "reinhard" as const,
           ambientIntensity: 0.35,
-          ambientColor: "#aabbcc",
+          ambientColor: "#aabbcc" as const,
           shadowsEnabled: true,
           shadowResolution: 1024 as const,
           shadowSoftness: 2,
           backgroundMode: "solid" as const,
-          backgroundColor: "#101820",
+          backgroundColor: "#101820" as const,
         },
       },
       console: { minimumLevel: "warn" as const, autoScroll: false },
@@ -83,6 +83,14 @@ describe("settings persistence", () => {
       settings,
     });
     expect(loadSettings(storage)).toEqual(settings);
+  });
+
+  it("reads a v5 payload with the system language and drops unknown languages", () => {
+    const storage = new MemoryStorage();
+    storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ version: 5, settings: { ui: { scale: 1.5 } } }));
+    expect(loadSettings(storage).ui).toEqual({ scale: 1.5, language: "system" });
+    storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ version: SETTINGS_VERSION, settings: { ui: { language: "fr" } } }));
+    expect(loadSettings(storage).ui.language).toBe("system");
   });
 
   it("falls back for malformed JSON and unknown versions", () => {

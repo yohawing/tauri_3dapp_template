@@ -73,6 +73,29 @@ describe("Timeline package playback adapter", () => {
     await expect(controller.dispatch({ type: "play", target: null })).rejects.toThrow("unavailable");
   });
 
+  it("never sends the rate or range commands native playback does not take", async () => {
+    const current = snapshot();
+    const unsupported = [
+      { type: "setRate", rate: 2, target: null },
+      { type: "setLoopRange", range: { start: 1, end: 2 }, target: null },
+      { type: "setLoopRange", range: null, target: null },
+      { type: "setPlaybackRange", range: { start: 1, end: 2 }, target: null },
+    ] as const;
+    for (const command of unsupported) {
+      expect(toNativeTimelinePlaybackCommand(command, current), command.type).toBeNull();
+    }
+    const dispatch = vi.fn().mockResolvedValue(undefined);
+    const controller = createTimelineEditorPlaybackController({
+      getSnapshot: () => current,
+      subscribe: () => () => undefined,
+      dispatch,
+    });
+    for (const command of unsupported) {
+      await expect(controller.dispatch(command)).resolves.toBeUndefined();
+    }
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
   it("stops a local controller through its public pause command during cleanup", () => {
     const dispatch = vi.fn();
     stopTimelineEditorPlaybackController({
