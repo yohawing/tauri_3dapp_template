@@ -19,19 +19,18 @@ export type FileDropSlotState =
   | { kind: "error"; message: string };
 
 export interface FileDropSlotLabels {
-  /** Browse button (error state). */
-  browse: string;
   /** Accessible name of the clear (×) button. */
   clear: string;
-  /** Text of the empty drop zone, e.g. "Drop a file here". */
+  /** Text of the empty drop zone, e.g. "Drop a file here". Also the
+   *  accessible name of the error zone, which browses the same way. */
   dropHere: string;
 }
 
 export interface FileDropSlotProps {
   /** The slot's name, e.g. "Source". */
   label: ReactNode;
-  /** Accepted formats, e.g. "FBX, glTF, BVH". The empty zone shows it under
-   *  the drop text; the other states show it next to the label. */
+  /** Accepted formats, e.g. "FBX, glTF, BVH". The empty and error zones
+   *  show it under their text; loading and loaded do not show it. */
   hint?: ReactNode;
   /** `accept` of the hidden file input. */
   accept?: string;
@@ -52,12 +51,17 @@ export interface FileDropSlotProps {
 const OWN_CLICK = "button, input, select, textarea, a, [role='combobox'], [role='button']:not(.file-drop-slot__zone)";
 
 /**
- * A file slot card: empty (a dashed drop zone holding only the drop text and
- * the accepted formats; the label stays for screen readers, and the whole
- * slot opens the file browser on click, Enter or Space), loading
- * (ProgressBar), loaded (file name, detail and a ghost clear button) and
- * error (message plus Browse). Nothing else goes in the empty zone: a
- * sample picker or similar belongs outside the slot.
+ * A file slot card. Every state shows one thing and nothing else; the label
+ * is kept for screen readers only (the caller places the slot where its role
+ * is clear):
+ * - empty: a dashed drop zone with the drop text and the accepted formats;
+ *   the whole slot opens the file browser on click, Enter or Space;
+ * - loading: the ProgressBar with its stage;
+ * - loaded: the file name over one quiet detail line, and a ghost clear (×);
+ * - error: the empty zone again, dashed in the error colour, holding the
+ *   message and the formats. It browses and takes drops like the empty zone,
+ *   so there is no separate Browse button.
+ * A sample picker or similar belongs outside the slot.
  * Dragging files over it draws the drop-target rule: layer-3 face, 1px solid
  * ink-3 border. All text comes in through props.
  */
@@ -76,6 +80,7 @@ export function FileDropSlot({
 }: FileDropSlotProps) {
   const labelId = useId();
   const hintId = useId();
+  const messageId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
   const [dragOver, setDragOver] = useState(false);
@@ -113,7 +118,7 @@ export function FileDropSlot({
   };
 
   const onCardClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (state.kind !== "empty") return;
+    if (state.kind !== "empty" && state.kind !== "error") return;
     if ((event.target as HTMLElement).closest(OWN_CLICK)) return;
     browse();
   };
@@ -157,14 +162,7 @@ export function FileDropSlot({
           if (files.length > 0) onFiles(files);
         }}
       />
-      {state.kind === "empty" ? (
-        <span className="file-drop-slot__label file-drop-slot__label--hidden" id={labelId}>{label}</span>
-      ) : (
-        <div className="file-drop-slot__head">
-          <span className="file-drop-slot__label" id={labelId}>{label}</span>
-          {hint !== undefined && <span className="file-drop-slot__hint">{hint}</span>}
-        </div>
-      )}
+      <span className="file-drop-slot__label file-drop-slot__label--hidden" id={labelId}>{label}</span>
 
       {state.kind === "empty" && (
         <div
@@ -190,9 +188,8 @@ export function FileDropSlot({
 
       {state.kind === "loaded" && (
         <div className="file-drop-slot__file">
-          <Icon name="file" size={16} className="file-drop-slot__file-icon" />
           <div className="file-drop-slot__file-text">
-            <span className="file-drop-slot__file-name">{state.fileName}</span>
+            <span className="file-drop-slot__file-name" title={state.fileName}>{state.fileName}</span>
             {state.detail !== undefined && <span className="file-drop-slot__file-detail">{state.detail}</span>}
           </div>
           {onClear && (
@@ -202,10 +199,19 @@ export function FileDropSlot({
       )}
 
       {state.kind === "error" && (
-        <div className="file-drop-slot__error">
-          <Icon name="circle-x" size={14} className="file-drop-slot__error-icon" />
-          <span className="file-drop-slot__error-text" role="alert">{state.message}</span>
-          <Button size="sm" variant="secondary" onClick={browse}>{labels.browse}</Button>
+        <div
+          className="file-drop-slot__zone"
+          role="button"
+          tabIndex={0}
+          aria-label={labels.dropHere}
+          aria-describedby={[messageId, hint !== undefined ? hintId : null].filter(Boolean).join(" ")}
+          onKeyDown={onZoneKeyDown}
+        >
+          <span className="file-drop-slot__error" id={messageId} role="alert">
+            <Icon name="circle-x" size={14} className="file-drop-slot__error-icon" />
+            <span className="file-drop-slot__error-text">{state.message}</span>
+          </span>
+          {hint !== undefined && <span className="file-drop-slot__formats" id={hintId}>{hint}</span>}
         </div>
       )}
     </div>

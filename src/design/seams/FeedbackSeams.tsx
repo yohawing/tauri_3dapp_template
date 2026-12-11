@@ -63,7 +63,7 @@ const BONE_COLUMNS: DataTableColumn<BoneRow>[] = [
   },
 ];
 
-const DROP_LABELS = { browse: "Browse", clear: "Clear", dropHere: "Drop a file here" };
+const DROP_LABELS = { clear: "Clear", dropHere: "Drop a file here" };
 const DROP_HINT = "FBX, glTF, BVH";
 
 const DROP_STATES: readonly { title: string; state: FileDropSlotState; dragOver?: boolean }[] = [

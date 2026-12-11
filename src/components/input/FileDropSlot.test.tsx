@@ -6,7 +6,7 @@ import { FileDropSlot, type FileDropSlotProps, type FileDropSlotState } from "./
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const LABELS = { browse: "Browse", clear: "Clear source", dropHere: "Drop a file here" };
+const LABELS = { clear: "Clear source", dropHere: "Drop a file here" };
 
 let host: HTMLDivElement;
 let root: Root;
@@ -124,16 +124,24 @@ describe("FileDropSlot", () => {
     expect(click).not.toHaveBeenCalled();
 
     const error = await render({ kind: "error", message: "Not an FBX file" }, { onBrowse });
-    const browse = [...error.querySelectorAll("button")].find((button) => button.textContent === "Browse")!;
-    await act(async () => browse.click());
+    await key(error.querySelector<HTMLElement>("[role=button]")!, " ");
     expect(onBrowse).toHaveBeenCalledTimes(2);
   });
 
-  it("shows the label and formats as a header once a file is in", async () => {
-    const slot = await render({ kind: "loaded", fileName: "walk.fbx" });
-    expect(slot.querySelector(".file-drop-slot__head .file-drop-slot__label")?.textContent).toBe("Source");
-    expect(slot.querySelector(".file-drop-slot__head .file-drop-slot__hint")?.textContent).toBe("FBX, glTF");
-    expect(slot.querySelector(".file-drop-slot__label--hidden")).toBeNull();
+  it("keeps the label for screen readers only in every state, with no header row", async () => {
+    const states: FileDropSlotState[] = [
+      { kind: "empty" },
+      { kind: "loading", progress: 0.5 },
+      { kind: "loaded", fileName: "walk.fbx" },
+      { kind: "error", message: "Not an FBX file" },
+    ];
+    for (const state of states) {
+      const slot = await render(state);
+      expect(slot.querySelector(".file-drop-slot__head")).toBeNull();
+      const label = slot.querySelector(".file-drop-slot__label")!;
+      expect(label.classList).toContain("file-drop-slot__label--hidden");
+      expect(document.getElementById(slot.getAttribute("aria-labelledby")!)).toBe(label);
+    }
   });
 
   it("shows a progress bar while loading and ignores drops", async () => {
@@ -153,20 +161,38 @@ describe("FileDropSlot", () => {
     const slot = await render({ kind: "loaded", fileName: "walk.fbx", detail: "52 bones · 300 f" }, { onClear });
     expect(slot.querySelector(".file-drop-slot__file-name")?.textContent).toBe("walk.fbx");
     expect(slot.querySelector(".file-drop-slot__file-detail")?.textContent).toBe("52 bones · 300 f");
+    // Name, detail and the clear button only: no file icon, no formats.
+    expect(slot.querySelectorAll("svg")).toHaveLength(1);
+    expect(slot.querySelector(".file-drop-slot__formats")).toBeNull();
     const clear = slot.querySelector<HTMLButtonElement>("button[aria-label='Clear source']")!;
     expect(clear.classList).toContain("button--ghost");
     await act(async () => clear.click());
     expect(onClear).toHaveBeenCalledTimes(1);
   });
 
-  it("shows the error message as an alert with Browse still available", async () => {
-    const slot = await render({ kind: "error", message: "Not an FBX file" });
+  it("shows the error in a drop zone that browses and takes drops, with no Browse button", async () => {
+    const onFiles = vi.fn();
+    const slot = await render({ kind: "error", message: "Not an FBX file" }, { onFiles });
+    expect(slot.classList).toContain("file-drop-slot--error");
     expect(slot.querySelector("[role=alert]")?.textContent).toBe("Not an FBX file");
+    expect(slot.querySelector("button")).toBeNull();
+    const zone = slot.querySelector<HTMLElement>("[role=button]")!;
+    expect(zone.getAttribute("aria-label")).toBe(LABELS.dropHere);
+    const described = zone.getAttribute("aria-describedby")!.split(" ").map((id) => document.getElementById(id)?.textContent);
+    expect(described).toEqual(["Not an FBX file", "FBX, glTF"]);
+    expect(zone.querySelector(".file-drop-slot__formats")?.textContent).toBe("FBX, glTF");
+
     const input = slot.querySelector<HTMLInputElement>("input[type=file]")!;
     const click = vi.spyOn(input, "click").mockImplementation(() => {});
-    const browse = [...slot.querySelectorAll("button")].find((button) => button.textContent === "Browse")!;
-    await act(async () => browse.click());
+    await act(async () => slot.querySelector<HTMLElement>(".file-drop-slot__error-text")!.click());
     expect(click).toHaveBeenCalledTimes(1);
+    await key(zone, "Enter");
+    expect(click).toHaveBeenCalledTimes(2);
+
+    const file = new File(["x"], "walk.fbx");
+    const drop = await drag(slot, "drop", [file]);
+    expect(drop.defaultPrevented).toBe(true);
+    expect(onFiles).toHaveBeenCalledWith([file]);
   });
 
   it("draws the drag-over state for catalog specimens", async () => {
