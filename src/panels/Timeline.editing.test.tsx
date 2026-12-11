@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { I18nProvider } from "../i18n";
+import { I18nProvider, messagesFor } from "../i18n";
 import { fixtureTimelineDataSource } from "../timeline/adapters/fixtureDataSource";
 import { TimelineTrackActions } from "../timeline/TimelineTrackActions";
 import { timelineId } from "../timeline/core/contracts";
@@ -137,9 +137,25 @@ describe("Timeline clip editing", () => {
 
 const rowElement = (id: string) =>
   container.querySelector<HTMLElement>(`.timeline-editor__row[data-row-id="${id}"]`)!;
-const rowButton = (id: string, label: string) =>
-  rowElement(id).querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+/** Accessible names of the row buttons (en), built from the row's label. */
+const ROW_BUTTON_NAMES = {
+  Mute: (label: string) => `Mute ${label}`,
+  Solo: (label: string) => `Solo ${label}`,
+  "Add clip": (label: string) => `Add clip to ${label}`,
+  "Track options": (label: string) => `Track options for ${label}`,
+};
+const rowButton = (id: string, action: keyof typeof ROW_BUTTON_NAMES) => {
+  const label = rowElement(id).querySelector(".timeline-editor__row-label")?.textContent ?? "";
+  return rowElement(id).querySelector<HTMLButtonElement>(`button[aria-label="${ROW_BUTTON_NAMES[action](label)}"]`)!;
+};
 const click = (element: HTMLElement) => act(() => element.click());
+
+const ROW_BUTTON_NAMES_LABELS = {
+  muteRow: ROW_BUTTON_NAMES.Mute,
+  soloRow: ROW_BUTTON_NAMES.Solo,
+  addClipToRow: ROW_BUTTON_NAMES["Add clip"],
+  rowOptions: ROW_BUTTON_NAMES["Track options"],
+};
 
 describe("Timeline mute / solo", () => {
   it("shows Mute and Solo on track and group rows, reflecting the projection's mute", () => {
@@ -180,6 +196,17 @@ describe("Timeline mute / solo", () => {
     expect(rowElement("row-cube").classList.contains("is-muted")).toBe(true);
   });
 
+  it("names each row's buttons after the row, with short tooltips", () => {
+    const spine = rowElement("row-spine");
+    expect([...spine.querySelectorAll("button")].map((button) => button.getAttribute("aria-label")))
+      .toEqual(["Mute Spine", "Solo Spine", "Add clip to Spine", "Track options for Spine"]);
+    const ja = messagesFor("timeline", "ja");
+    expect([ja.muteRow("Spine"), ja.soloRow("Spine"), ja.addClipToRow("Spine"), ja.rowOptions("Spine")])
+      .toEqual(["Spine をミュート", "Spine をソロ", "Spine にクリップを追加", "Spine のオプション"]);
+    const en = messagesFor("timeline", "en");
+    expect([en.trackMute, en.trackSolo, en.addClip, en.trackOptions]).toEqual(["Mute", "Solo", "Add clip", "Track options"]);
+  });
+
   it("renders nothing for channel rows", () => {
     const host = document.createElement("div");
     const channelRoot = createRoot(host);
@@ -187,7 +214,15 @@ describe("Timeline mute / solo", () => {
       <TimelineTrackActions
         row={{ id: timelineId<"row">("ch"), label: "X", kind: "channel", depth: 2 }}
         state={{ muted: false, solo: false, audible: true }}
-        labels={{ mute: "Mute", solo: "Solo", addClip: "Add clip", trackOptions: "Track options", rename: "Rename", deleteTrack: "Delete track" }}
+        labels={{
+          mute: "Mute",
+          solo: "Solo",
+          addClip: "Add clip",
+          trackOptions: "Track options",
+          rename: "Rename",
+          deleteTrack: "Delete track",
+          ...ROW_BUTTON_NAMES_LABELS,
+        }}
         onToggleMute={() => undefined}
         onToggleSolo={() => undefined}
       />,

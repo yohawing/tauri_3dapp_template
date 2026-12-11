@@ -10,6 +10,11 @@ export interface TimelineTrackActionLabels {
   trackOptions: string;
   rename: string;
   deleteTrack: string;
+  /** Accessible names, which carry the row label ("Mute Spine"). */
+  muteRow(label: string): string;
+  soloRow(label: string): string;
+  addClipToRow(label: string): string;
+  rowOptions(label: string): string;
 }
 
 export interface TimelineTrackActionsProps {
@@ -36,6 +41,9 @@ export interface TimelineTrackActionsProps {
  * Buttons are the template's 22px ghost icon-only Button. Mute / Solo show
  * their on state with `aria-pressed` (layer-3 + ink, never tinted) and keep a
  * fixed label ("Mute", not "Unmute") so the pressed state carries the meaning.
+ * Tooltips are the short words; accessible names add the row label, as the
+ * Outliner does ("Mute Spine" / "Spine をミュート"), so a screen reader can
+ * tell the rows' buttons apart.
  */
 export function TimelineTrackActions({
   row,
@@ -63,7 +71,7 @@ export function TimelineTrackActions({
           size="sm"
           iconOnly
           icon="volume-x"
-          aria-label={labels.mute}
+          aria-label={labels.muteRow(row.label)}
           aria-pressed={state.muted}
           onClick={() => onToggleMute(row.id)}
         />
@@ -73,7 +81,7 @@ export function TimelineTrackActions({
           size="sm"
           iconOnly
           icon="headphones"
-          aria-label={labels.solo}
+          aria-label={labels.soloRow(row.label)}
           aria-pressed={state.solo}
           onClick={() => onToggleSolo(row.id)}
         />
@@ -84,7 +92,7 @@ export function TimelineTrackActions({
             size="sm"
             iconOnly
             icon="plus"
-            aria-label={labels.addClip}
+            aria-label={labels.addClipToRow(row.label)}
             onClick={() => onAddClip(row.id)}
           />
         </Tooltip>
@@ -93,9 +101,9 @@ export function TimelineTrackActions({
         <Menu
           items={menu}
           align="end"
-          ariaLabel={labels.trackOptions}
+          ariaLabel={labels.rowOptions(row.label)}
           trigger={
-            <Button size="sm" iconOnly icon="ellipsis" aria-label={labels.trackOptions} />
+            <Button size="sm" iconOnly icon="ellipsis" aria-label={labels.rowOptions(row.label)} />
           }
         />
       )}

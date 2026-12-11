@@ -836,6 +836,10 @@ export function Timeline({
     trackOptions: t.trackOptions,
     rename: t.renameTrack,
     deleteTrack: t.deleteTrack,
+    muteRow: t.muteRow,
+    soloRow: t.soloRow,
+    addClipToRow: t.addClipToRow,
+    rowOptions: t.rowOptions,
   }), [t]);
   const hostRef = useRef<HTMLElement>(null);
   // Add track appends the row at the end of a virtualised list, usually

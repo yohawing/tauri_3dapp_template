@@ -108,6 +108,11 @@ const en = {
   trackOptions: "Track options",
   renameTrack: "Rename",
   deleteTrack: "Delete track",
+  /** Accessible names of the row buttons; the tooltips keep the short words above. */
+  muteRow: (label: string) => `Mute ${label}`,
+  soloRow: (label: string) => `Solo ${label}`,
+  addClipToRow: (label: string) => `Add clip to ${label}`,
+  rowOptions: (label: string) => `Track options for ${label}`,
   /** Label of a track made with Add track. */
   newTrackLabel: (index: number) => `Track ${index}`,
   /** Label of a clip made with Add clip. */
@@ -207,6 +212,10 @@ const ja = {
   trackOptions: "トラックのオプション",
   renameTrack: "名前を変更",
   deleteTrack: "トラックを削除",
+  muteRow: (label: string) => `${label} をミュート`,
+  soloRow: (label: string) => `${label} をソロ`,
+  addClipToRow: (label: string) => `${label} にクリップを追加`,
+  rowOptions: (label: string) => `${label} のオプション`,
   newTrackLabel: (index: number) => `トラック ${index}`,
   newClipLabel: "クリップ",
 } satisfies typeof en;
