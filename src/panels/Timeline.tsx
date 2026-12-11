@@ -20,6 +20,7 @@ import {
 import { createLocalPlaybackController } from "@yohawing/timeline-editor/core";
 import "@yohawing/timeline-editor/styles.css";
 import { Icon } from "../components/icons";
+import { Button } from "../components/controls/Button";
 import { Tooltip } from "../components/primitives";
 import { BottomPanelTabs } from "../console/BottomPanelTabs";
 import { boundedDiagnosticText, safeDiagnosticText } from "../console/contracts";
@@ -87,9 +88,12 @@ export {
 const TIMELINE_FPS = 24;
 /**
  * Initial track-list width: room for a label next to the row actions
- * (Mute, Solo: two 22px buttons). The user can still drag the divider.
+ * (Mute, Solo, Add clip, "...": four 22px buttons). The user can still drag
+ * the divider.
  */
-export const TIMELINE_TREE_WIDTH = 220;
+export const TIMELINE_TREE_WIDTH = 260;
+/** Length of a clip made with Add clip, in seconds. */
+export const TIMELINE_NEW_CLIP_SECONDS = 1;
 const TIMELINE_INITIAL_VIEW = { treeWidth: TIMELINE_TREE_WIDTH };
 const NATIVE_PLAYBACK_EVENT_INTERVAL_MS = 250;
 let timelineSelfTestHasRun = false;
@@ -321,6 +325,29 @@ function commitCanvasItemEdit(session: LocalTimelineEditSession, edit: TimelineI
     const edge = edit.mode === "resize-start" ? "start" : "end";
     session.dispatch({ type: "trimClip", clipId: item.id, edge, time: next.range[edge] });
   }
+}
+
+/**
+ * Where Add clip puts a new clip: TIMELINE_NEW_CLIP_SECONDS from the
+ * playhead, shifted left so it ends inside the range, and cut to the range
+ * when the range is shorter than that.
+ */
+export function newClipRange(time: number, range: TimeRange): TimeRange {
+  const latestStart = Math.max(range.start, range.end - TIMELINE_NEW_CLIP_SECONDS);
+  const start = Math.min(Math.max(Number.isFinite(time) ? time : range.start, range.start), latestStart);
+  return { start, end: Math.min(start + TIMELINE_NEW_CLIP_SECONDS, range.end) };
+}
+
+/** The first `prefix-N` id (N >= 1) the predicate accepts. */
+function nextLocalId(prefix: string, taken: (id: string) => boolean): string {
+  for (let index = 1; ; index += 1) {
+    const id = `${prefix}-${index}`;
+    if (!taken(id)) return id;
+  }
+}
+
+function allRows(dataSource: TimelineDataSource): readonly TimelineRow[] {
+  return dataSource.getRows({ start: 0, count: dataSource.getRowCount() });
 }
 
 function findClip(dataSource: TimelineDataSource, id: ClipId): TimelineClip | undefined {
@@ -793,7 +820,52 @@ export function Timeline({
     else session.redo();
   }, [session]);
 
-  const trackActionLabels = useMemo(() => ({ mute: t.trackMute, solo: t.trackSolo }), [t]);
+  const trackActionLabels = useMemo(() => ({
+    mute: t.trackMute,
+    solo: t.trackSolo,
+    addClip: t.addClip,
+    trackOptions: t.trackOptions,
+    rename: t.renameTrack,
+    deleteTrack: t.deleteTrack,
+  }), [t]);
+  const onAddTrack = useCallback(() => {
+    const rows = allRows(editDataSource);
+    const ids = new Set<string>(rows.map((row) => row.id));
+    const labelsInUse = new Set(rows.map((row) => row.label));
+    const id = nextLocalId("local-track", (candidate) => ids.has(candidate));
+    let index = 1;
+    while (labelsInUse.has(t.newTrackLabel(index))) index += 1;
+    session.dispatch({ type: "addTrack", track: { id, label: t.newTrackLabel(index) } });
+  }, [editDataSource, session, t]);
+  const onAddClip = useCallback((rowId: string) => {
+    const rows = allRows(editDataSource);
+    const ids = new Set<string>(editDataSource
+      .getItems({ rowIds: rows.map((row) => row.id), range: { start: -Number.MAX_VALUE, end: Number.MAX_VALUE } })
+      .map((item) => item.id));
+    const id = nextLocalId("local-clip", (candidate) => ids.has(candidate));
+    const range = newClipRange(playbackController.getSnapshot().time, editDataSource.getRange());
+    session.dispatch({ type: "addClip", clip: { id, rowId, label: t.newClipLabel, range } });
+  }, [editDataSource, playbackController, session, t]);
+  const onRenameRow = useCallback((rowId: string, label: string) => {
+    session.dispatch({ type: "renameTrack", trackId: rowId, label });
+  }, [session]);
+  // Rename from the "..." menu reuses the editor's inline rename (a
+  // double-click on the row label with onRenameRow set) instead of a second
+  // rename UI. It waits two frames: the menu closes and Base UI returns focus
+  // to its trigger first, which would otherwise blur (and end) the field.
+  const hostRef = useRef<HTMLElement>(null);
+  const onStartRename = useCallback((rowId: string) => {
+    const begin = () => {
+      const row = [...(hostRef.current?.querySelectorAll<HTMLElement>(".timeline-editor__row") ?? [])]
+        .find((element) => element.dataset.rowId === rowId);
+      row?.querySelector(".timeline-editor__row-label")
+        ?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
+    };
+    requestAnimationFrame(() => requestAnimationFrame(begin));
+  }, []);
+  const onDeleteTrack = useCallback((rowId: string) => {
+    session.dispatch({ type: "removeTrack", trackId: rowId });
+  }, [session]);
   const onToggleMute = useCallback((rowId: string) => {
     session.dispatch({ type: "setTrackMuted", trackId: rowId, muted: !session.trackState(rowId).muted });
   }, [session]);
@@ -810,9 +882,17 @@ export function Timeline({
         labels={trackActionLabels}
         onToggleMute={onToggleMute}
         onToggleSolo={onToggleSolo}
+        onAddClip={onAddClip}
+        onRename={onStartRename}
+        onDelete={onDeleteTrack}
       />
     ),
-  }), [onToggleMute, onToggleSolo, revision, session, trackActionLabels]);
+    tracksHeaderEnd: (
+      <Tooltip content={t.addTrack}>
+        <Button size="sm" iconOnly icon="plus" aria-label={t.addTrack} onClick={onAddTrack} />
+      </Tooltip>
+    ),
+  }), [onAddClip, onAddTrack, onDeleteTrack, onStartRename, onToggleMute, onToggleSolo, revision, session, t, trackActionLabels]);
 
   const onDiagnostic = useCallback((diagnostic: { level: "info" | "warning" | "error"; message: string; error?: unknown }) => {
     const level = diagnostic.level === "warning" ? "warn" : diagnostic.level;
@@ -831,6 +911,7 @@ export function Timeline({
 
   return (
     <section
+      ref={hostRef}
       className="timeline-host"
       aria-label={t.timelinePlayback}
       // Native playback takes play / pause / seek / setLooping only. The
@@ -857,6 +938,7 @@ export function Timeline({
         labels={labels}
         slots={slots}
         initialViewState={TIMELINE_INITIAL_VIEW}
+        onRenameRow={onRenameRow}
         // Track colour is a 2px strip, never a fill: clips are layer-3 with
         // the colour on their top edge, markers and cues ink-2 (see the
         // adapter stylesheet).

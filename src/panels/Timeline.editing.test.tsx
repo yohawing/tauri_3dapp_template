@@ -6,7 +6,7 @@ import { I18nProvider } from "../i18n";
 import { fixtureTimelineDataSource } from "../timeline/adapters/fixtureDataSource";
 import { TimelineTrackActions } from "../timeline/TimelineTrackActions";
 import { timelineId } from "../timeline/core/contracts";
-import { Timeline, timelineHistoryShortcut } from "./Timeline";
+import { newClipRange, Timeline, timelineHistoryShortcut } from "./Timeline";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -187,13 +187,116 @@ describe("Timeline mute / solo", () => {
       <TimelineTrackActions
         row={{ id: timelineId<"row">("ch"), label: "X", kind: "channel", depth: 2 }}
         state={{ muted: false, solo: false, audible: true }}
-        labels={{ mute: "Mute", solo: "Solo" }}
+        labels={{ mute: "Mute", solo: "Solo", addClip: "Add clip", trackOptions: "Track options", rename: "Rename", deleteTrack: "Delete track" }}
         onToggleMute={() => undefined}
         onToggleSolo={() => undefined}
       />,
     ));
     expect(host.innerHTML).toBe("");
     act(() => channelRoot.unmount());
+  });
+});
+
+const rowIdsInView = () =>
+  [...container.querySelectorAll<HTMLElement>(".timeline-editor__row")].map((element) => element.dataset.rowId);
+
+/** Let Base UI's effects, focus moves and the rename's two frames settle. */
+async function settle(): Promise<void> {
+  for (let i = 0; i < 3; i += 1) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+  for (let i = 0; i < 3; i += 1) {
+    await act(async () => {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    });
+  }
+}
+
+async function press(target: Element): Promise<void> {
+  await act(async () => {
+    for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+      target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }));
+    }
+  });
+  await settle();
+}
+
+function menuItem(label: string): HTMLElement {
+  return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    .find((element) => element.textContent?.trim() === label)!;
+}
+
+describe("Timeline add track / add clip / track menu", () => {
+  it("adds a numbered track at the end, undoably", () => {
+    const add = container.querySelector<HTMLButtonElement>('.timeline-editor__tree-heading button[aria-label="Add track"]')!;
+    click(add);
+    click(add);
+    const rows = [...container.querySelectorAll<HTMLElement>(".timeline-editor__row")];
+    expect(rows.slice(-2).map((row) => row.querySelector(".timeline-editor__row-label")?.textContent))
+      .toEqual(["Track 1", "Track 2"]);
+    // A new track has Mute / Solo / Add clip / options like any track row.
+    expect(rowButton("local-track-2", "Add clip")).not.toBeNull();
+    key(viewport(), { key: "z", ctrlKey: true });
+    expect(rowIdsInView()).not.toContain("local-track-2");
+    expect(rowIdsInView()).toContain("local-track-1");
+  });
+
+  it("adds a one-second clip at the playhead on that row, undoably", () => {
+    click(rowButton("row-key-light", "Add clip"));
+    const clip = clipElement("Clip")!;
+    expect(clip.dataset.rowId).toBe("row-key-light");
+    expect(Number(clip.dataset.start)).toBe(0);
+    expect(Number(clip.dataset.end)).toBe(1);
+    key(viewport(), { key: "z", ctrlKey: true });
+    expect(clipElement("Clip")).toBeNull();
+  });
+
+  it("only track rows get Add clip and the options menu", () => {
+    expect(rowButton("row-robot-group", "Add clip")).toBeNull();
+    expect(rowButton("row-robot-group", "Track options")).toBeNull();
+    expect(rowButton("row-spine", "Track options")).not.toBeNull();
+  });
+
+  it("deletes a track from the options menu, undoably", async () => {
+    await press(rowButton("row-key-light", "Track options"));
+    await press(menuItem("Delete track"));
+    expect(rowIdsInView()).not.toContain("row-key-light");
+    key(viewport(), { key: "z", ctrlKey: true });
+    expect(rowIdsInView()).toContain("row-key-light");
+  });
+
+  it("renames a track inline from the options menu, undoably", async () => {
+    await press(rowButton("row-key-light", "Track options"));
+    await press(menuItem("Rename"));
+    const input = rowElement("row-key-light").querySelector<HTMLInputElement>("input.timeline-editor__row-name-input")!;
+    expect(input).not.toBeNull();
+    act(() => {
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      setValue.call(input, "Fill Light");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    key(input, { key: "Enter" });
+    const label = () => rowElement("row-key-light").querySelector(".timeline-editor__row-label")?.textContent;
+    expect(label()).toBe("Fill Light");
+    key(viewport(), { key: "z", ctrlKey: true });
+    expect(label()).toBe("Key Light");
+  });
+
+  it("disables Rename on a locked track", async () => {
+    await press(rowButton("row-cube", "Track options"));
+    expect(menuItem("Rename").getAttribute("aria-disabled")).toBe("true");
+  });
+});
+
+describe("newClipRange", () => {
+  it("starts at the playhead and stays inside the range", () => {
+    expect(newClipRange(2, { start: 0, end: 10 })).toEqual({ start: 2, end: 3 });
+    expect(newClipRange(9.6, { start: 0, end: 10 })).toEqual({ start: 9, end: 10 });
+    expect(newClipRange(-1, { start: 0, end: 10 })).toEqual({ start: 0, end: 1 });
+    expect(newClipRange(0.2, { start: 0, end: 0.5 })).toEqual({ start: 0, end: 0.5 });
+    expect(newClipRange(Number.NaN, { start: 1, end: 10 })).toEqual({ start: 1, end: 2 });
   });
 });
 

@@ -103,6 +103,15 @@ const en = {
   /** Track row actions (TimelineTrackActions); the pressed state is aria-pressed. */
   trackMute: "Mute",
   trackSolo: "Solo",
+  addTrack: "Add track",
+  addClip: "Add clip",
+  trackOptions: "Track options",
+  renameTrack: "Rename",
+  deleteTrack: "Delete track",
+  /** Label of a track made with Add track. */
+  newTrackLabel: (index: number) => `Track ${index}`,
+  /** Label of a clip made with Add clip. */
+  newClipLabel: "Clip",
 };
 
 const ja = {
@@ -193,6 +202,13 @@ const ja = {
   resizeSidebar: (title: string) => `${title} のサイズを変更`,
   trackMute: "ミュート",
   trackSolo: "ソロ",
+  addTrack: "トラックを追加",
+  addClip: "クリップを追加",
+  trackOptions: "トラックのオプション",
+  renameTrack: "名前を変更",
+  deleteTrack: "トラックを削除",
+  newTrackLabel: (index: number) => `トラック ${index}`,
+  newClipLabel: "クリップ",
 } satisfies typeof en;
 
 export const timelineMessages = { en, ja };
