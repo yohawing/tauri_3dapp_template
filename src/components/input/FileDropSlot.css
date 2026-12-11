@@ -132,27 +132,21 @@
   white-space: nowrap;
 }
 
-/* Error: the mark and the message on one centred line that wraps as a
-   balanced block; the formats stay under it as in the empty zone. */
+/* Error: the mark rides inline at the head of the message, so it stays
+   next to the first word however the centred, balanced text wraps; the
+   formats stay under it as in the empty zone. */
 
 .file-drop-slot__error {
-  display: inline-flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: var(--space-2);
   max-width: 100%;
   color: var(--error);
+  line-height: var(--leading-multiline);
+  text-wrap: balance;
 }
 
 .file-drop-slot__error-icon {
-  flex: none;
-  align-self: center;
-}
-
-.file-drop-slot__error-text {
-  min-width: 0;
-  line-height: var(--leading-multiline);
-  text-wrap: balance;
+  display: inline-block;
+  margin-inline-end: var(--space-2);
+  vertical-align: -0.15em;
 }
 
 @media (prefers-reduced-motion: reduce) {
