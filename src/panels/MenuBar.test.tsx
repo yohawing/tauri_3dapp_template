@@ -199,4 +199,24 @@ describe("MenuBar", () => {
     await act(async () => canvas.click());
     expect(runs).toEqual(["renderer.canvas"]);
   });
+
+  it("omits the brand span and the View menu when the host turns them off", async () => {
+    const runs: string[] = [];
+    const viewless = makeActions(runs).filter((a) => !a.id.startsWith("view."));
+    await act(async () => root.render(
+      <MenuBar actions={viewless} backendLabel="Native wgpu" documentLabel="scene" isMac={false} showBrand={false} showViewMenu={false} />,
+    ));
+    expect(host.querySelector(".menu-bar__title")).toBeNull();
+    const triggers = [...host.querySelectorAll(".prim-menubar__trigger")].map((el) => el.textContent);
+    expect(triggers).toHaveLength(2);
+    expect(triggers).not.toContain("View");
+  });
+
+  it("draws the brand span and three menus by default", async () => {
+    await act(async () => root.render(
+      <MenuBar actions={makeActions([])} backendLabel="Native wgpu" documentLabel="scene" isMac={false} />,
+    ));
+    expect(host.querySelector(".menu-bar__title")?.textContent).toBe("Tauri3D");
+    expect(host.querySelectorAll(".prim-menubar__trigger")).toHaveLength(3);
+  });
 });

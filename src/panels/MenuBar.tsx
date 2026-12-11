@@ -28,6 +28,21 @@ interface MenuBarProps {
    */
   brand?: string;
   /**
+   * Whether to draw the brand `<span>` at all. Defaults to `true`. Passing
+   * `brand=""` only blanks the text: the span keeps its box and leaves a gap
+   * in the bar. Pass `false` for a host that wants the brand slot gone
+   * entirely (e.g. yw-retarget-web, which has no brand text of its own).
+   */
+  showBrand?: boolean;
+  /**
+   * Whether to draw the "View" menu (Inspector / Console / Settings / Layout
+   * reset). Defaults to `true`. Pass `false` for a host that doesn't expose
+   * those panels and actions (e.g. yw-retarget-web, which has its own
+   * panel-visibility model); `actions` then needs no `view.*` entries.
+   * Symmetric to `showRendererMenu`.
+   */
+  showViewMenu?: boolean;
+  /**
    * Whether to draw the "Renderer" menu, its always-visible Native/Canvas
    * toggle, and the `backendLabel` sr-only text. Defaults to `true`: this
    * template's own host has a real native wgpu backend alongside the
@@ -102,6 +117,8 @@ export function MenuBar({
   documentLabel,
   isMac,
   brand = "Tauri3D",
+  showBrand = true,
+  showViewMenu = true,
   showRendererMenu = true,
   windowControls,
 }: MenuBarProps) {
@@ -121,18 +138,18 @@ export function MenuBar({
     });
     const list: MenubarMenu<ShortcutSpec>[] = [
       { id: "file", label: t.file, items: items(FILE_ACTIONS) },
-      { id: "view", label: t.view, items: items(VIEW_ACTIONS) },
     ];
+    if (showViewMenu) list.push({ id: "view", label: t.view, items: items(VIEW_ACTIONS) });
     if (showRendererMenu) list.push({ id: "renderer", label: t.renderer, items: items(RENDERER_ACTIONS) });
     return list;
-  }, [actions, showRendererMenu, t]);
+  }, [actions, showViewMenu, showRendererMenu, t]);
 
   return (
     <header
       className={`menu-bar${windowControls ? " menu-bar--with-window-controls" : ""}`}
       data-tauri-drag-region
     >
-      <span className="menu-bar__title" data-tauri-drag-region>{brand}</span>
+      {showBrand && <span className="menu-bar__title" data-tauri-drag-region>{brand}</span>}
       <Menubar
         className="menu-bar__menus"
         ariaLabel={t.applicationMenu}
