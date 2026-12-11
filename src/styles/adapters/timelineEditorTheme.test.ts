@@ -44,13 +44,13 @@ const editorPalette = variables(editorCss, ".timeline-editor");
 const TEMPLATE_ONLY = new Set(["--timeline-selection-edge"]);
 
 /** Editor variables that are not colours (layout, fonts, runtime zoom). */
-const NON_COLOUR = /^--timeline-(?:font|mono|row-zoom|[\w-]*(?:height|width))$/;
+const NON_COLOUR = /^--timeline-(?:font|mono|row-zoom|row-indent|[\w-]*(?:height|width))$/;
 
 /** Colours the Canvas layer reads (react/canvasTheme.ts `tokens`). */
 const CANVAS_VARS = [
   "row-divider", "row-group", "row-even", "row-odd", "grid-major", "grid-frame", "grid-minor",
   "selection", "clip-border", "clip-text", "clip-loop-line", "cue-label", "key", "key-selected",
-  "key-border", "key-column", "waveform", "clip-text-dark",
+  "key-border", "key-column", "waveform", "clip-text-dark", "clip-bg", "marker",
 ].map((name) => `--timeline-${name}`);
 
 const CANVAS_COLOUR = /^(?:#[0-9a-f]{6}|rgba?\(\s*\d+,\s*\d+,\s*\d+(?:,\s*[\d.]+)?\s*\))$/i;

@@ -40,7 +40,7 @@ describe("timeline rows <-> scene nodes", () => {
   it("maps rows without a scene node, unknown rows and null to no node", () => {
     expect(sceneNodeForTimelineRow(index, rowIdByLabel("Events & Markers"))).toBeNull();
     expect(sceneNodeForTimelineRow(index, rowIdByLabel("Music"))).toBeNull();
-    expect(sceneNodeForTimelineRow(index, rowIdByLabel("ROBOT"))).toBeNull();
+    expect(sceneNodeForTimelineRow(index, rowIdByLabel("Robot"))).toBeNull();
     expect(sceneNodeForTimelineRow(index, "no-such-row")).toBeNull();
     expect(sceneNodeForTimelineRow(index, null)).toBeNull();
   });

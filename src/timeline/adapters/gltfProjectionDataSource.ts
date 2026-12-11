@@ -156,15 +156,12 @@ function lowerBound(values: Float32Array, target: number): number {
 const GROUP_COLOR = "var(--timeline-row-color)";
 
 /**
- * Clip fill for the Canvas layer, which needs a real colour rather than a
- * var() reference: the `layer-3` token resolved from the document, or no
- * fill outside a DOM (the clip outline and label still draw).
+ * Clips carry no track colour. The Timeline panel renders items neutral
+ * (`itemAppearance="neutral"`): the clip body is `--timeline-clip-bg`
+ * (layer-3) and `item.color` survives only as a 2px top strip, which the
+ * editor skips for a transparent colour.
  */
-function clipFillColor(): string {
-  if (typeof document === "undefined" || typeof getComputedStyle !== "function") return "transparent";
-  const value = getComputedStyle(document.documentElement).getPropertyValue("--layer-3").trim();
-  return value || "transparent";
-}
+const CLIP_COLOR = "transparent";
 
 export function createGltfTimelineDataSource(
   projection: GltfTimelineProjection,
@@ -174,7 +171,6 @@ export function createGltfTimelineDataSource(
   const rows: TimelineRow[] = [];
   const items: TimelineItem[] = [];
   const channelsByRow = new Map<RowId, ChannelRecord[]>();
-  const clipColor = clipFillColor();
   const playbackTargets = new Map<RowId, TimelinePlaybackTarget>();
   let duration = 0;
 
@@ -199,7 +195,7 @@ export function createGltfTimelineDataSource(
       rowId: clipRowId,
       label: `${clip.label} · ${clip.channels.length} channels`,
       range: { start: 0, end: clip.duration },
-      color: clipColor,
+      color: CLIP_COLOR,
     });
 
     const channelsByNode = new Map<number, GltfTimelineChannelProjection[]>();

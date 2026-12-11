@@ -250,11 +250,14 @@ function renderTimelineTooltip(content: string, child: ReactElement): ReactNode 
 }
 
 // Transport glyphs at the rail/transport size; play and pause are filled by
-// the icon set. The labels stay on the buttons as aria-labels.
+// the icon set. The labels stay on the buttons as aria-labels. Group
+// disclosure uses the 12px chevrons, as the outliner does.
 const TIMELINE_EDITOR_SLOTS = {
   playIcon: <Icon name="play" size={16} />,
   pauseIcon: <Icon name="pause" size={16} />,
   loopIcon: <Icon name="repeat" size={16} />,
+  expandedIcon: <Icon name="chevron-down" size={12} />,
+  collapsedIcon: <Icon name="chevron-right" size={12} />,
   tooltip: renderTimelineTooltip,
 };
 
@@ -740,6 +743,10 @@ export function Timeline({
         onPerformanceSummary={onPerformanceSummary}
         labels={labels}
         slots={TIMELINE_EDITOR_SLOTS}
+        // Track colour is a 2px strip, never a fill: clips are layer-3 with
+        // the colour on their top edge, markers and cues ink-2 (see the
+        // adapter stylesheet).
+        itemAppearance="neutral"
         // Host-owned selection: the editor draws `selectedItem` mint and
         // reports presses through `editing.onSelect` (see itemSelection).
         selectedItem={selectedItem}

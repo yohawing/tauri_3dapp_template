@@ -1,5 +1,5 @@
 /*
- * Adapter: @yohawing/timeline-editor (upstream main 95aadf8).
+ * Adapter: @yohawing/timeline-editor (upstream feat/neutral-item-appearance 94828c3).
  *
  * Adapter rule: this file maps design tokens onto the timeline editor and
  * nothing else. No raw colours (tokens only), and `.timeline-editor*`
@@ -50,6 +50,8 @@
   --timeline-ruler-height: var(--row-height);
   --timeline-toolbar-height: var(--toolbar-height);
   --timeline-tabs-height: var(--toolbar-height);
+  /* 12px per tree level. */
+  --timeline-row-indent: var(--space-5);
 
   /* Canvas: track rows are `panel`, group rows `raised`, lines `hairline`. */
   --timeline-row-even: var(--panel);
@@ -67,8 +69,13 @@
   --timeline-key-border: var(--ground);
   --timeline-key-column: var(--ink-2);
   --timeline-selection: var(--mint);
+  /* Clips are neutral (the Timeline panel passes itemAppearance="neutral"):
+     a layer-3 body with a hairline-strong rim and ink text. A clip's own
+     colour is only the 2px strip on its top edge. Markers, cues and event
+     cues are ink-2; a selected one is outlined in --timeline-selection. */
   --timeline-clip-bg: var(--layer-3);
   --timeline-clip-border: var(--hairline-strong);
+  --timeline-marker: var(--ink-2);
   --timeline-clip-text: var(--ink);
   --timeline-clip-text-dark: var(--ground);
   --timeline-clip-loop-line: var(--ink-3);
@@ -97,8 +104,8 @@
   --timeline-active-text: var(--ink);
   --timeline-active-border: transparent;
   --timeline-group-text: var(--ink-2);
-  /* Row swatch when a row carries no colour of its own. */
-  --timeline-track-color: var(--ink-3);
+  /* A row without a colour of its own draws no strip. */
+  --timeline-track-color: transparent;
 
   /* Loop band, view range bar and playback range: neutral, never tinted. */
   --timeline-loop-fill: var(--layer-2);
@@ -342,6 +349,22 @@
 .timeline-editor__row-label { font-size: inherit; }
 
 /* ---------- Rows ---------- */
+/* Track colour survives only as a 2px strip on a track row's left edge (the
+   editor sets the row's colour as --timeline-track-color on the row). Group
+   rows have none. The editor's 3px swatch element stays as a fixed gap before
+   the indent but paints nothing. The selected-row rule below comes later at
+   the same specificity, so its mint edge replaces the strip. */
+.timeline-editor .timeline-editor__row-color {
+  flex: 0 0 var(--space-4);
+  width: auto;
+  margin: 0;
+  background: none;
+}
+
+.timeline-editor__row:not(.timeline-editor__row--group) {
+  box-shadow: inset 2px 0 0 var(--timeline-track-color);
+}
+
 .timeline-editor__row--target:focus-visible,
 .timeline-editor__row--selectable:focus-visible {
   outline: none;
