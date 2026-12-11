@@ -203,12 +203,17 @@ describe("ErrorBlock", () => {
 
     vi.useFakeTimers();
     const copy = host.querySelector<HTMLButtonElement>(".disclosure__actions button")!;
-    expect(copy.textContent).toBe("Copy");
+    // Icon-only: no visible text, the name rides on aria-label.
+    expect(copy.textContent).toBe("");
+    expect(copy.classList).toContain("button--icon");
+    expect(copy.getAttribute("aria-label")).toBe("Copy");
+    expect(copy.querySelector('[data-icon="copy"]')).not.toBeNull();
     await act(async () => copy.click());
     expect(writeText).toHaveBeenCalledWith(RAW);
-    expect(copy.textContent).toBe("Copied");
+    expect(copy.getAttribute("aria-label")).toBe("Copied");
+    expect(copy.querySelector('[data-icon="check"]')).not.toBeNull();
     await act(async () => vi.advanceTimersByTime(COPIED_MS));
-    expect(copy.textContent).toBe("Copy");
+    expect(copy.getAttribute("aria-label")).toBe("Copy");
   });
 
   it("leaves Copy out when the clipboard is unavailable and keeps the label on a refused copy", async () => {
@@ -221,7 +226,7 @@ describe("ErrorBlock", () => {
     const copy = host.querySelector<HTMLButtonElement>(".disclosure__actions button")!;
     await act(async () => copy.click());
     expect(writeText).toHaveBeenCalledTimes(1);
-    expect(copy.textContent).toBe("Copy");
+    expect(copy.getAttribute("aria-label")).toBe("Copy");
   });
 
   it("renders actions", async () => {

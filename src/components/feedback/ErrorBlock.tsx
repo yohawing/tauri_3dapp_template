@@ -2,14 +2,15 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { Button } from "../controls/Button";
 import { Disclosure } from "../data/Disclosure";
 import { Icon } from "../icons";
+import { Tooltip } from "../primitives";
 import "./ErrorBlock.css";
 
 export interface ErrorBlockLabels {
   /** Summary of the collapsible raw-text block, e.g. "Details". */
   detail: string;
-  /** Copy button, e.g. "Copy". */
+  /** Accessible name and tooltip of the icon-only copy button, e.g. "Copy". */
   copy: string;
-  /** Copy button right after a successful copy, e.g. "Copied". */
+  /** Its name and tooltip right after a successful copy, e.g. "Copied". */
   copied: string;
 }
 
@@ -32,7 +33,7 @@ export type ErrorBlockProps = ErrorBlockDetailProps & {
   className?: string;
 };
 
-/** How long the Copy button reads "Copied". */
+/** How long the copy button shows the check and reads "Copied". */
 export const COPIED_MS = 1500;
 
 function canCopy(): boolean {
@@ -93,9 +94,15 @@ export function ErrorBlock({
           summary={labels.detail}
           defaultOpen={defaultDetailOpen}
           actions={canCopy() ? (
-            <Button size="sm" icon={copied ? "check" : "copy"} onClick={copy}>
-              {copied ? labels.copied : labels.copy}
-            </Button>
+            <Tooltip content={copied ? labels.copied : labels.copy}>
+              <Button
+                size="sm"
+                iconOnly
+                icon={copied ? "check" : "copy"}
+                aria-label={copied ? labels.copied : labels.copy}
+                onClick={copy}
+              />
+            </Tooltip>
           ) : undefined}
         >
           <pre className="error-block__pre" tabIndex={0}>{detail}</pre>
