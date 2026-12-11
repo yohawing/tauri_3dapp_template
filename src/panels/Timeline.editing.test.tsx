@@ -290,6 +290,41 @@ describe("Timeline add track / add clip / track menu", () => {
   });
 });
 
+describe("Timeline frame rate", () => {
+  const fpsSelect = () => container.querySelector<HTMLSelectElement>("select.timeline-editor__fps-select");
+
+  it("shows the rate read-only without a change handler", () => {
+    expect(fpsSelect()).toBeNull();
+    expect(container.querySelector(".timeline-editor__settings-panel")?.textContent).toContain("24 fps");
+  });
+
+  it("feeds the editor's settings popover from the setting and reports picks", () => {
+    const onFrameRateChange = vi.fn();
+    act(() => {
+      root.render(
+        <I18nProvider locale="en">
+          <Timeline
+            dataSource={fixtureTimelineDataSource}
+            variant="full"
+            frameRate={30}
+            onFrameRateChange={onFrameRateChange}
+          />
+        </I18nProvider>,
+      );
+    });
+    const select = fpsSelect()!;
+    expect(select.value).toBe("30");
+    expect([...select.options].map((option) => [option.value, option.textContent])).toEqual([
+      ["24", "24 fps"], ["25", "25 fps"], ["30", "30 fps"], ["48", "48 fps"], ["50", "50 fps"], ["60", "60 fps"],
+    ]);
+    act(() => {
+      select.value = "60";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(onFrameRateChange).toHaveBeenCalledWith(60);
+  });
+});
+
 describe("newClipRange", () => {
   it("starts at the playhead and stays inside the range", () => {
     expect(newClipRange(2, { start: 0, end: 10 })).toEqual({ start: 2, end: 3 });

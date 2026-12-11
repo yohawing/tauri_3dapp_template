@@ -19,6 +19,7 @@ const en = {
   categoryGeneral: "General",
   categoryViewport: "Viewport",
   categoryConsole: "Console",
+  categoryTimeline: "Timeline",
 
   // Sections
   sectionAppearance: "Appearance",
@@ -86,6 +87,10 @@ const en = {
   levelError: "Error",
   autoScroll: "Auto-scroll",
   autoScrollDescription: "Keeps the console scrolled to the newest entry.",
+
+  // Timeline
+  frameRate: "Frame rate",
+  frameRateDescription: "Grid, snapping and frame stepping unit. Does not change native playback speed.",
 };
 
 const ja = {
@@ -105,6 +110,7 @@ const ja = {
   categoryGeneral: "一般",
   categoryViewport: "ビューポート",
   categoryConsole: "コンソール",
+  categoryTimeline: "タイムライン",
 
   sectionAppearance: "外観",
   sectionDisplay: "表示",
@@ -165,6 +171,9 @@ const ja = {
   levelError: "エラー",
   autoScroll: "自動スクロール",
   autoScrollDescription: "コンソールを常に最新のエントリーまでスクロールします。",
+
+  frameRate: "フレームレート",
+  frameRateDescription: "グリッド・スナップ・コマ送りの単位。ネイティブ再生の速度は変わりません。",
 } satisfies typeof en;
 
 export const settingsMessages = { en, ja };

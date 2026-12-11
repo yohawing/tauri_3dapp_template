@@ -45,7 +45,7 @@ describe("settings persistence", () => {
     expect(first).not.toBe(DEFAULT_SETTINGS);
   });
 
-  it("restores a saved v6 payload", () => {
+  it("restores a saved v7 payload", () => {
     const storage = new MemoryStorage();
     const settings = {
       ui: { scale: 1.25 as const, language: "ja" as const },
@@ -75,6 +75,7 @@ describe("settings persistence", () => {
         },
       },
       console: { minimumLevel: "warn" as const, autoScroll: false },
+      timeline: { frameRate: 30 as const },
     };
 
     expect(saveSettings(settings, storage)).toBe(true);
@@ -83,6 +84,30 @@ describe("settings persistence", () => {
       settings,
     });
     expect(loadSettings(storage)).toEqual(settings);
+  });
+
+  it("reads a v6 payload with the default timeline frame rate", () => {
+    const storage = new MemoryStorage();
+    storage.setItem(
+      SETTINGS_STORAGE_KEY,
+      JSON.stringify({ version: 6, settings: { console: { minimumLevel: "warn", autoScroll: false } } }),
+    );
+    const loaded = loadSettings(storage);
+    expect(loaded.timeline).toEqual({ frameRate: 24 });
+    expect(loaded.console.minimumLevel).toBe("warn");
+  });
+
+  it("keeps listed timeline frame rates and replaces anything else with 24", () => {
+    const storage = new MemoryStorage();
+    const frameRate = (value: unknown) => {
+      storage.setItem(
+        SETTINGS_STORAGE_KEY,
+        JSON.stringify({ version: SETTINGS_VERSION, settings: { timeline: { frameRate: value } } }),
+      );
+      return loadSettings(storage).timeline.frameRate;
+    };
+    for (const rate of [24, 25, 30, 48, 50, 60]) expect(frameRate(rate)).toBe(rate);
+    for (const bad of [29.97, 0, -24, 120, "30", null]) expect(frameRate(bad)).toBe(24);
   });
 
   it("reads a v5 payload with the system language and drops unknown languages", () => {
@@ -128,6 +153,7 @@ describe("settings persistence", () => {
         minimumLevel: DEFAULT_SETTINGS.console.minimumLevel,
         autoScroll: DEFAULT_SETTINGS.console.autoScroll,
       },
+      timeline: DEFAULT_SETTINGS.timeline,
     });
   });
 

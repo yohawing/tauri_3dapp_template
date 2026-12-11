@@ -3,9 +3,9 @@ import type { LocaleSetting } from "../i18n";
 import { isBoundedUtf8String, isFiniteF32 } from "../wireValidation";
 
 export const SETTINGS_STORAGE_KEY = "tauri3d.settings";
-export const SETTINGS_VERSION = 6;
+export const SETTINGS_VERSION = 7;
 const MAX_SETTINGS_STORAGE_BYTES = 256 * 1024;
-const LEGACY_SETTINGS_VERSIONS = [1, 2, 3, 4, 5] as const;
+const LEGACY_SETTINGS_VERSIONS = [1, 2, 3, 4, 5, 6] as const;
 
 export const UI_SCALES = [0.8, 1, 1.25, 1.5] as const;
 export type UiScale = (typeof UI_SCALES)[number];
@@ -13,6 +13,17 @@ export type UiScale = (typeof UI_SCALES)[number];
 export const LANGUAGE_SETTINGS = ["system", "en", "ja"] as const satisfies readonly LocaleSetting[];
 
 export const CONSOLE_LEVELS = ["info", "warn", "error"] as const;
+
+/**
+ * Timeline frame rates: the grid, snapping and frame-stepping unit. Native
+ * playback speed does not depend on it.
+ */
+export const TIMELINE_FRAME_RATES = [24, 25, 30, 48, 50, 60] as const;
+export type TimelineFrameRate = (typeof TIMELINE_FRAME_RATES)[number];
+
+export function isTimelineFrameRate(value: unknown): value is TimelineFrameRate {
+  return typeof value === "number" && (TIMELINE_FRAME_RATES as readonly number[]).includes(value);
+}
 export type ConsoleLevel = (typeof CONSOLE_LEVELS)[number];
 
 export interface ViewportEnvironmentSettings {
@@ -82,6 +93,9 @@ export interface Settings {
     minimumLevel: ConsoleLevel;
     autoScroll: boolean;
   };
+  timeline: {
+    frameRate: TimelineFrameRate;
+  };
 }
 
 /**
@@ -123,6 +137,9 @@ export const DEFAULT_SETTINGS: Settings = {
     minimumLevel: "info",
     autoScroll: true,
   },
+  timeline: {
+    frameRate: 24,
+  },
 };
 
 export interface SettingsStorage {
@@ -139,6 +156,7 @@ function cloneDefaults(): Settings {
       lighting: { ...DEFAULT_SETTINGS.viewport.lighting },
     },
     console: { ...DEFAULT_SETTINGS.console },
+    timeline: { ...DEFAULT_SETTINGS.timeline },
   };
 }
 
@@ -190,6 +208,7 @@ export function normalizeSettings(value: unknown): Settings {
   const ui = isRecord(value.ui) ? value.ui : undefined;
   const viewport = isRecord(value.viewport) ? value.viewport : undefined;
   const consoleSettings = isRecord(value.console) ? value.console : undefined;
+  const timeline = isRecord(value.timeline) ? value.timeline : undefined;
 
   if (isUiScale(ui?.scale)) {
     defaults.ui.scale = ui.scale;
@@ -271,6 +290,9 @@ export function normalizeSettings(value: unknown): Settings {
   if (typeof consoleSettings?.autoScroll === "boolean") {
     defaults.console.autoScroll = consoleSettings.autoScroll;
   }
+  if (isTimelineFrameRate(timeline?.frameRate)) {
+    defaults.timeline.frameRate = timeline.frameRate;
+  }
 
   return defaults;
 }
@@ -289,7 +311,7 @@ function resolveStorage(storage: SettingsStorage | null | undefined): SettingsSt
 }
 
 /**
- * Load and validate the versioned frontend settings. Versions 1 through 5 remain
+ * Load and validate the versioned frontend settings. Versions 1 through 6 remain
  * accepted so later additions do not discard existing editor
  * preferences; fields absent from an older payload use their defaults.
  */

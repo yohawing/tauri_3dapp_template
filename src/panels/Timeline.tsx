@@ -26,6 +26,7 @@ import { BottomPanelTabs } from "../console/BottomPanelTabs";
 import { boundedDiagnosticText, safeDiagnosticText } from "../console/contracts";
 import { messagesFor, useT } from "../i18n";
 import { createSelfTestTimerBag } from "../selfTestTimers";
+import { isTimelineFrameRate, TIMELINE_FRAME_RATES, type TimelineFrameRate } from "../settings/model";
 import { runtimeTimelineDataSource } from "../timeline/adapters/gltfProjectionDataSource";
 import {
   type ClipId,
@@ -85,7 +86,7 @@ export {
   visibleTimelineTicks,
 } from "@yohawing/timeline-editor/core";
 
-const TIMELINE_FPS = 24;
+const TIMELINE_FPS: TimelineFrameRate = 24;
 /**
  * Initial track-list width: room for a label next to the row actions
  * (Mute, Solo, Add clip, "...": four 22px buttons). The user can still drag
@@ -360,7 +361,13 @@ function findClip(dataSource: TimelineDataSource, id: ClipId): TimelineClip | un
 export interface TimelineProps {
   dataSource?: TimelineDataSource;
   variant?: "compact" | "full";
-  frameRate?: number;
+  /** Grid, snapping and frame-stepping unit (Settings.timeline.frameRate). */
+  frameRate?: TimelineFrameRate;
+  /**
+   * Picks a frame rate from the editor's settings popover. Without it the
+   * popover shows the rate read-only.
+   */
+  onFrameRateChange?(frameRate: TimelineFrameRate): void;
   displayMode?: "frames" | "seconds";
 }
 
@@ -368,6 +375,7 @@ export function Timeline({
   dataSource = runtimeTimelineDataSource,
   variant = "compact",
   frameRate = TIMELINE_FPS,
+  onFrameRateChange,
   displayMode = "frames",
 }: TimelineProps) {
   // Edits are browser-local for now: the session lays them over the
@@ -846,6 +854,16 @@ export function Timeline({
     const range = newClipRange(playbackController.getSnapshot().time, editDataSource.getRange());
     session.dispatch({ type: "addClip", clip: { id, rowId, label: t.newClipLabel, range } });
   }, [editDataSource, playbackController, session, t]);
+  // The editor's popover lists the same rates as the settings dialog and
+  // writes back through the same setting, so the two always agree.
+  const frameRateOptions = useMemo(
+    () => TIMELINE_FRAME_RATES.map((rate) => ({ value: String(rate), label: t.framesPerSecond(rate) })),
+    [t],
+  );
+  const onEditorFrameRateChange = useCallback((value: string) => {
+    const rate = Number(value);
+    if (isTimelineFrameRate(rate)) onFrameRateChange?.(rate);
+  }, [onFrameRateChange]);
   const onRenameRow = useCallback((rowId: string, label: string) => {
     session.dispatch({ type: "renameTrack", trackId: rowId, label });
   }, [session]);
@@ -931,6 +949,9 @@ export function Timeline({
         dataSource={editDataSource}
         playbackController={playbackController}
         frameRate={frameRate}
+        frameRateOptions={onFrameRateChange ? frameRateOptions : undefined}
+        frameRateValue={String(frameRate)}
+        onFrameRateChange={onFrameRateChange ? onEditorFrameRateChange : undefined}
         displayMode={displayMode}
         variant={variant}
         onDiagnostic={onDiagnostic}

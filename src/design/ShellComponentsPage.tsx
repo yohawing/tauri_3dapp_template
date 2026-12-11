@@ -101,6 +101,7 @@ export function ShellComponentsPage() {
     ui: { ...DEFAULT_SETTINGS.ui },
     viewport: { ...DEFAULT_SETTINGS.viewport },
     console: { ...DEFAULT_SETTINGS.console },
+    timeline: { ...DEFAULT_SETTINGS.timeline },
   }));
   useLayoutEffect(() => {
     document.documentElement.style.fontSize = `${settings.ui.scale * 16}px`;

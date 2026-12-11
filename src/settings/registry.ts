@@ -14,6 +14,7 @@ import {
   CONSOLE_LEVELS,
   DEFAULT_SETTINGS,
   LANGUAGE_SETTINGS,
+  TIMELINE_FRAME_RATES,
   UI_SCALES,
   type Settings,
   type ViewportLightingSettings,
@@ -255,6 +256,25 @@ const CONSOLE_FORM = defineForm<Settings["console"], SettingsMessageKey>({
   ],
 });
 
+const TIMELINE_FORM = defineForm<Settings["timeline"], SettingsMessageKey>({
+  defaults: DEFAULT_SETTINGS.timeline,
+  sections: [
+    {
+      id: "frames",
+      fields: [
+        {
+          key: "frameRate",
+          kind: "select",
+          label: "frameRate",
+          description: "frameRateDescription",
+          keywords: ["fps", "grid", "snap", "グリッド", "スナップ", "コマ送り"],
+          options: TIMELINE_FRAME_RATES.map((rate) => ({ value: rate, label: { text: `${rate} fps` } })),
+        },
+      ],
+    },
+  ],
+});
+
 // ---------- lenses into Settings ----------
 
 const uiLens = {
@@ -278,6 +298,11 @@ const lightingLens = {
 const consoleLens = {
   get: (settings: Settings) => settings.console,
   set: (settings: Settings, log: Settings["console"]): Settings => ({ ...settings, console: log }),
+};
+
+const timelineLens = {
+  get: (settings: Settings) => settings.timeline,
+  set: (settings: Settings, timeline: Settings["timeline"]): Settings => ({ ...settings, timeline }),
 };
 
 // ---------- the registry ----------
@@ -306,6 +331,13 @@ export const SETTINGS_REGISTRY: readonly SettingsCategory[] = [
     icon: "terminal",
     groupKey: "groupEditor",
     sections: CONSOLE_FORM.sections.map((section) => lensSection(section, consoleLens, { idPrefix: "console." })),
+  },
+  {
+    id: "timeline",
+    titleKey: "categoryTimeline",
+    icon: "clapperboard",
+    groupKey: "groupEditor",
+    sections: TIMELINE_FORM.sections.map((section) => lensSection(section, timelineLens, { idPrefix: "timeline." })),
   },
 ];
 
