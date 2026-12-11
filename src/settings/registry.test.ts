@@ -48,7 +48,7 @@ describe("settings registry", () => {
   });
 
   it("lists the agreed categories and items", () => {
-    expect(SETTINGS_REGISTRY.map((category) => category.id)).toEqual(["general", "viewport", "console"]);
+    expect(SETTINGS_REGISTRY.map((category) => category.id)).toEqual(["general", "viewport", "console", "timeline"]);
     expect(allSettingsItems().map((item) => item.id)).toEqual([
       "ui.language",
       "ui.scale",
@@ -67,6 +67,7 @@ describe("settings registry", () => {
       "viewport.lighting.backgroundMode",
       "console.minimumLevel",
       "console.autoScroll",
+      "timeline.frameRate",
     ]);
   });
 
@@ -136,6 +137,7 @@ describe("settings registry", () => {
         lighting: { ...DEFAULT_SETTINGS.viewport.lighting, tonemap: "aces", ambientColor: "#ff0000" },
       },
       console: { ...DEFAULT_SETTINGS.console, autoScroll: false },
+      timeline: { frameRate: 30 },
     };
     expect(isCategoryAtDefaults(changed, viewport)).toBe(false);
     const restored = restoreCategoryDefaults(changed, viewport);
@@ -148,6 +150,7 @@ describe("settings registry", () => {
     expect(restored.viewport.lighting.ambientColor).toBe("#ff0000");
     expect(restored.ui.scale).toBe(1.5);
     expect(restored.console.autoScroll).toBe(false);
+    expect(restored.timeline.frameRate).toBe(30);
   });
 });
 

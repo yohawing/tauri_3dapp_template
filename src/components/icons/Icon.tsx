@@ -21,6 +21,7 @@ import {
   File,
   Folder,
   Globe,
+  Headphones,
   Image,
   Inbox,
   Info,
@@ -54,6 +55,7 @@ import {
   Trash,
   Undo2,
   Video,
+  VolumeX,
   X,
   type LucideProps,
 } from "lucide-react";
@@ -130,6 +132,9 @@ export const ICONS = {
   info: Info,
   "circle-check": CircleCheck,
   inbox: Inbox,
+  // Timeline track rows: mute and solo.
+  "volume-x": VolumeX,
+  headphones: Headphones,
 } satisfies Record<string, IconComponent>;
 
 export type IconName = keyof typeof ICONS;

@@ -95,7 +95,7 @@ describe("SettingsModal view", () => {
   it("renders the localized sidebar, breadcrumb and grouped rows", async () => {
     await renderModal("ja");
     expect(dialog().textContent).toContain("設定");
-    expect(tabs().map((tab) => tab.textContent)).toEqual(["一般", "ビューポート", "コンソール"]);
+    expect(tabs().map((tab) => tab.textContent)).toEqual(["一般", "ビューポート", "コンソール", "タイムライン"]);
     expect(dialog().textContent).toContain("アプリケーション");
     expect(document.querySelector(".settings-modal__crumbs")?.textContent).toBe("設定 / 一般");
     expect(dialog().textContent).toContain("外観");
@@ -128,8 +128,9 @@ describe("SettingsModal view", () => {
     expect(document.activeElement).toBe(tabs()[1]);
     expect(rowIds()).toContain("viewport.debugOverlay");
     await keyDown(tabs()[1], "End");
-    expect(tabs()[2].getAttribute("aria-selected")).toBe("true");
-    await keyDown(tabs()[2], "ArrowDown");
+    expect(tabs()[3].getAttribute("aria-selected")).toBe("true");
+    expect(rowIds()).toEqual(["timeline.frameRate"]);
+    await keyDown(tabs()[3], "ArrowDown");
     expect(tabs()[0].getAttribute("aria-selected")).toBe("true");
   });
 

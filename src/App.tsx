@@ -40,6 +40,7 @@ import {
   normalizeViewportEnvironmentSettings,
   saveSettings,
   type Settings,
+  type TimelineFrameRate,
   type UiScale,
   type ViewportEnvironmentSettings,
   type ViewportLightingSettings,
@@ -224,6 +225,17 @@ export function disposeRendererStatusListener(
 // components whenever this prop's identity changes.
 const ConsoleStoreContext = createContext<ConsoleStore | null>(null);
 
+interface TimelineSettingsContextValue {
+  frameRate: TimelineFrameRate;
+  onFrameRateChange(frameRate: TimelineFrameRate): void;
+}
+
+// Settings.timeline for the bottom panel. A context rather than dockview
+// params: the timeline panel's params are rewritten wholesale from three
+// places (onReady, the console toggle, Reset layout), and the setting would
+// have to be threaded through each of them.
+const TimelineSettingsContext = createContext<TimelineSettingsContextValue | null>(null);
+
 function LazyConsolePanel({ store }: { store: ConsoleStore }) {
   const [generation, setGeneration] = useState(0);
   const [ConsoleDrawer, setConsoleDrawer] = useState(() => sharedLazyConsoleDrawer);
@@ -265,10 +277,16 @@ function LazyConsolePanel({ store }: { store: ConsoleStore }) {
 
 function BottomPanel(props: IDockviewPanelProps) {
   const consoleStore = useContext(ConsoleStoreContext);
+  const timelineSettings = useContext(TimelineSettingsContext);
   if (props.params.view === "console" && consoleStore) {
     return <LazyConsolePanel store={consoleStore} />;
   }
-  return <Timeline />;
+  return (
+    <Timeline
+      frameRate={timelineSettings?.frameRate}
+      onFrameRateChange={timelineSettings?.onFrameRateChange}
+    />
+  );
 }
 
 const DOCK_COMPONENTS: Record<string, React.FunctionComponent<IDockviewPanelProps>> = {
@@ -773,6 +791,12 @@ function App() {
     },
     [],
   );
+  const timelineSettings = useMemo<TimelineSettingsContextValue>(() => ({
+    frameRate: settings.timeline.frameRate,
+    onFrameRateChange: (frameRate) => {
+      setSettings((current) => ({ ...current, timeline: { ...current.timeline, frameRate } }));
+    },
+  }), [settings.timeline.frameRate]);
 
   // Called once by DockviewReact after it builds the DockviewApi. Wires
   // onDidAddGroup *before* building the layout so it also catches the initial
@@ -1354,6 +1378,7 @@ function App() {
         windowControls={isMac ? undefined : <WindowControls />}
       />
       <ConsoleStoreContext.Provider value={consoleStore}>
+      <TimelineSettingsContext.Provider value={timelineSettings}>
       <div className="dockview-shell">
         {/* dockTheme (dockview-theme-t3) maps every --dv-* variable to design
             tokens in styles/adapters/dockview.css: transparent group content
@@ -1379,6 +1404,7 @@ function App() {
           disableDnd
         />
       </div>
+      </TimelineSettingsContext.Provider>
       </ConsoleStoreContext.Provider>
       <SettingsModal
         open={settingsOpen}

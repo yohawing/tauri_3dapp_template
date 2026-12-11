@@ -1,5 +1,5 @@
 /*
- * Adapter: @yohawing/timeline-editor (upstream main 95aadf8).
+ * Adapter: @yohawing/timeline-editor (upstream feat/neutral-item-appearance 94828c3).
  *
  * Adapter rule: this file maps design tokens onto the timeline editor and
  * nothing else. No raw colours (tokens only), and `.timeline-editor*`
@@ -50,6 +50,8 @@
   --timeline-ruler-height: var(--row-height);
   --timeline-toolbar-height: var(--toolbar-height);
   --timeline-tabs-height: var(--toolbar-height);
+  /* 12px per tree level. */
+  --timeline-row-indent: var(--space-5);
 
   /* Canvas: track rows are `panel`, group rows `raised`, lines `hairline`. */
   --timeline-row-even: var(--panel);
@@ -67,15 +69,20 @@
   --timeline-key-border: var(--ground);
   --timeline-key-column: var(--ink-2);
   --timeline-selection: var(--mint);
+  /* Clips are neutral (the Timeline panel passes itemAppearance="neutral"):
+     a layer-3 body with a hairline-strong rim and ink text. A clip's own
+     colour is only the 2px strip on its top edge. Markers, cues and event
+     cues are ink-2; a selected one is outlined in --timeline-selection. */
   --timeline-clip-bg: var(--layer-3);
   --timeline-clip-border: var(--hairline-strong);
+  --timeline-marker: var(--ink-2);
   --timeline-clip-text: var(--ink);
   --timeline-clip-text-dark: var(--ground);
   --timeline-clip-loop-line: var(--ink-3);
   --timeline-clip-loop-shadow: var(--ground);
   --timeline-cue-label: var(--ink-2);
   --timeline-waveform: var(--ink-2);
-  --timeline-trim-hover: var(--layer-3);
+  --timeline-trim-hover: var(--ink-3);
   --timeline-drop-indicator: var(--ink);
   --timeline-drop-bg: var(--raised);
   --timeline-drop-text: var(--ink);
@@ -97,8 +104,8 @@
   --timeline-active-text: var(--ink);
   --timeline-active-border: transparent;
   --timeline-group-text: var(--ink-2);
-  /* Row swatch when a row carries no colour of its own. */
-  --timeline-track-color: var(--ink-3);
+  /* A row without a colour of its own draws no strip. */
+  --timeline-track-color: transparent;
 
   /* Loop band, view range bar and playback range: neutral, never tinted. */
   --timeline-loop-fill: var(--layer-2);
@@ -342,6 +349,22 @@
 .timeline-editor__row-label { font-size: inherit; }
 
 /* ---------- Rows ---------- */
+/* Track colour survives only as a 2px strip on a track row's left edge (the
+   editor sets the row's colour as --timeline-track-color on the row). Group
+   rows have none. The editor's 3px swatch element stays as a fixed gap before
+   the indent but paints nothing. The selected-row rule below comes later at
+   the same specificity, so its mint edge replaces the strip. */
+.timeline-editor .timeline-editor__row-color {
+  flex: 0 0 var(--space-4);
+  width: auto;
+  margin: 0;
+  background: none;
+}
+
+.timeline-editor__row:not(.timeline-editor__row--group) {
+  box-shadow: inset 2px 0 0 var(--timeline-track-color);
+}
+
 .timeline-editor__row--target:focus-visible,
 .timeline-editor__row--selectable:focus-visible {
   outline: none;
@@ -368,6 +391,24 @@
 .timeline-editor__track-divider:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
+}
+
+/* A muted or non-audible row (the edit session projects it muted: true and
+   the editor adds .is-muted) is dimmed: label and disclosure in ink-3. Its
+   clips are drawn disabled (0.4) by the editor. The row actions keep their
+   own colours so Mute / Solo stay readable. */
+.timeline-editor__row.is-muted .timeline-editor__row-label,
+.timeline-editor__row.is-muted .timeline-editor__row-disclosure {
+  color: var(--ink-3);
+}
+
+/* The editor's "M" badge (full variant) would also mark rows silenced only
+   by a solo elsewhere; the pressed Mute button is the state, so the badge is
+   hidden. It is the first state badge after the actions / binding; a
+   following "L" (locked) badge stays. */
+.timeline-editor__row.is-muted .timeline-editor__row-actions + .timeline-editor__row-state,
+.timeline-editor__row.is-muted .timeline-editor__row-binding + .timeline-editor__row-state {
+  display: none;
 }
 
 /* Renaming a track is typing: layer-3 face, one hairline-strong rim. */
@@ -412,4 +453,29 @@
 .timeline-editor__range-handle::after,
 .timeline-editor__playback-handle {
   border-radius: 0;
+}
+
+/* ---------- Clips ---------- */
+/* Clips are DOM-edited (drag to move, edge handles to trim; the Timeline
+   panel's canEditClip accepts every clip), so they are the editor's
+   absolutely positioned elements rather than Canvas paint. They copy the
+   neutral Canvas look: the layer-3 body and hairline-strong rim come from
+   --timeline-clip-bg / --timeline-clip-border, the 2px track-colour strip on
+   the top edge from the editor's neutral rule, a selected clip is outlined
+   in --timeline-selection (mint), a disabled one is drawn at 0.4, and the
+   6px trim handles hover in --timeline-trim-hover (an ink-3 band: layer-3
+   vanished on the layer-3 body; still neutral, mint stays for selection).
+   The label is the Canvas label: ink, medium weight, centred in the band,
+   no shadow. */
+.timeline-editor__editable-clip > span {
+  top: 50%;
+  left: var(--space-3);
+  transform: translateY(-50%);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  text-shadow: none;
+}
+
+.timeline-editor__editable-clip:focus-visible {
+  outline: 1px solid var(--focus-color);
 }

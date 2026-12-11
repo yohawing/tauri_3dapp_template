@@ -52,7 +52,7 @@ const bindings: TimelineBinding[] = [
 const rows: TimelineRow[] = [
   {
     id: timelineId<"row">("row-robot-group"),
-    label: "ROBOT",
+    label: "Robot",
     kind: "group",
     depth: 0,
     groupId: robotGroup,
@@ -121,7 +121,7 @@ const rows: TimelineRow[] = [
   },
   {
     id: timelineId<"row">("row-audio-group"),
-    label: "AUDIO",
+    label: "Audio",
     kind: "group",
     depth: 0,
     groupId: audioGroup,

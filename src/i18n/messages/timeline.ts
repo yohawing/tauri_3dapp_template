@@ -100,6 +100,23 @@ const en = {
   toggleSidebar: (title: string) => `Toggle ${title}`,
   closeSidebar: (title: string) => `Close ${title}`,
   resizeSidebar: (title: string) => `Resize ${title}`,
+  /** Track row actions (TimelineTrackActions); the pressed state is aria-pressed. */
+  trackMute: "Mute",
+  trackSolo: "Solo",
+  addTrack: "Add track",
+  addClip: "Add clip",
+  trackOptions: "Track options",
+  renameTrack: "Rename",
+  deleteTrack: "Delete track",
+  /** Accessible names of the row buttons; the tooltips keep the short words above. */
+  muteRow: (label: string) => `Mute ${label}`,
+  soloRow: (label: string) => `Solo ${label}`,
+  addClipToRow: (label: string) => `Add clip to ${label}`,
+  rowOptions: (label: string) => `Track options for ${label}`,
+  /** Label of a track made with Add track. */
+  newTrackLabel: (index: number) => `Track ${index}`,
+  /** Label of a clip made with Add clip. */
+  newClipLabel: "Clip",
 };
 
 const ja = {
@@ -188,6 +205,19 @@ const ja = {
   toggleSidebar: (title: string) => `${title} の表示を切り替え`,
   closeSidebar: (title: string) => `${title} を閉じる`,
   resizeSidebar: (title: string) => `${title} のサイズを変更`,
+  trackMute: "ミュート",
+  trackSolo: "ソロ",
+  addTrack: "トラックを追加",
+  addClip: "クリップを追加",
+  trackOptions: "トラックのオプション",
+  renameTrack: "名前を変更",
+  deleteTrack: "トラックを削除",
+  muteRow: (label: string) => `${label} をミュート`,
+  soloRow: (label: string) => `${label} をソロ`,
+  addClipToRow: (label: string) => `${label} にクリップを追加`,
+  rowOptions: (label: string) => `${label} のオプション`,
+  newTrackLabel: (index: number) => `トラック ${index}`,
+  newClipLabel: "クリップ",
 } satisfies typeof en;
 
 export const timelineMessages = { en, ja };
