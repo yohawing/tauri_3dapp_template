@@ -11,7 +11,12 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { TimelineEditor, type TimelineEditorLabels } from "@yohawing/timeline-editor";
+import {
+  TimelineEditor,
+  type TimelineEditing,
+  type TimelineEditorLabels,
+  type TimelineHostEditing,
+} from "@yohawing/timeline-editor";
 import { createLocalPlaybackController } from "@yohawing/timeline-editor/core";
 import "@yohawing/timeline-editor/styles.css";
 import { Icon } from "../components/icons";
@@ -22,10 +27,15 @@ import { messagesFor, useT } from "../i18n";
 import { createSelfTestTimerBag } from "../selfTestTimers";
 import { runtimeTimelineDataSource } from "../timeline/adapters/gltfProjectionDataSource";
 import {
+  type ClipId,
+  type TimeRange,
+  type TimelineClip,
   type TimelineDataSource,
   type TimelineItem,
+  type TimelineItemEdit,
   type TimelineKey,
 } from "../timeline/core/contracts";
+import { createLocalTimelineEditSession, type LocalTimelineEditSession } from "../timeline/editing/editSession";
 import {
   createTimelineSelectionGesture,
   selectedTimelineItem,
@@ -266,16 +276,50 @@ function isTimelineCanvasTarget(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(".timeline-editor__viewport") !== null;
 }
 
+/** Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z and Ctrl/Cmd+Y as timeline history steps. */
+export function timelineHistoryShortcut(
+  event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey">,
+): "undo" | "redo" | null {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) return null;
+  const key = event.key.toLowerCase();
+  if (key === "z") return event.shiftKey ? "redo" : "undo";
+  if (key === "y" && !event.shiftKey) return "redo";
+  return null;
+}
+
+function isTextEntryTarget(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && (
+    target.isContentEditable ||
+    target.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])") !== null
+  );
+}
+
 /**
- * Item selection without editing. The editor reports an item press only
- * through `editing.onSelect`, and with `editing` set it also previews a move
- * on drag and proposes the edit on release. Neither data source here can
- * apply an edit (the native glTF projection is read-only, the catalog fixture
- * is static), so the proposal is dropped and the host stops pointer moves of
- * an item press before they reach the editor: a press selects, nothing moves.
+ * A Canvas item edit (markers, cues, event cues: clips are DOM-edited, see
+ * `timelineEditing`) as session commands. Point items only move; a clip edit
+ * is mapped too in case a clip ever falls back to the Canvas path.
  */
-function ignoreTimelineItemEdit(): void {
-  // Read-only projections: no edit to apply.
+function commitCanvasItemEdit(session: LocalTimelineEditSession, edit: TimelineItemEdit): void {
+  const { item, next } = edit;
+  if (item.kind !== "clip" || next.kind !== "clip") {
+    if (item.kind !== "clip" && next.kind !== "clip") {
+      session.dispatch({ type: "moveItems", itemIds: [item.id], delta: next.time - item.time });
+    }
+    return;
+  }
+  if (edit.mode === "move") {
+    session.dispatch({ type: "moveItems", itemIds: [item.id], delta: next.range.start - item.range.start });
+  } else {
+    const edge = edit.mode === "resize-start" ? "start" : "end";
+    session.dispatch({ type: "trimClip", clipId: item.id, edge, time: next.range[edge] });
+  }
+}
+
+function findClip(dataSource: TimelineDataSource, id: ClipId): TimelineClip | undefined {
+  const rows = dataSource.getRows({ start: 0, count: dataSource.getRowCount() });
+  return dataSource
+    .getItems({ rowIds: rows.map((row) => row.id), range: { start: -Number.MAX_VALUE, end: Number.MAX_VALUE } })
+    .find((item): item is TimelineClip => item.kind === "clip" && item.id === id);
 }
 
 export interface TimelineProps {
@@ -291,10 +335,15 @@ export function Timeline({
   frameRate = TIMELINE_FPS,
   displayMode = "frames",
 }: TimelineProps) {
+  // Edits are browser-local for now: the session lays them over the
+  // read-only projection (native glTF or catalog fixture) and serves the
+  // result to the editor. They do not reach native 3D playback yet.
+  const session = useMemo(() => createLocalTimelineEditSession(dataSource), [dataSource]);
+  const editDataSource = session.dataSource;
   const revision = useSyncExternalStore(
-    dataSource.subscribe,
-    dataSource.getRevision,
-    dataSource.getRevision,
+    session.subscribe,
+    session.getRevision,
+    session.getRevision,
   );
   const t = useT("timeline");
   const labels = useMemo(() => timelineEditorLabels(t), [t]);
@@ -510,9 +559,9 @@ export function Timeline({
   }, [notifyPlaybackListeners, runtime]);
 
   const localDuration = useMemo(() => {
-    const range = dataSource.getRange();
+    const range = editDataSource.getRange();
     return Math.max(1, Number.isFinite(range.end) ? range.end : 1);
-  }, [dataSource, revision]);
+  }, [editDataSource, revision]);
   const controllerDuration = runtime ? null : localDuration;
   const playbackController = useMemo(() => {
     if (runtime) {
@@ -653,10 +702,42 @@ export function Timeline({
   const selectionGesture = useMemo(() => createTimelineSelectionGesture(dispatchSelection), []);
   // A different projection has different items; drop a selection into the old one.
   useEffect(() => dispatchSelection({ type: "clear" }), [dataSource]);
-  const itemSelection = useMemo(() => ({
+  // Both editing forms at once: clips are DOM-edited (move, trim, Delete,
+  // undo keys) through the TimelineEditing fields, while markers and cues
+  // stay on the Canvas and move through the generic onSelect / onCommit.
+  // The editor skips Canvas painting and hit-testing for any clip that
+  // canEditClip accepts, so the two paths never claim the same item.
+  const selectedRef = useRef(selection);
+  selectedRef.current = selection;
+  const timelineEditing = useMemo((): TimelineEditing & TimelineHostEditing => ({
+    selectedClipId: selectedItem?.kind === "clip" ? selectedItem.id as ClipId : null,
+    canEditClip: () => true,
+    canDropFiles: () => false,
+    onSelectClip: (id: ClipId | null) => {
+      if (id) selectionGesture.select({ id, kind: "clip" });
+      else dispatchSelection({ type: "clear" });
+    },
+    onMoveClip: (id: ClipId, _rowId: string, start: number) => {
+      const clip = findClip(editDataSource, id);
+      if (clip) session.dispatch({ type: "moveItems", itemIds: [id], delta: start - clip.range.start });
+    },
+    onResizeClip: (id: ClipId, range: TimeRange) => {
+      const clip = findClip(editDataSource, id);
+      if (!clip) return;
+      if (range.start !== clip.range.start) session.dispatch({ type: "trimClip", clipId: id, edge: "start", time: range.start });
+      if (range.end !== clip.range.end) session.dispatch({ type: "trimClip", clipId: id, edge: "end", time: range.end });
+    },
+    onDropFiles: () => undefined,
+    onDelete: () => {
+      const current = selectedRef.current;
+      if (!current || current.kind === "key") return;
+      if (session.dispatch({ type: "deleteItems", itemIds: [current.id] })) dispatchSelection({ type: "clear" });
+    },
+    onUndo: () => session.undo(),
+    onRedo: () => session.redo(),
     onSelect: (item: TimelineItem) => selectionGesture.select(timelineItemRef(item)),
-    onCommit: ignoreTimelineItemEdit,
-  }), [selectionGesture]);
+    onCommit: (edit: TimelineItemEdit) => commitCanvasItemEdit(session, edit),
+  }), [editDataSource, selectedItem?.id, selectedItem?.kind, selectionGesture, session]);
   // A key click (no seek) selects the key; Escape reports null and clears,
   // like the host's own Escape below. `additive` is ignored: single selection.
   const onSelectKey = useCallback((key: TimelineKey | null) => {
@@ -668,7 +749,7 @@ export function Timeline({
   // selection: the highlighted rows are derived from it, and a row press
   // selects the row's node there (Outliner, Inspector and Canvas follow).
   const sceneSelectedNodeId = useSceneProjection().selectedNodeId;
-  const sceneNodeIndex = useMemo(() => indexTimelineSceneNodes(dataSource), [dataSource, revision]);
+  const sceneNodeIndex = useMemo(() => indexTimelineSceneNodes(editDataSource), [editDataSource, revision]);
   const bindsSceneNodes = sceneNodeIndex.rowToNode.size > 0;
   const selectedRowIds = timelineRowIdsForNode(sceneNodeIndex, sceneSelectedNodeId);
   // The scene store is single-select and has no "clear", so `additive` is
@@ -686,17 +767,23 @@ export function Timeline({
     if (event.button !== 0) return;
     selectionGesture.pointerDownBubble(event.pointerId);
   }, [selectionGesture]);
-  const onSelectionPointerMoveCapture = useCallback((event: ReactPointerEvent<HTMLElement>) => {
-    if (selectionGesture.blocksMove(event.pointerId)) event.stopPropagation();
-  }, [selectionGesture]);
-  const onSelectionPointerEnd = useCallback((event: ReactPointerEvent<HTMLElement>) => {
-    selectionGesture.pointerEnd(event.pointerId);
-  }, [selectionGesture]);
   // The editor's convention: Esc cancels a drag and clears the selection.
   const onSelectionKeyDown = useCallback((event: ReactKeyboardEvent<HTMLElement>) => {
     if (event.key !== "Escape" || !isTimelineCanvasTarget(event.target)) return;
     dispatchSelection({ type: "clear" });
   }, []);
+  // Undo / redo anywhere inside the timeline (rows, toolbar, Canvas) is the
+  // timeline's. Taken in the capture phase so the editor's own handler does
+  // not step a second time, and stopped so App's window shortcut listener
+  // (scene-transform undo) never sees it. Text fields keep native undo.
+  const onHistoryKeyDownCapture = useCallback((event: ReactKeyboardEvent<HTMLElement>) => {
+    const step = timelineHistoryShortcut(event);
+    if (!step || isTextEntryTarget(event.target)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (step === "undo") session.undo();
+    else session.redo();
+  }, [session]);
 
   const onDiagnostic = useCallback((diagnostic: { level: "info" | "warning" | "error"; message: string; error?: unknown }) => {
     const level = diagnostic.level === "warning" ? "warn" : diagnostic.level;
@@ -723,18 +810,15 @@ export function Timeline({
       data-playback={runtime ? "native" : "preview"}
       onPointerDownCapture={onSelectionPointerDownCapture}
       onPointerDown={onSelectionPointerDown}
-      onPointerMoveCapture={onSelectionPointerMoveCapture}
-      onPointerUp={onSelectionPointerEnd}
-      onPointerCancel={onSelectionPointerEnd}
-      onLostPointerCapture={onSelectionPointerEnd}
       onKeyDown={onSelectionKeyDown}
+      onKeyDownCapture={onHistoryKeyDownCapture}
     >
       <span className="timeline-host__status" role="status" aria-live="polite" aria-atomic="true">
         {playbackStatus}
       </span>
       <BottomPanelTabs active="timeline" />
       <TimelineEditor
-        dataSource={dataSource}
+        dataSource={editDataSource}
         playbackController={playbackController}
         frameRate={frameRate}
         displayMode={displayMode}
@@ -748,9 +832,10 @@ export function Timeline({
         // adapter stylesheet).
         itemAppearance="neutral"
         // Host-owned selection: the editor draws `selectedItem` mint and
-        // reports presses through `editing.onSelect` (see itemSelection).
+        // reports presses through `editing.onSelect` / `onSelectClip`; edits
+        // go to the local session (see timelineEditing).
         selectedItem={selectedItem}
-        editing={itemSelection}
+        editing={timelineEditing}
         selectedKeyIds={selectedKeyIds}
         onSelectKey={onSelectKey}
         // Only a projection whose rows bind scene nodes hands the row

@@ -436,3 +436,26 @@
 .timeline-editor__playback-handle {
   border-radius: 0;
 }
+
+/* ---------- Clips ---------- */
+/* Clips are DOM-edited (drag to move, edge handles to trim; the Timeline
+   panel's canEditClip accepts every clip), so they are the editor's
+   absolutely positioned elements rather than Canvas paint. They copy the
+   neutral Canvas look: the layer-3 body and hairline-strong rim come from
+   --timeline-clip-bg / --timeline-clip-border, the 2px track-colour strip on
+   the top edge from the editor's neutral rule, a selected clip is outlined
+   in --timeline-selection (mint), a disabled one is drawn at 0.4, and the
+   trim handles hover in --timeline-trim-hover (layer-3). The label
+   is the Canvas label: ink, medium weight, centred in the band, no shadow. */
+.timeline-editor__editable-clip > span {
+  top: 50%;
+  left: var(--space-3);
+  transform: translateY(-50%);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  text-shadow: none;
+}
+
+.timeline-editor__editable-clip:focus-visible {
+  outline: 1px solid var(--focus-color);
+}

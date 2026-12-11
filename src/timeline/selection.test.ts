@@ -137,7 +137,6 @@ describe("timeline selection gesture", () => {
     gesture.pointerDownCapture(1, true);
     gesture.select(timelineItemRef(clip));
     gesture.pointerDownBubble(1);
-    gesture.pointerEnd(1);
 
     gesture.pointerDownCapture(2, true);
     gesture.pointerDownBubble(2);
@@ -149,7 +148,6 @@ describe("timeline selection gesture", () => {
     gesture.pointerDownCapture(1, true);
     gesture.select(timelineItemRef(clip));
     gesture.pointerDownBubble(1);
-    gesture.pointerEnd(1);
 
     gesture.pointerDownCapture(2, false);
     gesture.pointerDownBubble(2);
@@ -157,43 +155,22 @@ describe("timeline selection gesture", () => {
     expect(actions.filter((action) => action.type === "clear")).toHaveLength(0);
   });
 
-  it("blocks moves only while an item press is held", () => {
-    const { gesture } = recordingGesture();
-    gesture.pointerDownCapture(7, true);
-    gesture.select(timelineItemRef(clip));
-    gesture.pointerDownBubble(7);
-    expect(gesture.blocksMove(7)).toBe(true);
-    expect(gesture.blocksMove(8)).toBe(false);
-    gesture.pointerEnd(7);
-    expect(gesture.blocksMove(7)).toBe(false);
-  });
-
-  it("an empty press (a scrub) never blocks moves", () => {
-    const { gesture } = recordingGesture();
-    gesture.pointerDownCapture(3, true);
-    gesture.pointerDownBubble(3);
-    expect(gesture.blocksMove(3)).toBe(false);
-  });
-
   it("a select outside a tracked press (double-click inspector path) only selects", () => {
     const { gesture, state } = recordingGesture();
     gesture.select(timelineItemRef(marker));
     expect(state()).toEqual({ id: "marker-a", kind: "marker" });
-    expect(gesture.blocksMove(1)).toBe(false);
   });
 
-  it("a key press keeps the key: the bubble does not clear it, and nothing is held", () => {
+  it("a key press keeps the key: the bubble does not clear it", () => {
     const { gesture, state } = recordingGesture();
     gesture.pointerDownCapture(1, true);
     gesture.select(timelineItemRef(clip));
     gesture.pointerDownBubble(1);
-    gesture.pointerEnd(1);
 
     gesture.pointerDownCapture(2, true);
     gesture.select(timelineKeyRef(key));
     gesture.pointerDownBubble(2);
     expect(state()).toEqual({ id: "key-a", kind: "key" });
-    expect(gesture.blocksMove(2)).toBe(false);
   });
 
   it("an empty canvas press after a key clears it", () => {

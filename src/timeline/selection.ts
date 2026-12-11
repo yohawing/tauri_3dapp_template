@@ -77,24 +77,21 @@ export function selectedTimelineKeyIds(selection: TimelineSelection): readonly s
 }
 
 /**
- * Pointer bookkeeping for a select-only press, independent of the DOM.
+ * Pointer bookkeeping for a selecting press, independent of the DOM.
  *
  * The host wraps the editor and calls, in React event order:
  *   1. `pointerDownCapture` before the editor sees the press,
- *   2. `select` if the editor's hit test reported an item (`editing.onSelect`)
- *      or a key (`onSelectKey`),
+ *   2. `select` if the editor's hit test reported an item (`editing.onSelect`
+ *      / `onSelectClip`) or a key (`onSelectKey`),
  *   3. `pointerDownBubble` after the editor: a press that hit nothing clears.
- * While an item press is held, `blocksMove` is true so the host can stop the
- * move from reaching the editor (a key press is not held: the editor neither
- * drags nor scrubs from a key) (no drag preview: the data sources here are
- * read-only, see `TIMELINE_ITEM_SELECT_ONLY`). `pointerEnd` ends the press.
+ * Drags are the editor's: a held item press moves or trims the item, and the
+ * host applies the result through the edit session (see
+ * `timeline/editing/editSession.ts`).
  */
 export interface TimelineSelectionGesture {
   pointerDownCapture(pointerId: number, onCanvas: boolean): void;
   select(item: TimelineSelectionRef): void;
   pointerDownBubble(pointerId: number): void;
-  blocksMove(pointerId: number): boolean;
-  pointerEnd(pointerId: number): void;
 }
 
 export function createTimelineSelectionGesture(
@@ -102,7 +99,6 @@ export function createTimelineSelectionGesture(
 ): TimelineSelectionGesture {
   let pressPointer: number | null = null;
   let pressHitItem = false;
-  let heldItemPointer: number | null = null;
   return {
     pointerDownCapture(pointerId, onCanvas) {
       pressPointer = onCanvas ? pointerId : null;
@@ -110,20 +106,12 @@ export function createTimelineSelectionGesture(
     },
     select(item) {
       dispatch({ type: "select", item });
-      if (pressPointer === null) return;
-      pressHitItem = true;
-      if (!isKeyRef(item)) heldItemPointer = pressPointer;
+      if (pressPointer !== null) pressHitItem = true;
     },
     pointerDownBubble(pointerId) {
       if (pressPointer === pointerId && !pressHitItem) dispatch({ type: "clear" });
       pressPointer = null;
       pressHitItem = false;
-    },
-    blocksMove(pointerId) {
-      return heldItemPointer === pointerId;
-    },
-    pointerEnd(pointerId) {
-      if (heldItemPointer === pointerId) heldItemPointer = null;
     },
   };
 }
