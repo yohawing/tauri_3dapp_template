@@ -2,6 +2,8 @@ import {
   overlapsHalfOpen,
   type TimelineDataSource,
   type TimelineItem,
+  type TimelineKey,
+  type TimelineKeyColumn,
   type TimelineRow,
   type VisibleTimeQuery,
 } from "../core/contracts";
@@ -49,7 +51,18 @@ interface BaseIndex {
   itemsById: ReadonlyMap<string, TimelineItem>;
 }
 
+/** A key shift resolved to the rows it covers (the clip's row and its subtree). */
+interface KeyShiftRule {
+  rowIds: ReadonlySet<string>;
+  start: number;
+  end: number;
+  delta: number;
+}
+
 interface Projection {
+  keyShifts: readonly KeyShiftRule[];
+  /** Sum of |delta| over keyShifts: how far a key can have travelled. */
+  keyReach: number;
   rows: readonly TimelineRow[];
   rowIndex: ReadonlyMap<string, TimelineRow>;
   trackStates: ReadonlyMap<string, TimelineTrackState>;
@@ -141,7 +154,59 @@ function project(index: BaseIndex, state: TimelineEditState): Projection {
     if (!row) continue;
     items.push(disable(row.color ? { ...clip, color: row.color } : clip));
   }
-  return { rows, rowIndex, trackStates, items };
+  const allRows = [...index.rows, ...state.addedTracks];
+  const keyShifts = state.keyShifts.map((shift): KeyShiftRule => ({
+    rowIds: subtreeIds(allRows, shift.rowId),
+    start: shift.range.start,
+    end: shift.range.end,
+    delta: shift.delta,
+  }));
+  const keyReach = keyShifts.reduce((sum, rule) => sum + Math.abs(rule.delta), 0);
+  return { keyShifts, keyReach, rows, rowIndex, trackStates, items };
+}
+
+/** `rowId` and the rows under it in the depth-ordered list. */
+function subtreeIds(rows: readonly TimelineRow[], rowId: string): ReadonlySet<string> {
+  const ids = new Set<string>();
+  const at = rows.findIndex((row) => row.id === rowId);
+  if (at < 0) return ids;
+  ids.add(rowId);
+  for (let index = at + 1; index < rows.length && rows[index].depth > rows[at].depth; index += 1) {
+    ids.add(rows[index].id);
+  }
+  return ids;
+}
+
+function shiftKeyTime(rules: readonly KeyShiftRule[], rowId: string, time: number): number {
+  let shifted = time;
+  for (const rule of rules) {
+    if (rule.rowIds.has(rowId) && shifted >= rule.start && shifted < rule.end) shifted += rule.delta;
+  }
+  return shifted;
+}
+
+/**
+ * Keys (or key columns) after the clip moves: ask the base for the query
+ * widened by how far any key can have travelled, shift, and keep what lands
+ * in the query range.
+ */
+function shiftedKeys<T extends TimelineKey | TimelineKeyColumn>(
+  projection: Projection,
+  query: VisibleTimeQuery,
+  read: (query: VisibleTimeQuery) => readonly T[],
+): T[] {
+  if (projection.keyShifts.length === 0) return [...read(query)];
+  const wide = {
+    rowIds: query.rowIds,
+    range: { start: query.range.start - projection.keyReach, end: query.range.end + projection.keyReach },
+  };
+  const result: T[] = [];
+  for (const key of read(wide)) {
+    const time = shiftKeyTime(projection.keyShifts, key.rowId, key.time);
+    if (time < query.range.start || time >= query.range.end) continue;
+    result.push(time === key.time ? key : { ...key, time });
+  }
+  return result;
 }
 
 /**
@@ -250,12 +315,15 @@ export function createLocalTimelineEditSession(base: TimelineDataSource): LocalT
       const rowIds = new Set<string>(query.rowIds);
       return current().items.filter((item) => itemInQuery(item, query, rowIds));
     },
-    getKeys: (query) => base.getKeys(query),
+    getKeys: (query) => shiftedKeys(current(), query, (wide) => base.getKeys(wide)),
     ...(base.getPlaybackTarget
       ? { getPlaybackTarget: (rowId) => base.getPlaybackTarget?.(rowId) ?? null }
       : {}),
     ...(base.getKeyColumns
-      ? { getKeyColumns: (query, pixels) => base.getKeyColumns?.(query, pixels) ?? [] }
+      ? {
+        getKeyColumns: (query, pixels) =>
+          shiftedKeys(current(), query, (wide) => base.getKeyColumns?.(wide, pixels) ?? []),
+      }
       : {}),
   };
 

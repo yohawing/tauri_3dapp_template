@@ -3,6 +3,7 @@ import {
   timelineId,
   type TimelineDataSource,
   type TimelineItem,
+  type TimelineKey,
   type TimelineRow,
 } from "../core/contracts";
 import { createLocalTimelineEditSession, TIMELINE_EDIT_HISTORY_LIMIT } from "./editSession";
@@ -34,6 +35,14 @@ const marker = (id: string, rowId: string, time: number): TimelineItem => ({
   color: "#123456",
 });
 
+const key = (id: string, rowId: string, time: number): TimelineKey => ({
+  kind: "key",
+  id: timelineId<"key">(id),
+  rowId: timelineId<"row">(rowId),
+  channelId: timelineId<"channel">(`${rowId}-channel`),
+  time,
+});
+
 /** group (a, b), c, events: a small tree with clips on a, b, c and a marker. */
 function createBase() {
   let revision = 1;
@@ -50,6 +59,13 @@ function createBase() {
     clip("clip-c", "c", 2, 4),
     marker("marker", "events", 1.5),
   ];
+  // Keys on a inside (0.5, 1.5) and after (2.5) clip-a; one on c.
+  const keys: TimelineKey[] = [
+    key("ka-0", "a", 0.5),
+    key("ka-1", "a", 1.5),
+    key("ka-2", "a", 2.5),
+    key("kc-0", "c", 2.5),
+  ];
   const listeners = new Set<() => void>();
   const source: TimelineDataSource = {
     subscribe: (listener) => {
@@ -64,7 +80,8 @@ function createBase() {
     getRowCount: () => rows.length,
     getRows: ({ start, count }) => rows.slice(start, start + count),
     getItems: (query) => items.filter((item) => query.rowIds.includes(item.rowId)),
-    getKeys: () => [],
+    getKeys: (query) => keys.filter((entry) =>
+      query.rowIds.includes(entry.rowId) && entry.time >= query.range.start && entry.time < query.range.end),
   };
   return {
     source,
@@ -261,6 +278,76 @@ describe("local timeline edit session", () => {
     base.reload([row("a", "track", 0)], [clip("clip-a", "a", 0, 2)]);
     expect(session.canUndo()).toBe(false);
     expect(rowIds(session.dataSource)).toEqual(["a"]);
+  });
+});
+
+describe("keys follow clip moves", () => {
+  const keyTimes = (source: TimelineDataSource, range = { start: -100, end: 100 }) =>
+    Object.fromEntries(
+      source.getKeys({ rowIds: rowIds(source) as never, range }).map((entry) => [entry.id, entry.time]),
+    );
+
+  it("shifts keys inside the clip's pre-move range on its row, and undo brings them back", () => {
+    const session = createLocalTimelineEditSession(createBase().source);
+    session.dispatch({ type: "moveItems", itemIds: ["clip-a"], delta: 3 });
+    // 0.5 and 1.5 were inside [0, 2); 2.5 was not; row c is untouched.
+    expect(keyTimes(session.dataSource)).toEqual({ "ka-0": 3.5, "ka-1": 4.5, "ka-2": 2.5, "kc-0": 2.5 });
+    session.undo();
+    expect(keyTimes(session.dataSource)).toEqual({ "ka-0": 0.5, "ka-1": 1.5, "ka-2": 2.5, "kc-0": 2.5 });
+    session.redo();
+    expect(keyTimes(session.dataSource)["ka-1"]).toBe(4.5);
+  });
+
+  it("a second move carries the same keys from the clip's new range", () => {
+    const session = createLocalTimelineEditSession(createBase().source);
+    session.dispatch({ type: "moveItems", itemIds: ["clip-a"], delta: 3 });
+    session.dispatch({ type: "moveItems", itemIds: ["clip-a"], delta: -1 });
+    expect(keyTimes(session.dataSource)).toMatchObject({ "ka-0": 2.5, "ka-1": 3.5, "ka-2": 2.5 });
+  });
+
+  it("serves moved keys to range queries they moved into, and not the ones they left", () => {
+    const session = createLocalTimelineEditSession(createBase().source);
+    session.dispatch({ type: "moveItems", itemIds: ["clip-a"], delta: 3 });
+    expect(Object.keys(keyTimes(session.dataSource, { start: 3, end: 5 })).sort()).toEqual(["ka-0", "ka-1"]);
+    expect(keyTimes(session.dataSource, { start: 0, end: 2 })).toEqual({});
+  });
+
+  it("leaves keys alone on trims and on point-item moves", () => {
+    const session = createLocalTimelineEditSession(createBase().source);
+    session.dispatch({ type: "trimClip", clipId: "clip-a", edge: "start", time: 1 });
+    session.dispatch({ type: "moveItems", itemIds: ["marker"], delta: 1 });
+    expect(keyTimes(session.dataSource)).toEqual({ "ka-0": 0.5, "ka-1": 1.5, "ka-2": 2.5, "kc-0": 2.5 });
+    expect(session.getState().keyShifts).toEqual([]);
+  });
+
+  it("carries keys on the rows under the clip's row", () => {
+    const base = createBase();
+    base.reload(
+      [row("t", "track", 0), row("t-x", "channel", 1), row("u", "track", 0)],
+      [clip("clip-t", "t", 0, 2)],
+    );
+    const source: TimelineDataSource = {
+      ...base.source,
+      getKeys: (query) => [key("kt", "t", 1), key("ktx", "t-x", 1), key("ku", "u", 1)]
+        .filter((entry) => query.rowIds.includes(entry.rowId) && entry.time >= query.range.start && entry.time < query.range.end),
+    };
+    const session = createLocalTimelineEditSession(source);
+    session.dispatch({ type: "moveItems", itemIds: ["clip-t"], delta: 2 });
+    expect(keyTimes(session.dataSource)).toEqual({ kt: 3, ktx: 3, ku: 1 });
+  });
+
+  it("shifts key columns the same way", () => {
+    const base = createBase().source;
+    const source: TimelineDataSource = {
+      ...base,
+      getKeyColumns: (query) => base.getKeys(query).map((entry) => ({
+        rowId: entry.rowId, channelId: entry.channelId, time: entry.time, count: 1,
+      })),
+    };
+    const session = createLocalTimelineEditSession(source);
+    session.dispatch({ type: "moveItems", itemIds: ["clip-a"], delta: 3 });
+    const columns = session.dataSource.getKeyColumns!({ rowIds: rowIds(session.dataSource) as never, range: { start: 0, end: 10 } }, 100);
+    expect(columns.filter((column) => column.rowId === "a").map((column) => column.time).sort()).toEqual([2.5, 3.5, 4.5]);
   });
 });
 

@@ -15,6 +15,19 @@ export interface TimelineItemPatch {
   readonly time?: number;
 }
 
+/**
+ * Keys carried by a clip move: keys on `rowId` (and the rows under it) whose
+ * time lies in `range` (half-open, the clip's range before the move) shift
+ * by `delta`. Shifts apply in order, each to the times the earlier ones
+ * produced, so a second move of the same clip catches the keys the first
+ * one carried.
+ */
+export interface TimelineKeyShift {
+  readonly rowId: RowId;
+  readonly range: TimeRange;
+  readonly delta: number;
+}
+
 export interface TimelineTrackFlags {
   readonly muted?: boolean;
   readonly solo?: boolean;
@@ -34,6 +47,8 @@ export interface TimelineEditState {
   /** Base or added rows hidden by removeTrack (descendants follow their parent). */
   readonly removedRowIds: readonly string[];
   readonly rowLabels: Readonly<Record<string, string>>;
+  /** Key moves recorded by clip moves, oldest first. */
+  readonly keyShifts: readonly TimelineKeyShift[];
   /** Monitoring flags; the session keeps them out of undo history. */
   readonly trackFlags: Readonly<Record<string, TimelineTrackFlags>>;
 }
@@ -45,6 +60,7 @@ export const EMPTY_TIMELINE_EDIT_STATE: TimelineEditState = Object.freeze({
   addedClips: Object.freeze([]),
   removedRowIds: Object.freeze([]),
   rowLabels: Object.freeze({}),
+  keyShifts: Object.freeze([]),
   trackFlags: Object.freeze({}),
 }) as TimelineEditState;
 
@@ -98,6 +114,7 @@ export function applyTimelineCommand(
       if (!Number.isFinite(command.delta) || command.delta === 0) return state;
       let itemPatches = state.itemPatches;
       let addedClips = state.addedClips;
+      const keyShifts: TimelineKeyShift[] = [];
       for (const id of command.itemIds) {
         const addedIndex = addedClips.findIndex((clip) => clip.id === id);
         if (addedIndex >= 0) {
@@ -105,14 +122,21 @@ export function applyTimelineCommand(
           addedClips = addedClips.map((entry, index) => index === addedIndex
             ? { ...clip, range: { start: clip.range.start + command.delta, end: clip.range.end + command.delta } }
             : entry);
+          keyShifts.push({ rowId: clip.rowId, range: clip.range, delta: command.delta });
           continue;
         }
         const item = patchedBaseItem(state, base, id);
         if (!item) continue;
         itemPatches = { ...itemPatches, [id]: shiftItem(item, command.delta) };
+        if (item.kind === "clip") keyShifts.push({ rowId: item.rowId, range: item.range, delta: command.delta });
       }
       if (itemPatches === state.itemPatches && addedClips === state.addedClips) return state;
-      return { ...state, itemPatches, addedClips };
+      return {
+        ...state,
+        itemPatches,
+        addedClips,
+        keyShifts: keyShifts.length ? [...state.keyShifts, ...keyShifts] : state.keyShifts,
+      };
     }
     case "trimClip": {
       if (!Number.isFinite(command.time)) return state;
