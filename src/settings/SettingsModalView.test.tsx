@@ -40,6 +40,11 @@ async function settle() {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
   }
+  // Base UI moves focus on the next animation frame; wait for one so a
+  // loaded runner can't deliver it after the assertions run.
+  await act(async () => {
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  });
 }
 
 /** Renders the modal as a controlled component that keeps the latest settings. */
