@@ -14,6 +14,8 @@ export function FieldResetTextProvider({ children }: { children: ReactNode }) {
     defaultValue: t.defaultValue,
     on: t.on,
     off: t.off,
+    resetSection: t.resetSection,
+    sectionOptions: t.sectionOptions,
   };
   return <FieldResetTextContext.Provider value={text}>{children}</FieldResetTextContext.Provider>;
 }

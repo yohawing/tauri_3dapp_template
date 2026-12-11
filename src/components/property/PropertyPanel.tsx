@@ -1,8 +1,9 @@
 import { useContext, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { Button } from "../controls/Button";
 import { DisclosureChevron } from "../data/Disclosure";
 import { FieldRowContext, FieldSectionContext, useFieldResetText } from "../form/fieldRowContext";
 import { Icon } from "../icons";
-import { Tooltip } from "../primitives";
+import { ContextMenu, Menu, Tooltip, type MenuEntry } from "../primitives";
 import { useTruncated } from "./useTruncated";
 import "./PropertyPanel.css";
 
@@ -36,8 +37,14 @@ export function PropertyPanel({ children, className = "", "aria-label": ariaLabe
 export interface PropertySectionProps {
   /** Sentence case, supplied by the caller (already translated). Omit only for the single section of a surface. */
   title?: ReactNode;
-  /** Optional item count shown at the right of the header. */
-  count?: number;
+  /**
+   * The section's options (Unity's component menu: Reset, ...). Non-empty, it
+   * puts an icon-only "..." trigger at the right end of the header and opens
+   * the same items on a right-click of the header.
+   */
+  menu?: readonly MenuEntry[];
+  /** Accessible name of the "..." trigger. Defaults to "<title> options" when the title is a string. */
+  menuLabel?: string;
   defaultOpen?: boolean;
   /** Static heading instead of a disclosure button (popovers). */
   collapsible?: boolean;
@@ -48,12 +55,16 @@ export interface PropertySectionProps {
 }
 
 /**
- * Section, flush on `panel` (no card): a full-width header (chevron, title and
- * count when collapsible; a quiet heading when not), then rows.
+ * Section, flush on `panel` (no card): a full-width header row (a disclosure
+ * button with chevron and title when collapsible, a quiet heading when not,
+ * then the options trigger when there is a menu), then rows. The trigger is
+ * a sibling of the disclosure button, laid over its right end, so the whole
+ * row still toggles and Tab reaches the disclosure, then the trigger.
  */
 export function PropertySection({
   title,
-  count,
+  menu,
+  menuLabel,
   defaultOpen = true,
   collapsible = true,
   error,
@@ -63,30 +74,60 @@ export function PropertySection({
   const [open, setOpen] = useState(defaultOpen);
   const bodyId = useId();
   const headingId = useId();
+  const text = useFieldResetText();
   const hasTitle = title !== undefined && title !== null;
+  const hasMenu = menu !== undefined && menu.length > 0;
   const shown = open || !collapsible || !hasTitle;
   const classes = ["property-section", collapsible ? "" : "property-section--static", className].filter(Boolean).join(" ");
+  const triggerLabel = menuLabel ?? text.sectionOptions(typeof title === "string" ? title : "");
+  const headClasses = [
+    "property-section__head",
+    collapsible ? "" : "property-section__head--static",
+    hasMenu ? "property-section__head--menu" : "",
+  ].filter(Boolean).join(" ");
+  const head = collapsible ? (
+    <button
+      type="button"
+      className={headClasses}
+      aria-expanded={open}
+      aria-controls={bodyId}
+      onClick={() => setOpen((value) => !value)}
+    >
+      <DisclosureChevron open={open} className="property-section__chevron" />
+      <span className="property-section__title" id={headingId}>{title}</span>
+    </button>
+  ) : (
+    <div className={headClasses} role="heading" aria-level={3}>
+      <span className="property-section__title" id={headingId}>{title}</span>
+    </div>
+  );
+  const header = hasMenu ? (
+    <ContextMenu items={menu} ariaLabel={triggerLabel}>
+      <div className="property-section__header">
+        {head}
+        <Menu
+          items={menu}
+          align="end"
+          ariaLabel={triggerLabel}
+          trigger={
+            <Button
+              iconOnly
+              icon="ellipsis"
+              size="sm"
+              className="property-section__menu"
+              aria-label={triggerLabel}
+              data-section-menu=""
+            />
+          }
+        />
+      </div>
+    </ContextMenu>
+  ) : (
+    <div className="property-section__header">{head}</div>
+  );
   return (
     <section className={classes} data-collapsed={shown ? undefined : ""}>
-      {hasTitle && collapsible && (
-        <button
-          type="button"
-          className="property-section__head"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          onClick={() => setOpen((value) => !value)}
-        >
-          <DisclosureChevron open={open} className="property-section__chevron" />
-          <span className="property-section__title" id={headingId}>{title}</span>
-          {count !== undefined && <span className="property-section__count">{count}</span>}
-        </button>
-      )}
-      {hasTitle && !collapsible && (
-        <div className="property-section__head property-section__head--static" role="heading" aria-level={3}>
-          <span className="property-section__title" id={headingId}>{title}</span>
-          {count !== undefined && <span className="property-section__count">{count}</span>}
-        </div>
-      )}
+      {hasTitle && header}
       <div className="property-section__body" id={bodyId} hidden={!shown}>
         {error !== undefined && error !== null && (
           <p className="property-section__error" role="alert">{error}</p>

@@ -28,6 +28,10 @@ const en = {
   /** A toggle's value in the reset tooltip. */
   on: "On",
   off: "Off",
+  /** Section options menu item: restore every row of the section to its default. */
+  resetSection: "Reset",
+  /** Accessible name of a property section's "..." options trigger. */
+  sectionOptions: (title: string) => (title ? `${title} options` : "Options"),
 };
 
 const ja = {
@@ -57,6 +61,8 @@ const ja = {
   defaultValue: (value: string) => `デフォルト: ${value}`,
   on: "オン",
   off: "オフ",
+  resetSection: "リセット",
+  sectionOptions: (title: string) => (title ? `${title}のオプション` : "オプション"),
 } satisfies typeof en;
 
 export const shellMessages = { en, ja };

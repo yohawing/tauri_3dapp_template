@@ -31,9 +31,10 @@ export const FieldSectionContext = createContext<string | null>(null);
 
 /**
  * Strings of the reset-to-default arrow every field row carries (see
- * PropertyRow). Components never import i18n; the app provides the
- * translated set (shell/FieldResetTextProvider.tsx) and this English set is
- * the fallback for a row rendered outside it (tests, isolated stories).
+ * PropertyRow), and of a section's options menu (PropertySection).
+ * Components never import i18n; the app provides the translated set
+ * (shell/FieldResetTextProvider.tsx) and this English set is the fallback
+ * for a row rendered outside it (tests, isolated stories).
  */
 export interface FieldResetText {
   /** Accessible name of the arrow, e.g. "Reset Exposure to default". */
@@ -43,6 +44,10 @@ export interface FieldResetText {
   /** A toggle's value in the tooltip. */
   on: string;
   off: string;
+  /** Section options menu item that restores every row of the section, e.g. "Reset". */
+  resetSection: string;
+  /** Accessible name of a section's options trigger, e.g. "Transform options" ("Options" without a title). */
+  sectionOptions: (title: string) => string;
 }
 
 export const DEFAULT_FIELD_RESET_TEXT: FieldResetText = {
@@ -50,6 +55,8 @@ export const DEFAULT_FIELD_RESET_TEXT: FieldResetText = {
   defaultValue: (value) => `Default: ${value}`,
   on: "On",
   off: "Off",
+  resetSection: "Reset",
+  sectionOptions: (title) => (title ? `${title} options` : "Options"),
 };
 
 export const FieldResetTextContext = createContext<FieldResetText>(DEFAULT_FIELD_RESET_TEXT);

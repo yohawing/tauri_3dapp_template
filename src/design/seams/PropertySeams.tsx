@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { AxisField, ScrubField, type ScrubPreviewState } from "../../components/controls/ScrubField";
 import { Toggle } from "../../components/controls/Toggle";
-import { Select } from "../../components/primitives";
+import { Select, type MenuEntry } from "../../components/primitives";
 import {
   ColorField,
   ColorPicker,
@@ -187,6 +187,11 @@ interface SampleLabels {
   enabled: string;
   castShadows: string;
   id: string;
+  /** Section "..." menu: the Reset item, the trigger's name, and demo entries. */
+  reset: string;
+  transformOptions: string;
+  snapToGrid: string;
+  solo: string;
 }
 
 const EN: SampleLabels = {
@@ -204,6 +209,10 @@ const EN: SampleLabels = {
   enabled: "Enabled",
   castShadows: "Cast shadows",
   id: "Node id",
+  reset: "Reset",
+  transformOptions: "Transform options",
+  snapToGrid: "Snap to grid",
+  solo: "Solo",
 };
 
 const JA: SampleLabels = {
@@ -221,6 +230,10 @@ const JA: SampleLabels = {
   enabled: "有効",
   castShadows: "影を落とす",
   id: "ノード ID",
+  reset: "リセット",
+  transformOptions: "トランスフォームのオプション",
+  snapToGrid: "グリッドにスナップ",
+  solo: "ソロ",
 };
 
 /** Transform via the composition layer, Material and Light via the schema layer, all live. */
@@ -236,6 +249,25 @@ function SamplePanel({ labels }: { labels: SampleLabels }) {
   const [intensity, setIntensity] = useState(3);
   const [enabled, setEnabled] = useState(true);
   const [shadows, setShadows] = useState(false);
+  // Catalog-only checkbox entries: they flip a check and nothing else.
+  const [snap, setSnap] = useState(false);
+  const [solo, setSolo] = useState(false);
+
+  const positionDefault = position.every((part) => part === 0);
+  const scaleDefault = scale.every((part) => part === 1);
+  const transformMenu: MenuEntry[] = [
+    {
+      id: "reset",
+      label: labels.reset,
+      enabled: !positionDefault || !scaleDefault,
+      run: () => {
+        setPosition([0, 0, 0]);
+        setScale([1, 1, 1]);
+      },
+    },
+    { kind: "separator" },
+    { id: "snap", label: labels.snapToGrid, checked: snap, run: () => setSnap((value) => !value) },
+  ];
 
   const groups: PropertyGroup[] = [
     {
@@ -252,6 +284,7 @@ function SamplePanel({ labels }: { labels: SampleLabels }) {
       id: "light",
       title: labels.light,
       defaultOpen: false,
+      menu: [{ id: "solo", label: labels.solo, checked: solo, run: () => setSolo((value) => !value) }],
       fields: [
         { kind: "select", key: "type", label: labels.type, value: lightType, reset: { default: "directional" }, options: LIGHT_TYPES, onChange: setLightType },
         { kind: "color", key: "color", label: labels.color, value: lightColor, reset: { default: WARM }, onChange: setLightColor },
@@ -266,14 +299,14 @@ function SamplePanel({ labels }: { labels: SampleLabels }) {
   return (
     <div className="prop-seams__sample">
       <PropertyPanel aria-label={labels.transform}>
-        <PropertySection title={labels.transform} count={3}>
-          <PropertyRow label={labels.position} reset={{ isDefault: position.every((part) => part === 0), defaultText: "0.000m, 0.000m, 0.000m", onReset: () => setPosition([0, 0, 0]) }}>
+        <PropertySection title={labels.transform} menu={transformMenu} menuLabel={labels.transformOptions}>
+          <PropertyRow label={labels.position} reset={{ isDefault: positionDefault, defaultText: "0.000m, 0.000m, 0.000m", onReset: () => setPosition([0, 0, 0]) }}>
             <AxisField value={position} onChange={setPosition} unit="m" label={labels.position} />
           </PropertyRow>
           <PropertyRow label={labels.rotation} reset={{ none: "catalog specimen" }}>
             <EulerField value={rotation} onChange={setRotation} label={labels.rotation} />
           </PropertyRow>
-          <PropertyRow label={labels.scale} reset={{ isDefault: scale.every((part) => part === 1), defaultText: "1.000, 1.000, 1.000", onReset: () => setScale([1, 1, 1]) }}>
+          <PropertyRow label={labels.scale} reset={{ isDefault: scaleDefault, defaultText: "1.000, 1.000, 1.000", onReset: () => setScale([1, 1, 1]) }}>
             <AxisField value={scale} onChange={setScale} label={labels.scale} />
           </PropertyRow>
         </PropertySection>
@@ -297,7 +330,11 @@ function NarrowTransform({ labels }: { labels: SampleLabels }) {
   return (
     <div className="prop-seams__narrow">
       <PropertyPanel aria-label={labels.transform}>
-        <PropertySection title={labels.transform} count={3}>
+        <PropertySection
+          title={labels.transform}
+          menu={[{ id: "reset", label: labels.reset, run: noop }]}
+          menuLabel={labels.transformOptions}
+        >
           {/* The widest values are away from the default, so the reset arrows show at the narrowest width too. */}
           <PropertyRow label={labels.position} reset={NARROW_RESET}>
             <AxisField value={WORST_POSITION} onChange={noop} unit="m" decimals={3} label={labels.position} />

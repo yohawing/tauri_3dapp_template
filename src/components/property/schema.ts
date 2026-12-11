@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { MenuEntry } from "../primitives";
 
 /*
  * Data-only description of an inspector: groups of typed fields. Generalises
@@ -55,6 +56,11 @@ export interface PropertyGroup<F extends PropertyFieldBase = PropertyField> {
    * edits at once, so a refused value is never shown past the refusal.
    */
   rejectedSequence?: number;
+  /**
+   * The group's own options, appended after the panel's Reset (and a
+   * separator) in the section's "..." menu.
+   */
+  menu?: readonly MenuEntry[];
   fields: F[];
 }
 

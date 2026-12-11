@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { AxisField, ScrubField } from "../controls/ScrubField";
 import { Toggle } from "../controls/Toggle";
-import { Select } from "../primitives";
+import { Select, type MenuEntry } from "../primitives";
 import { useFieldResetText, type FieldResetText } from "../form/fieldRowContext";
 import { formatNumberDefault, formatOptionDefault, formatToggleDefault, formatVectorDefault } from "../form/formatDefault";
 import { ColorField } from "./ColorField";
@@ -175,6 +175,25 @@ function rowReset(field: AnyField, text: FieldResetText): FieldReset {
   };
 }
 
+/**
+ * A group's "..." menu: Reset first (every row still away from its default,
+ * each through its own `onReset`, the row arrow's path; disabled when no row
+ * of the group is), then the group's own entries after a separator.
+ */
+function groupMenu(resets: readonly FieldReset[], extra: readonly MenuEntry[] | undefined, text: FieldResetText): MenuEntry[] {
+  const dirty = resets.flatMap((reset) => ("isDefault" in reset && !reset.isDefault ? [reset] : []));
+  const items: MenuEntry[] = [
+    {
+      id: "reset",
+      label: text.resetSection,
+      enabled: dirty.length > 0,
+      run: () => dirty.forEach((reset) => reset.onReset()),
+    },
+  ];
+  if (extra && extra.length > 0) items.push({ kind: "separator" }, ...extra);
+  return items;
+}
+
 export interface SchemaPropertyPanelProps<X extends PropertyFieldBase = never> {
   groups: readonly PropertyGroup<PropertyField | X>[];
   /** Renderers for extra field kinds (required per kind in `X`) or overrides for built-ins. */
@@ -187,7 +206,8 @@ export interface SchemaPropertyPanelProps<X extends PropertyFieldBase = never> {
  * Renders `PropertyGroup[]` as sections of labelled rows. Every built-in field
  * runs through `useEditBuffer`, so scrubbing never jumps back to a stale poll.
  * Each row's reset arrow restores the field's `reset.default` through its
- * `onChange`, the same path as an edit.
+ * `onChange`, the same path as an edit; a titled group's "..." menu offers
+ * Reset for all its rows at once, then the group's own `menu` entries.
  * An unknown kind with no renderer renders nothing rather than throwing.
  */
 export function SchemaPropertyPanel<X extends PropertyFieldBase = never>({
@@ -202,11 +222,11 @@ export function SchemaPropertyPanel<X extends PropertyFieldBase = never>({
     PropertyFieldRenderer<PropertyFieldBase> | undefined
   >;
 
-  const renderField = (field: PropertyField | X): ReactNode => {
+  const renderField = (field: PropertyField | X, reset: FieldReset): ReactNode => {
     const Renderer = renderers[field.kind];
     if (!Renderer) return null;
     return (
-      <PropertyRow key={field.key} label={field.label} reset={rowReset(field as AnyField, resetText)}>
+      <PropertyRow key={field.key} label={field.label} reset={reset}>
         <Renderer field={field} />
       </PropertyRow>
     );
@@ -214,13 +234,25 @@ export function SchemaPropertyPanel<X extends PropertyFieldBase = never>({
 
   return (
     <PropertyPanel className={className} aria-label={ariaLabel}>
-      {groups.map((group) => (
-        <PropertySection key={group.id} title={group.title} defaultOpen={group.defaultOpen} error={group.error}>
-          <EditRejectionMarker.Provider value={group.rejectedSequence}>
-            {group.fields.map(renderField)}
-          </EditRejectionMarker.Provider>
-        </PropertySection>
-      ))}
+      {groups.map((group) => {
+        // Only rendered rows count towards the group's Reset.
+        const rendered = group.fields.filter((field) => renderers[field.kind] !== undefined);
+        const resets = rendered.map((field) => rowReset(field as AnyField, resetText));
+        return (
+          <PropertySection
+            key={group.id}
+            title={group.title}
+            menu={group.title ? groupMenu(resets, group.menu, resetText) : undefined}
+            menuLabel={resetText.sectionOptions(group.title)}
+            defaultOpen={group.defaultOpen}
+            error={group.error}
+          >
+            <EditRejectionMarker.Provider value={group.rejectedSequence}>
+              {rendered.map((field, index) => renderField(field, resets[index]))}
+            </EditRejectionMarker.Provider>
+          </PropertySection>
+        );
+      })}
     </PropertyPanel>
   );
 }

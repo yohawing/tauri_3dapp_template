@@ -1,6 +1,6 @@
 /* Property panel, design system v2: no cards. A section is a full-width
-   28px header row on `panel` (chevron, sentence-case title, count) with a
-   hairline between sections, then label/value rows padded by
+   28px header row on `panel` (chevron, sentence-case title, options "...")
+   with a hairline between sections, then label/value rows padded by
    --property-inset. Sections run edge to edge in their panel. The label
    column is fixed per panel so values line up across sections; its width
    is clamped to fit 位置 / 回転 / スケール / ラフネス and English labels
@@ -27,6 +27,13 @@
   border-top: 1px solid var(--hairline);
 }
 
+/* The header row: the disclosure button (or static heading) fills it; the
+   options trigger, its sibling, sits over the right end. The row's height is
+   the head's, so a trigger changes nothing about it. */
+.property-section__header {
+  position: relative;
+}
+
 .property-section__head {
   display: flex;
   align-items: center;
@@ -44,8 +51,14 @@
   cursor: pointer;
 }
 
-.property-section__head:hover {
+/* The hover band covers the whole row, the trigger included. */
+.property-section__header:hover > .property-section__head {
   background: var(--layer-1);
+}
+
+/* Room for the trigger, so a long title ellipsizes before it. */
+.property-section__head--menu {
+  padding-right: calc(var(--property-inset) + var(--control-height-sm) + var(--space-2));
 }
 
 /* A static heading (popovers): no disclosure, a quiet caption-size title. */
@@ -56,7 +69,7 @@
   cursor: default;
 }
 
-.property-section__head--static:hover {
+.property-section__header:hover > .property-section__head--static {
   background: transparent;
 }
 
@@ -76,11 +89,19 @@
   white-space: nowrap;
 }
 
-.property-section__count {
-  margin-left: auto;
+/* Options trigger: a ghost icon-only button, ink-3 at rest and ink on
+   hover or while its menu is open. Its glyph lines up with the inset. */
+.property-section__menu {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--property-inset) - var(--space-2));
   color: var(--ink-3);
-  font: var(--font-size-caption) var(--font-mono);
-  font-variant-numeric: tabular-nums;
+  transform: translateY(-50%);
+}
+
+.property-section__menu[data-popup-open] {
+  color: var(--ink);
+  background: var(--layer-2);
 }
 
 .property-section__body {

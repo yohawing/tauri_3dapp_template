@@ -30,6 +30,10 @@ beforeAll(() => {
     unobserve() {}
     disconnect() {}
   } as unknown as typeof ResizeObserver;
+  // jsdom has no PointerEvent; Base UI menus open on pointer events.
+  if (!("PointerEvent" in globalThis)) {
+    (globalThis as { PointerEvent?: unknown }).PointerEvent = class extends MouseEvent {};
+  }
 });
 
 let container: HTMLDivElement;
@@ -79,6 +83,27 @@ function sampleGroups(onPosition = vi.fn()): PropertyGroup[] {
       ],
     },
   ];
+}
+
+async function clickMenuTrigger(target: Element) {
+  await act(async () => {
+    target.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }));
+    target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+    target.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, cancelable: true, button: 0 }));
+    target.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true, button: 0 }));
+    target.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+  });
+  for (let i = 0; i < 3; i += 1) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+}
+
+function menuItem(label: string): HTMLElement {
+  const found = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === label);
+  if (!found) throw new Error(`no menu item "${label}"`);
+  return found;
 }
 
 describe("SchemaPropertyPanel", () => {
@@ -227,6 +252,46 @@ describe("SchemaPropertyPanel", () => {
     await render(<SchemaPropertyPanel groups={roughnessGroups(onRoughness, 4)} />);
     expect(slider.textContent).toBe("0.40");
     expect(slider.getAttribute("aria-valuenow")).toBe("0.4");
+  });
+
+  it("offers Reset in each titled group's menu, restoring the dirty rows through onChange", async () => {
+    const onPosition = vi.fn();
+    const groups = sampleGroups(onPosition);
+    await render(<SchemaPropertyPanel groups={groups} />);
+    const [transform] = [...container.querySelectorAll<HTMLElement>(".property-section")];
+    const trigger = transform.querySelector<HTMLButtonElement>("[data-section-menu]")!;
+    expect(trigger.getAttribute("aria-label")).toBe("Transform options");
+    expect(container.querySelector(".property-section__count")).toBeNull();
+
+    await clickMenuTrigger(trigger);
+    const reset = menuItem("Reset");
+    expect(reset.getAttribute("aria-disabled")).not.toBe("true");
+    await clickMenuTrigger(reset);
+    // Position is away from its default; rotation is at it; scale is read-only.
+    expect(onPosition).toHaveBeenCalledWith([0, 0, 0]);
+    expect(groups[0].fields[1].kind === "euler" && groups[0].fields[1].onChange).not.toHaveBeenCalled();
+  });
+
+  it("disables Reset when every row of the group is at its default or has none, and appends the group's own entries", async () => {
+    const extra = vi.fn();
+    const groups: PropertyGroup[] = [
+      {
+        id: "light",
+        title: "Light",
+        menu: [{ id: "solo", label: "Solo", run: extra }],
+        fields: [
+          { kind: "boolean", key: "on", label: "On", value: true, reset: { default: true }, onChange: vi.fn() },
+          { kind: "number", key: "ior", label: "IOR", value: 2, reset: { none: "no default" }, onChange: vi.fn() },
+          { kind: "scalar", key: "k", label: "K", value: 0.2, reset: { default: 0 }, min: 0, max: 1 },
+        ],
+      },
+    ];
+    await render(<SchemaPropertyPanel groups={groups} />);
+    await clickMenuTrigger(container.querySelector("[data-section-menu]")!);
+    expect(menuItem("Reset").getAttribute("aria-disabled")).toBe("true");
+    expect(document.querySelector('[role="menu"] [role="separator"]')).not.toBeNull();
+    await clickMenuTrigger(menuItem("Solo"));
+    expect(extra).toHaveBeenCalledTimes(1);
   });
 
   it("keeps a held edit while the rejection marker stays put", async () => {
