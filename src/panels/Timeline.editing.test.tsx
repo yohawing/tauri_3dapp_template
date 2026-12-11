@@ -4,6 +4,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n";
 import { fixtureTimelineDataSource } from "../timeline/adapters/fixtureDataSource";
+import { TimelineTrackActions } from "../timeline/TimelineTrackActions";
+import { timelineId } from "../timeline/core/contracts";
 import { Timeline, timelineHistoryShortcut } from "./Timeline";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -130,6 +132,68 @@ describe("Timeline clip editing", () => {
       window.removeEventListener("keydown", sceneShortcut);
       input.remove();
     }
+  });
+});
+
+const rowElement = (id: string) =>
+  container.querySelector<HTMLElement>(`.timeline-editor__row[data-row-id="${id}"]`)!;
+const rowButton = (id: string, label: string) =>
+  rowElement(id).querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+const click = (element: HTMLElement) => act(() => element.click());
+
+describe("Timeline mute / solo", () => {
+  it("shows Mute and Solo on track and group rows, reflecting the projection's mute", () => {
+    expect(rowButton("row-robot-group", "Mute")).not.toBeNull();
+    expect(rowButton("row-robot-group", "Solo")).not.toBeNull();
+    expect(rowButton("row-spine", "Mute").getAttribute("aria-pressed")).toBe("false");
+    // The fixture's Head row is muted in the projection itself.
+    expect(rowButton("row-head", "Mute").getAttribute("aria-pressed")).toBe("true");
+    expect(rowElement("row-head").classList.contains("is-muted")).toBe(true);
+  });
+
+  it("toggles mute: pressed state, dimmed row, disabled clips, and back", () => {
+    click(rowButton("row-spine", "Mute"));
+    expect(rowButton("row-spine", "Mute").getAttribute("aria-pressed")).toBe("true");
+    expect(rowElement("row-spine").classList.contains("is-muted")).toBe(true);
+    expect(clipElement("Performance_A")!.classList.contains("is-disabled")).toBe(true);
+    click(rowButton("row-spine", "Mute"));
+    expect(rowButton("row-spine", "Mute").getAttribute("aria-pressed")).toBe("false");
+    expect(rowElement("row-spine").classList.contains("is-muted")).toBe(false);
+    expect(clipElement("Performance_A")!.classList.contains("is-disabled")).toBe(false);
+  });
+
+  it("solo isolates the soloed row", () => {
+    click(rowButton("row-cube", "Solo"));
+    expect(rowButton("row-cube", "Solo").getAttribute("aria-pressed")).toBe("true");
+    expect(rowElement("row-cube").classList.contains("is-muted")).toBe(false);
+    expect(clipElement("Spin")!.classList.contains("is-disabled")).toBe(false);
+    expect(rowElement("row-spine").classList.contains("is-muted")).toBe(true);
+    expect(clipElement("Walk In")!.classList.contains("is-disabled")).toBe(true);
+    // Mute / solo are not undo steps.
+    key(viewport(), { key: "z", ctrlKey: true });
+    expect(rowButton("row-cube", "Solo").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("a soloed group keeps its children audible", () => {
+    click(rowButton("row-robot-group", "Solo"));
+    expect(rowElement("row-spine").classList.contains("is-muted")).toBe(false);
+    expect(rowElement("row-cube").classList.contains("is-muted")).toBe(true);
+  });
+
+  it("renders nothing for channel rows", () => {
+    const host = document.createElement("div");
+    const channelRoot = createRoot(host);
+    act(() => channelRoot.render(
+      <TimelineTrackActions
+        row={{ id: timelineId<"row">("ch"), label: "X", kind: "channel", depth: 2 }}
+        state={{ muted: false, solo: false, audible: true }}
+        labels={{ mute: "Mute", solo: "Solo" }}
+        onToggleMute={() => undefined}
+        onToggleSolo={() => undefined}
+      />,
+    ));
+    expect(host.innerHTML).toBe("");
+    act(() => channelRoot.unmount());
   });
 });
 

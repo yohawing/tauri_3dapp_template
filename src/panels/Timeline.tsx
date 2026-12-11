@@ -34,8 +34,10 @@ import {
   type TimelineItem,
   type TimelineItemEdit,
   type TimelineKey,
+  type TimelineRow,
 } from "../timeline/core/contracts";
 import { createLocalTimelineEditSession, type LocalTimelineEditSession } from "../timeline/editing/editSession";
+import { TimelineTrackActions } from "../timeline/TimelineTrackActions";
 import {
   createTimelineSelectionGesture,
   selectedTimelineItem,
@@ -83,6 +85,12 @@ export {
 } from "@yohawing/timeline-editor/core";
 
 const TIMELINE_FPS = 24;
+/**
+ * Initial track-list width: room for a label next to the row actions
+ * (Mute, Solo: two 22px buttons). The user can still drag the divider.
+ */
+export const TIMELINE_TREE_WIDTH = 220;
+const TIMELINE_INITIAL_VIEW = { treeWidth: TIMELINE_TREE_WIDTH };
 const NATIVE_PLAYBACK_EVENT_INTERVAL_MS = 250;
 let timelineSelfTestHasRun = false;
 let timelinePlaybackSelfTestHasRun = false;
@@ -785,6 +793,27 @@ export function Timeline({
     else session.redo();
   }, [session]);
 
+  const trackActionLabels = useMemo(() => ({ mute: t.trackMute, solo: t.trackSolo }), [t]);
+  const onToggleMute = useCallback((rowId: string) => {
+    session.dispatch({ type: "setTrackMuted", trackId: rowId, muted: !session.trackState(rowId).muted });
+  }, [session]);
+  const onToggleSolo = useCallback((rowId: string) => {
+    session.dispatch({ type: "setTrackSolo", trackId: rowId, solo: !session.trackState(rowId).solo });
+  }, [session]);
+  // Rebuilt on every session revision so the rows show the current flags.
+  const slots = useMemo(() => ({
+    ...TIMELINE_EDITOR_SLOTS,
+    rowActions: (row: TimelineRow) => (
+      <TimelineTrackActions
+        row={row}
+        state={session.trackState(row.id)}
+        labels={trackActionLabels}
+        onToggleMute={onToggleMute}
+        onToggleSolo={onToggleSolo}
+      />
+    ),
+  }), [onToggleMute, onToggleSolo, revision, session, trackActionLabels]);
+
   const onDiagnostic = useCallback((diagnostic: { level: "info" | "warning" | "error"; message: string; error?: unknown }) => {
     const level = diagnostic.level === "warning" ? "warn" : diagnostic.level;
     const message = diagnostic.error
@@ -826,7 +855,8 @@ export function Timeline({
         onDiagnostic={onDiagnostic}
         onPerformanceSummary={onPerformanceSummary}
         labels={labels}
-        slots={TIMELINE_EDITOR_SLOTS}
+        slots={slots}
+        initialViewState={TIMELINE_INITIAL_VIEW}
         // Track colour is a 2px strip, never a fill: clips are layer-3 with
         // the colour on their top edge, markers and cues ink-2 (see the
         // adapter stylesheet).

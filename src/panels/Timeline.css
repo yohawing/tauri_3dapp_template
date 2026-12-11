@@ -19,3 +19,10 @@
 
 /* Editor styling (variables, tabs, transport, playhead) lives in
    src/styles/adapters/timeline-editor.css. */
+
+/* Row actions (Mute, Solo, ...): 22px ghost icon buttons, 2px apart. */
+.timeline-track-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}

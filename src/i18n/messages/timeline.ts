@@ -100,6 +100,9 @@ const en = {
   toggleSidebar: (title: string) => `Toggle ${title}`,
   closeSidebar: (title: string) => `Close ${title}`,
   resizeSidebar: (title: string) => `Resize ${title}`,
+  /** Track row actions (TimelineTrackActions); the pressed state is aria-pressed. */
+  trackMute: "Mute",
+  trackSolo: "Solo",
 };
 
 const ja = {
@@ -188,6 +191,8 @@ const ja = {
   toggleSidebar: (title: string) => `${title} の表示を切り替え`,
   closeSidebar: (title: string) => `${title} を閉じる`,
   resizeSidebar: (title: string) => `${title} のサイズを変更`,
+  trackMute: "ミュート",
+  trackSolo: "ソロ",
 } satisfies typeof en;
 
 export const timelineMessages = { en, ja };

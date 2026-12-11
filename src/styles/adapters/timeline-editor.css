@@ -393,6 +393,24 @@
   box-shadow: var(--focus-ring);
 }
 
+/* A muted or non-audible row (the edit session projects it muted: true and
+   the editor adds .is-muted) is dimmed: label and disclosure in ink-3. Its
+   clips are drawn disabled (0.4) by the editor. The row actions keep their
+   own colours so Mute / Solo stay readable. */
+.timeline-editor__row.is-muted .timeline-editor__row-label,
+.timeline-editor__row.is-muted .timeline-editor__row-disclosure {
+  color: var(--ink-3);
+}
+
+/* The editor's "M" badge (full variant) would also mark rows silenced only
+   by a solo elsewhere; the pressed Mute button is the state, so the badge is
+   hidden. It is the first state badge after the actions / binding; a
+   following "L" (locked) badge stays. */
+.timeline-editor__row.is-muted .timeline-editor__row-actions + .timeline-editor__row-state,
+.timeline-editor__row.is-muted .timeline-editor__row-binding + .timeline-editor__row-state {
+  display: none;
+}
+
 /* Renaming a track is typing: layer-3 face, one hairline-strong rim. */
 .timeline-editor__row-name-input {
   border: 0;
