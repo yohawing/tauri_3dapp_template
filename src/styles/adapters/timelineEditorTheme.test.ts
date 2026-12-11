@@ -113,6 +113,12 @@ describe("timeline-editor adapter", () => {
     );
   });
 
+  it("draws the trim-handle hover in a colour that shows on the clip body", () => {
+    // layer-3 on the layer-3 clip body was invisible; ink-3 is neutral and visible.
+    expect(mapped.get("--timeline-trim-hover")).not.toBe(mapped.get("--timeline-clip-bg"));
+    expect(mapped.get("--timeline-trim-hover")).toBe("var(--ink-3)");
+  });
+
   it("keeps none of the fork-era names or selectors", () => {
     const text = stripComments(adapter);
     for (const retired of [

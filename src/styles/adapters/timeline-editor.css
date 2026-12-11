@@ -82,7 +82,7 @@
   --timeline-clip-loop-shadow: var(--ground);
   --timeline-cue-label: var(--ink-2);
   --timeline-waveform: var(--ink-2);
-  --timeline-trim-hover: var(--layer-3);
+  --timeline-trim-hover: var(--ink-3);
   --timeline-drop-indicator: var(--ink);
   --timeline-drop-bg: var(--raised);
   --timeline-drop-text: var(--ink);
@@ -463,8 +463,10 @@
    --timeline-clip-bg / --timeline-clip-border, the 2px track-colour strip on
    the top edge from the editor's neutral rule, a selected clip is outlined
    in --timeline-selection (mint), a disabled one is drawn at 0.4, and the
-   trim handles hover in --timeline-trim-hover (layer-3). The label
-   is the Canvas label: ink, medium weight, centred in the band, no shadow. */
+   6px trim handles hover in --timeline-trim-hover (an ink-3 band: layer-3
+   vanished on the layer-3 body; still neutral, mint stays for selection).
+   The label is the Canvas label: ink, medium weight, centred in the band,
+   no shadow. */
 .timeline-editor__editable-clip > span {
   top: 50%;
   left: var(--space-3);
