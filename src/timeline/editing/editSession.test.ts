@@ -387,6 +387,21 @@ describe("track audibility", () => {
     expect(session.trackState("a").audible).toBe(true);
   });
 
+  it("a group holding a soloed row stays lit while its other children dim", () => {
+    const { source } = createBase();
+    const session = createLocalTimelineEditSession(source);
+    session.dispatch({ type: "setTrackSolo", trackId: "a", solo: true });
+    expect(session.trackState("group").audible).toBe(true);
+    expect(session.trackState("group").solo).toBe(false);
+    expect(rowsById(session.dataSource).get("group")?.muted ?? false).toBe(false);
+    expect(session.trackState("a").audible).toBe(true);
+    expect(session.trackState("b").audible).toBe(false);
+    expect(session.trackState("c").audible).toBe(false);
+    // A muted soloed row does not light its group.
+    session.dispatch({ type: "setTrackMuted", trackId: "a", muted: true });
+    expect(session.trackState("group").audible).toBe(false);
+  });
+
   it("a soloed group covers its children", () => {
     const { source } = createBase();
     const session = createLocalTimelineEditSession(source);

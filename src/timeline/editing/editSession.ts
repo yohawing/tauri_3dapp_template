@@ -98,8 +98,10 @@ function itemInQuery(item: TimelineItem, query: VisibleTimeQuery, rowIds: Readon
  * subtree, and mute / solo inherit down the subtree.
  *
  * Audibility: audible = !muted(self or ancestor) && (no solo anywhere ||
- * solo(self or ancestor)). Mute beats solo; a soloed group covers its
- * children. Non-audible rows come out `muted: true` and their items
+ * solo(self or ancestor) || an unmuted soloed descendant). Mute beats
+ * solo; a soloed group covers its children; a group holding a soloed row
+ * stays lit (it is the path to what is playing) while its other children
+ * dim. Non-audible rows come out `muted: true` and their items
  * `disabled: true`, which the editor dims.
  */
 function project(index: BaseIndex, state: TimelineEditState): Projection {
@@ -118,6 +120,16 @@ function project(index: BaseIndex, state: TimelineEditState): Projection {
   const ownMuted = (row: TimelineRow) => state.trackFlags[row.id]?.muted ?? row.muted ?? false;
   const ownSolo = (row: TimelineRow) => state.trackFlags[row.id]?.solo ?? false;
   const anySolo = visible.some(ownSolo);
+  // Rows above a soloed (and not itself muted) row.
+  const soloAncestors = new Set<string>();
+  if (anySolo) {
+    const path: TimelineRow[] = [];
+    for (const row of visible) {
+      while (path.length && path[path.length - 1].depth >= row.depth) path.pop();
+      if (ownSolo(row) && !ownMuted(row)) path.forEach((ancestor) => soloAncestors.add(ancestor.id));
+      path.push(row);
+    }
+  }
   const trackStates = new Map<string, TimelineTrackState>();
   const stack: { depth: number; muted: boolean; solo: boolean }[] = [];
   const rows = visible.map((row) => {
@@ -128,7 +140,7 @@ function project(index: BaseIndex, state: TimelineEditState): Projection {
     const chainMuted = muted || (parent?.muted ?? false);
     const chainSolo = solo || (parent?.solo ?? false);
     stack.push({ depth: row.depth, muted: chainMuted, solo: chainSolo });
-    const audible = !chainMuted && (!anySolo || chainSolo);
+    const audible = !chainMuted && (!anySolo || chainSolo || soloAncestors.has(row.id));
     trackStates.set(row.id, { muted, solo, audible });
     const label = state.rowLabels[row.id] ?? row.label;
     return label === row.label && (row.muted ?? false) === !audible
