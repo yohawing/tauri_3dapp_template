@@ -58,6 +58,38 @@ npm run verify
 
 `npm run verify` はFrontend test／build、Rust fmt、check、clippy、testを順に実行します。
 
+### デザインシステム適合監査（実行時）
+
+ソース文字列を見る`src/styles/styleGuard.test.ts`に加えて、描画済みのページがデザインシステムどおりに見えているかを測る監査があります。Playwright（Chromium）でシナリオごとにページを開き、`src/design/dsAudit.ts`をページへ注入して次を報告します。
+
+- token integrity: `tokens.css`の値と、ページで実際に効いている`:root`の値（`lang(ja)`込み）の差
+- palette: `:root`／`html`で宣言された色tokenのどれでもない色（同じrgbで別alphaのものは参考扱い）、mintの使用箇所
+- typography: `--font-sans`／`--font-mono`以外の書体、type scale外の文字サイズ、fontの読み込み状況
+- radius: 0、`--radius-xs`〜`lg`、pill、円以外の角丸
+- heights／form rows: 既存の`sizeAudit`と`formAudit`の結果
+- provenance: 操作部品ごとに、効いているCSS ruleがテンプレート由来か、アプリ由来か、vendor由来か
+
+結果は`artifacts/ds-audit/<app>/report.html`（スクリーンショット埋め込み）と`report.json`に出ます。違反があっても終了コードは0です（`--strict`で1）。
+
+テンプレート自身に対して（`npm run dev`を起動した状態で）:
+
+```powershell
+npm run audit:ds
+# 別ポートのdev serverなら
+npm run audit:ds -- --url http://localhost:1433
+```
+
+テンプレートを使うアプリに対しては、そのアプリ用のconfigを書き、アプリのVite dev serverを起動したうえで、Playwrightが入っているディレクトリをcwdにして実行します。アプリ側の変更は不要です（監査moduleはこのcheckoutの`src/design/`から配信されます）。
+
+```powershell
+cd <app>\apps\web
+node <template>\scripts\ds-audit.mjs --config <app>.ds-audit.config.json --out <dir>
+```
+
+configは`app`、`baseUrl`、`viewport`、`ignore`（`selector`と`reason`が必須）、`block`（監査中に止めるrequestのURL pattern。データ収集APIなど）、`dsSourcePattern`／`vendorSourcePattern`（ruleの出所判定、省略時は`tauri_3dapp_template*/src/`がテンプレート、`node_modules/`・`vendor/`・`dist/`がvendor）、`scenarios`（`name`、`path`、`lang`、`steps`、`root`）です。stepsは`click`、`press`、`fill`、`waitFor`、`wait`、`hover`、`setInputFiles`を順に実行します。要素単位の除外は`data-ds-exempt="<理由>"`です。provenanceはVite dev serverの`data-vite-dev-id`を使うため、production buildでは「unavailable」になります。
+
+`--sanity`を付けると、各チェックに既知の違反（palette外の色、15px、5pxの角丸、上書きしたtokenなど）を1つずつ注入し、どれかが検出されなければ終了コード1になります。計器が実際に失敗を検出できることの確認用です。
+
 外部BrainStem assetを使う実データgateは通常の自己完結testから分離しています。fixtureをtrackedせず、明示したpathだけを読み込みます。
 
 ```powershell
