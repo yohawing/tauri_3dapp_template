@@ -30,7 +30,9 @@ import { createSelfTestTimerBag } from "../selfTestTimers";
 import { isTimelineFrameRate, TIMELINE_FRAME_RATES, type TimelineFrameRate } from "../settings/model";
 import { runtimeTimelineDataSource } from "../timeline/adapters/gltfProjectionDataSource";
 import {
+  overlapsHalfOpen,
   type ClipId,
+  type RowId,
   type TimeRange,
   type TimelineClip,
   type TimelineDataSource,
@@ -39,7 +41,7 @@ import {
   type TimelineKey,
   type TimelineRow,
 } from "../timeline/core/contracts";
-import { createLocalTimelineEditSession, type LocalTimelineEditSession } from "../timeline/editing/editSession";
+import { timelineEditSessionFor, type LocalTimelineEditSession } from "../timeline/editing/editSession";
 import { TimelineTrackActions } from "../timeline/TimelineTrackActions";
 import {
   createTimelineSelectionGesture,
@@ -330,22 +332,29 @@ function commitCanvasItemEdit(session: LocalTimelineEditSession, edit: TimelineI
 }
 
 /**
- * Where Add clip puts a new clip: TIMELINE_NEW_CLIP_SECONDS from the
- * playhead, shifted left so it ends inside the range, and cut to the range
- * when the range is shorter than that.
+ * Where Add clip puts a new clip on a row whose clips cover `occupied`
+ * (clips on a row never overlap; touching is fine):
+ *
+ * 1. TIMELINE_NEW_CLIP_SECONDS from the playhead, shifted left so it ends
+ *    inside the range, and cut to the range when the range is shorter.
+ * 2. If that is taken, the earliest gap at or after that start that holds a
+ *    full-length clip before the range end.
+ * 3. Otherwise right after the row's last clip, even past the range end.
  */
-export function newClipRange(time: number, range: TimeRange): TimeRange {
+export function newClipRange(time: number, range: TimeRange, occupied: readonly TimeRange[] = []): TimeRange {
   const latestStart = Math.max(range.start, range.end - TIMELINE_NEW_CLIP_SECONDS);
   const start = Math.min(Math.max(Number.isFinite(time) ? time : range.start, range.start), latestStart);
-  return { start, end: Math.min(start + TIMELINE_NEW_CLIP_SECONDS, range.end) };
-}
-
-/** The first `prefix-N` id (N >= 1) the predicate accepts. */
-function nextLocalId(prefix: string, taken: (id: string) => boolean): string {
-  for (let index = 1; ; index += 1) {
-    const id = `${prefix}-${index}`;
-    if (!taken(id)) return id;
+  const isFree = (candidate: TimeRange) => !occupied.some((clip) => overlapsHalfOpen(candidate, clip));
+  const atPlayhead = { start, end: Math.min(start + TIMELINE_NEW_CLIP_SECONDS, range.end) };
+  if (isFree(atPlayhead)) return atPlayhead;
+  // A gap starts where a clip ends.
+  const gapStarts = occupied.map((clip) => clip.end).filter((end) => end >= start).sort((a, b) => a - b);
+  for (const gapStart of gapStarts) {
+    const candidate = { start: gapStart, end: gapStart + TIMELINE_NEW_CLIP_SECONDS };
+    if (candidate.end <= range.end && isFree(candidate)) return candidate;
   }
+  const lastEnd = Math.max(...occupied.map((clip) => clip.end));
+  return { start: lastEnd, end: lastEnd + TIMELINE_NEW_CLIP_SECONDS };
 }
 
 function allRows(dataSource: TimelineDataSource): readonly TimelineRow[] {
@@ -381,8 +390,10 @@ export function Timeline({
 }: TimelineProps) {
   // Edits are browser-local for now: the session lays them over the
   // read-only projection (native glTF or catalog fixture) and serves the
-  // result to the editor. They do not reach native 3D playback yet.
-  const session = useMemo(() => createLocalTimelineEditSession(dataSource), [dataSource]);
+  // result to the editor. They do not reach native 3D playback yet. The
+  // session lives per data source, not per mount: dockview unmounts the panel
+  // while its tab is hidden, and the edits and undo history must survive that.
+  const session = timelineEditSessionFor(dataSource);
   const editDataSource = session.dataSource;
   const revision = useSyncExternalStore(
     session.subscribe,
@@ -854,10 +865,8 @@ export function Timeline({
     if (viewport) viewport.scrollTop = viewport.scrollHeight;
   }, [revision]);
   const onAddTrack = useCallback(() => {
-    const rows = allRows(editDataSource);
-    const ids = new Set<string>(rows.map((row) => row.id));
-    const labelsInUse = new Set(rows.map((row) => row.label));
-    const id = nextLocalId("local-track", (candidate) => ids.has(candidate));
+    const labelsInUse = new Set(allRows(editDataSource).map((row) => row.label));
+    const id = session.nextLocalId("local-track");
     let index = 1;
     while (labelsInUse.has(t.newTrackLabel(index))) index += 1;
     if (session.dispatch({ type: "addTrack", track: { id, label: t.newTrackLabel(index) } })) {
@@ -865,12 +874,11 @@ export function Timeline({
     }
   }, [editDataSource, session, t]);
   const onAddClip = useCallback((rowId: string) => {
-    const rows = allRows(editDataSource);
-    const ids = new Set<string>(editDataSource
-      .getItems({ rowIds: rows.map((row) => row.id), range: { start: -Number.MAX_VALUE, end: Number.MAX_VALUE } })
-      .map((item) => item.id));
-    const id = nextLocalId("local-clip", (candidate) => ids.has(candidate));
-    const range = newClipRange(playbackController.getSnapshot().time, editDataSource.getRange());
+    const occupied = editDataSource
+      .getItems({ rowIds: [rowId as RowId], range: { start: -Number.MAX_VALUE, end: Number.MAX_VALUE } })
+      .flatMap((item) => item.kind === "clip" && item.rowId === rowId ? [item.range] : []);
+    const range = newClipRange(playbackController.getSnapshot().time, editDataSource.getRange(), occupied);
+    const id = session.nextLocalId("local-clip");
     session.dispatch({ type: "addClip", clip: { id, rowId, label: t.newClipLabel, range } });
   }, [editDataSource, playbackController, session, t]);
   // The editor's popover lists the same rates as the settings dialog and
@@ -899,8 +907,19 @@ export function Timeline({
     };
     requestAnimationFrame(() => requestAnimationFrame(begin));
   }, []);
+  // Delete from the "..." menu removes the menu's trigger with its row, so
+  // the menu's focus return lands on <body> and the next Ctrl+Z would reach
+  // the scene's undo instead of the timeline's. Once the menu has closed (the
+  // same two frames as onStartRename), put focus back on the Canvas viewport
+  // unless the user has already moved it somewhere.
   const onDeleteTrack = useCallback((rowId: string) => {
-    session.dispatch({ type: "removeTrack", trackId: rowId });
+    if (!session.dispatch({ type: "removeTrack", trackId: rowId })) return;
+    const refocus = () => {
+      const active = document.activeElement;
+      if (active && active !== document.body) return;
+      hostRef.current?.querySelector<HTMLElement>(".timeline-editor__viewport")?.focus({ preventScroll: true });
+    };
+    requestAnimationFrame(() => requestAnimationFrame(refocus));
   }, [session]);
   const onToggleMute = useCallback((rowId: string) => {
     session.dispatch({ type: "setTrackMuted", trackId: rowId, muted: !session.trackState(rowId).muted });

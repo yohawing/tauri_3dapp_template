@@ -6,7 +6,7 @@ import {
   type TimelineKey,
   type TimelineRow,
 } from "../core/contracts";
-import { createLocalTimelineEditSession, TIMELINE_EDIT_HISTORY_LIMIT } from "./editSession";
+import { createLocalTimelineEditSession, TIMELINE_EDIT_HISTORY_LIMIT, timelineEditSessionFor } from "./editSession";
 import { applyTimelineCommand, EMPTY_TIMELINE_EDIT_STATE, type TimelineEditBase } from "./editState";
 
 const row = (id: string, kind: TimelineRow["kind"], depth: number, extra: Partial<TimelineRow> = {}): TimelineRow => ({
@@ -112,6 +112,8 @@ describe("applyTimelineCommand", () => {
   const base: TimelineEditBase = {
     item: (id) => (id === "clip-a" ? clip("clip-a", "a", 0, 2) : undefined),
     hasRow: (id) => id === "a",
+    rowItemIds: (rowId) => (rowId === "a" ? ["clip-a"] : []),
+    subtreeRowIds: (rowId) => [rowId],
   };
 
   it("returns the same state object for a no-op", () => {
@@ -430,5 +432,154 @@ describe("track audibility", () => {
     session.dispatch({ type: "setTrackMuted", trackId: "a", muted: false });
     expect(session.trackState("a").audible).toBe(true);
     expect(itemById(session.dataSource, "clip-a")?.disabled).toBeUndefined();
+  });
+});
+
+describe("one session per data source", () => {
+  it("hands a remounted panel the same session, edits and history included", () => {
+    const { source } = createBase();
+    const session = timelineEditSessionFor(source);
+    session.dispatch({ type: "deleteItems", itemIds: ["clip-a"] });
+    const again = timelineEditSessionFor(source);
+    expect(again).toBe(session);
+    expect(again.canUndo()).toBe(true);
+    expect(timelineEditSessionFor(createBase().source)).not.toBe(session);
+  });
+});
+
+describe("local ids", () => {
+  it("never hands out the same id twice, even after the track is gone", () => {
+    const { source } = createBase();
+    const session = createLocalTimelineEditSession(source);
+    const first = session.nextLocalId("local-track");
+    expect(first).toBe("local-track-1");
+    session.dispatch({ type: "addTrack", track: { id: first, label: "Track 1" } });
+    session.dispatch({ type: "removeTrack", trackId: first });
+    expect(session.nextLocalId("local-track")).toBe("local-track-2");
+    session.undo();
+    expect(session.nextLocalId("local-track")).toBe("local-track-3");
+    // Counters are per prefix.
+    expect(session.nextLocalId("local-clip")).toBe("local-clip-1");
+  });
+
+  it("skips ids the projection already uses", () => {
+    const base = createBase();
+    base.reload([row("local-track-1", "track", 0)], [clip("local-clip-1", "local-track-1", 0, 1)]);
+    const session = createLocalTimelineEditSession(base.source);
+    expect(session.nextLocalId("local-track")).toBe("local-track-2");
+    expect(session.nextLocalId("local-clip")).toBe("local-clip-2");
+  });
+});
+
+describe("removeTrack and monitoring flags", () => {
+  it("drops the mute / solo of the removed row and the rows under it", () => {
+    const { source } = createBase();
+    const session = createLocalTimelineEditSession(source);
+    session.dispatch({ type: "setTrackMuted", trackId: "a", muted: true });
+    session.dispatch({ type: "setTrackSolo", trackId: "group", solo: true });
+    session.dispatch({ type: "setTrackMuted", trackId: "c", muted: true });
+    session.dispatch({ type: "removeTrack", trackId: "group" });
+    expect(session.getState().trackFlags).toEqual({ c: { muted: true } });
+
+    session.dispatch({ type: "addTrack", track: { id: "t1", label: "Track 1" } });
+    session.dispatch({ type: "setTrackMuted", trackId: "t1", muted: true });
+    session.dispatch({ type: "removeTrack", trackId: "t1" });
+    expect(session.getState().trackFlags).toEqual({ c: { muted: true } });
+  });
+});
+
+describe("no time before 0", () => {
+  it("clamps a move so no moved item starts before 0, keeping offsets", () => {
+    const session = createLocalTimelineEditSession(createBase().source);
+    // clip-b starts at 1 and the marker at 1.5: the move stops at -1.
+    expect(session.dispatch({ type: "moveItems", itemIds: ["clip-b", "marker"], delta: -5 })).toBe(true);
+    expect(itemById(session.dataSource, "clip-b")).toMatchObject({ range: { start: 0, end: 2 } });
+    expect(itemById(session.dataSource, "marker")).toMatchObject({ time: 0.5 });
+    // Already at 0: a further move left changes nothing.
+    expect(session.dispatch({ type: "moveItems", itemIds: ["clip-a"], delta: -1 })).toBe(false);
+    session.undo();
+    expect(session.canUndo()).toBe(false);
+  });
+
+  it("carries keys by the clamped delta", () => {
+    const session = createLocalTimelineEditSession(createBase().source);
+    session.dispatch({ type: "moveItems", itemIds: ["clip-a"], delta: 3 });
+    session.dispatch({ type: "moveItems", itemIds: ["clip-a"], delta: -10 });
+    expect(itemById(session.dataSource, "clip-a")).toMatchObject({ range: { start: 0, end: 2 } });
+    const keys = session.dataSource.getKeys({ rowIds: [timelineId<"row">("a")], range: { start: -100, end: 100 } });
+    expect(Object.fromEntries(keys.map((entry) => [entry.id, entry.time]))).toEqual({ "ka-0": 0.5, "ka-1": 1.5, "ka-2": 2.5 });
+  });
+
+  it("never trims a start below 0", () => {
+    const session = createLocalTimelineEditSession(createBase().source);
+    expect(session.dispatch({ type: "trimClip", clipId: "clip-b", edge: "start", time: -2 })).toBe(true);
+    expect(itemById(session.dataSource, "clip-b")).toMatchObject({ range: { start: 0, end: 3 } });
+    expect(session.dispatch({ type: "trimClip", clipId: "clip-a", edge: "start", time: -1 })).toBe(false);
+  });
+});
+
+describe("no overlapping clips on a row", () => {
+  /** clip-a (0..2) and an added clip n (3..4) on row a. */
+  function withTwoClips() {
+    const session = createLocalTimelineEditSession(createBase().source);
+    session.dispatch({ type: "addClip", clip: { id: "n", rowId: "a", label: "n", range: { start: 3, end: 4 } } });
+    return session;
+  }
+
+  it("rejects a move onto another clip, leaving state and history alone", () => {
+    const session = withTwoClips();
+    const state = session.getState();
+    const revision = session.getRevision();
+    expect(session.dispatch({ type: "moveItems", itemIds: ["clip-a"], delta: 1.5 })).toBe(false);
+    expect(session.dispatch({ type: "moveItems", itemIds: ["n"], delta: -2 })).toBe(false);
+    expect(session.getState()).toBe(state);
+    expect(session.getRevision()).toBe(revision);
+    session.undo();
+    expect(session.canUndo()).toBe(false);
+  });
+
+  it("allows touching clips, moves of the whole group and clips on other rows", () => {
+    const session = withTwoClips();
+    expect(session.dispatch({ type: "moveItems", itemIds: ["clip-a"], delta: 1 })).toBe(true);
+    expect(session.dispatch({ type: "moveItems", itemIds: ["clip-a", "n"], delta: 0.5 })).toBe(true);
+    // clip-b (1..3) is on row b.
+    expect(session.dispatch({ type: "moveItems", itemIds: ["clip-b"], delta: 0.5 })).toBe(true);
+    expect(itemById(session.dataSource, "clip-a")).toMatchObject({ range: { start: 1.5, end: 3.5 } });
+    expect(itemById(session.dataSource, "n")).toMatchObject({ range: { start: 3.5, end: 4.5 } });
+  });
+
+  it("rejects a trim into another clip", () => {
+    const session = withTwoClips();
+    expect(session.dispatch({ type: "trimClip", clipId: "clip-a", edge: "end", time: 3.5 })).toBe(false);
+    expect(session.dispatch({ type: "trimClip", clipId: "n", edge: "start", time: 1 })).toBe(false);
+    expect(session.dispatch({ type: "trimClip", clipId: "clip-a", edge: "end", time: 3 })).toBe(true);
+  });
+
+  it("rejects adding a clip over another", () => {
+    const session = withTwoClips();
+    expect(session.dispatch({ type: "addClip", clip: { id: "m", rowId: "a", label: "m", range: { start: 1, end: 2 } } })).toBe(false);
+    expect(session.dispatch({ type: "addClip", clip: { id: "m", rowId: "a", label: "m", range: { start: 2, end: 3 } } })).toBe(true);
+  });
+
+  it("keeps overlaps the projection already has, and rejects new ones", () => {
+    const base = createBase();
+    base.reload([row("r", "track", 0)], [clip("p", "r", 0, 2), clip("q", "r", 1, 3), clip("s", "r", 5, 6)]);
+    const session = createLocalTimelineEditSession(base.source);
+    expect(session.dispatch({ type: "moveItems", itemIds: ["q"], delta: 0.5 })).toBe(true);
+    expect(session.dispatch({ type: "trimClip", clipId: "q", edge: "start", time: 1.2 })).toBe(true);
+    // q (1.2..3.5) does not overlap s (5..6) yet: that one is new.
+    expect(session.dispatch({ type: "trimClip", clipId: "q", edge: "end", time: 5.5 })).toBe(false);
+  });
+});
+
+describe("time precision", () => {
+  it("rounds move, trim and add results", () => {
+    const session = createLocalTimelineEditSession(createBase().source);
+    for (let step = 0; step < 3; step += 1) session.dispatch({ type: "moveItems", itemIds: ["clip-c"], delta: 0.1 });
+    expect(itemById(session.dataSource, "clip-c")).toMatchObject({ range: { start: 2.3, end: 4.3 } });
+    session.dispatch({ type: "trimClip", clipId: "clip-c", edge: "end", time: 3 + 1 / 3 });
+    expect(itemById(session.dataSource, "clip-c")).toMatchObject({ range: { start: 2.3, end: 3.333333333 } });
+    session.dispatch({ type: "addClip", clip: { id: "n", rowId: "b", label: "n", range: { start: 0.1 + 0.2 + 3, end: 4 } } });
+    expect(itemById(session.dataSource, "n")).toMatchObject({ range: { start: 3.3, end: 4 } });
   });
 });

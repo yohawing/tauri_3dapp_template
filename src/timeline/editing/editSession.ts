@@ -36,6 +36,12 @@ export interface LocalTimelineEditSession {
   redo(): boolean;
   canUndo(): boolean;
   canRedo(): boolean;
+  /**
+   * A fresh `prefix-N` id for a track or clip the host creates. N only grows
+   * within the session, so a new track never picks up the id (and with it
+   * anything keyed by it) of one deleted earlier.
+   */
+  nextLocalId(prefix: string): string;
   trackState(rowId: string): TimelineTrackState;
   /** The current overlay (read-only; for tests and diagnostics). */
   getState(): TimelineEditState;
@@ -49,6 +55,7 @@ interface BaseIndex {
   rowIds: ReadonlySet<string>;
   items: readonly TimelineItem[];
   itemsById: ReadonlyMap<string, TimelineItem>;
+  itemIdsByRow: ReadonlyMap<string, readonly string[]>;
 }
 
 /** A key shift resolved to the rows it covers (the clip's row and its subtree). */
@@ -76,12 +83,29 @@ function indexBase(base: TimelineDataSource): BaseIndex {
   const revision = base.getRevision();
   const rows = base.getRows({ start: 0, count: base.getRowCount() });
   const items = base.getItems({ rowIds: rows.map((row) => row.id), range: ALL_TIME });
+  const itemIdsByRow = new Map<string, string[]>();
+  for (const item of items) {
+    const ids = itemIdsByRow.get(item.rowId);
+    if (ids) ids.push(item.id);
+    else itemIdsByRow.set(item.rowId, [item.id]);
+  }
   return {
     revision,
     rows,
     rowIds: new Set(rows.map((row) => row.id)),
     items,
     itemsById: new Map(items.map((item) => [item.id, item])),
+    itemIdsByRow,
+  };
+}
+
+/** The base as the edit commands read it. */
+function editBaseOf(index: BaseIndex): TimelineEditBase {
+  return {
+    item: (id) => index.itemsById.get(id),
+    hasRow: (id) => index.rowIds.has(id),
+    rowItemIds: (rowId) => index.itemIdsByRow.get(rowId) ?? [],
+    subtreeRowIds: (rowId) => [...subtreeIds(index.rows, rowId)],
   };
 }
 
@@ -152,10 +176,7 @@ function project(index: BaseIndex, state: TimelineEditState): Projection {
   const items: TimelineItem[] = [];
   const disable = (item: TimelineItem): TimelineItem =>
     trackStates.get(item.rowId)?.audible === false && !item.disabled ? { ...item, disabled: true } : item;
-  const base: TimelineEditBase = {
-    item: (id) => index.itemsById.get(id),
-    hasRow: (id) => index.rowIds.has(id),
-  };
+  const base = editBaseOf(index);
   for (const item of index.items) {
     if (!rowIndex.has(item.rowId)) continue;
     const patched = patchedBaseItem(state, base, item.id);
@@ -233,6 +254,9 @@ function shiftedKeys<T extends TimelineKey | TimelineKeyColumn>(
  * - Base changes: when the base revision moves (projection reload), the
  *   overlay and history are discarded, since their ids may no longer exist.
  *   The check runs on every read, so no dispose is needed.
+ * - Lifetime: the session outlives any one panel mount. The Timeline panel
+ *   takes it from `timelineEditSessionFor`, so hiding the panel's dock tab
+ *   (which unmounts it) keeps the edits and their history.
  */
 export function createLocalTimelineEditSession(base: TimelineDataSource): LocalTimelineEditSession {
   let index: BaseIndex | null = null;
@@ -281,12 +305,16 @@ export function createLocalTimelineEditSession(base: TimelineDataSource): LocalT
     revision += 1;
     notify();
   };
-  const editBase = (): TimelineEditBase => {
+  const editBase = (): TimelineEditBase => editBaseOf(sync());
+  // Last number handed out per id prefix. It only grows, so an id is never
+  // reused within the session, even after its track or clip is gone (and
+  // could come back with undo).
+  const localIdCounters = new Map<string, number>();
+  const localIdTaken = (id: string): boolean => {
     const baseIndex = sync();
-    return {
-      item: (id) => baseIndex.itemsById.get(id),
-      hasRow: (id) => baseIndex.rowIds.has(id),
-    };
+    return baseIndex.rowIds.has(id) || baseIndex.itemsById.has(id) ||
+      state.addedTracks.some((track) => track.id === id) ||
+      state.addedClips.some((clip) => clip.id === id);
   };
 
   const subscribe = (listener: () => void) => {
@@ -377,6 +405,16 @@ export function createLocalTimelineEditSession(base: TimelineDataSource): LocalT
       sync();
       return future.length > 0;
     },
+    nextLocalId(prefix) {
+      let number = localIdCounters.get(prefix) ?? 0;
+      let id: string;
+      do {
+        number += 1;
+        id = `${prefix}-${number}`;
+      } while (localIdTaken(id));
+      localIdCounters.set(prefix, number);
+      return id;
+    },
     trackState: (rowId) => current().trackStates.get(rowId) ?? SILENT,
     getState: () => {
       sync();
@@ -385,4 +423,20 @@ export function createLocalTimelineEditSession(base: TimelineDataSource): LocalT
     subscribe,
     getRevision,
   };
+}
+
+const sessionsByDataSource = new WeakMap<TimelineDataSource, LocalTimelineEditSession>();
+
+/**
+ * The edit session for a projection, created on first use. One per data
+ * source for as long as the data source lives, so a remounted panel (a dock
+ * tab switch) picks up the same edits and undo history.
+ */
+export function timelineEditSessionFor(base: TimelineDataSource): LocalTimelineEditSession {
+  let session = sessionsByDataSource.get(base);
+  if (!session) {
+    session = createLocalTimelineEditSession(base);
+    sessionsByDataSource.set(base, session);
+  }
+  return session;
 }

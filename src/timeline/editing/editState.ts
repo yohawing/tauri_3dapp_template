@@ -70,10 +70,77 @@ export interface TimelineEditBase {
   item(id: string): TimelineItem | undefined;
   /** Whether a base row with this id exists. */
   hasRow(id: string): boolean;
+  /** Ids of the base items on a row (deleted or not). */
+  rowItemIds(rowId: string): readonly string[];
+  /** A base row's id and the ids of the base rows under it. */
+  subtreeRowIds(rowId: string): readonly string[];
+}
+
+/**
+ * Edited times are rounded to 1e-9 s, so float sums (0.1 + 0.2, a drag's
+ * pixel-to-second conversion) do not show up as 8.758333333333335.
+ */
+const TIME_STEPS_PER_SECOND = 1e9;
+
+function roundTime(time: number): number {
+  const rounded = Math.round(time * TIME_STEPS_PER_SECOND) / TIME_STEPS_PER_SECOND;
+  return rounded === 0 ? 0 : rounded;
+}
+
+function roundRange(range: TimeRange): TimeRange {
+  return { start: roundTime(range.start), end: roundTime(range.end) };
 }
 
 function isTimeRange(range: TimeRange): boolean {
   return Number.isFinite(range.start) && Number.isFinite(range.end) && range.start < range.end;
+}
+
+/** Half-open overlap: clips that only touch (end == start) do not overlap. */
+function rangesOverlap(a: TimeRange, b: TimeRange): boolean {
+  return a.start < b.end && b.start < a.end;
+}
+
+function itemStart(item: TimelineItem): number {
+  return item.kind === "clip" ? item.range.start : item.time;
+}
+
+/** The clips on a row as the overlay has them: patched base clips plus added ones. */
+function rowClips(state: TimelineEditState, base: TimelineEditBase, rowId: string): TimelineClip[] {
+  const clips: TimelineClip[] = [];
+  for (const id of base.rowItemIds(rowId)) {
+    const item = patchedBaseItem(state, base, id);
+    if (item?.kind === "clip") clips.push(item);
+  }
+  return [...clips, ...state.addedClips.filter((clip) => clip.rowId === rowId)];
+}
+
+/** A clip's range before and after a command (`before` is null for a new clip). */
+interface ClipChange {
+  readonly id: string;
+  readonly rowId: string;
+  readonly before: TimeRange | null;
+  readonly after: TimeRange;
+}
+
+/**
+ * Whether the changes make a clip overlap another clip on its row that is
+ * not itself changing. Overlaps the clip already had are left alone: only a
+ * new one counts, so a projection that ships overlapping clips stays editable.
+ */
+function createsOverlap(state: TimelineEditState, base: TimelineEditBase, changes: readonly ClipChange[]): boolean {
+  const changing = new Set(changes.map((change) => change.id));
+  const clipsByRow = new Map<string, TimelineClip[]>();
+  return changes.some((change) => {
+    let clips = clipsByRow.get(change.rowId);
+    if (!clips) {
+      clips = rowClips(state, base, change.rowId);
+      clipsByRow.set(change.rowId, clips);
+    }
+    return clips.some((other) =>
+      !changing.has(other.id) &&
+      rangesOverlap(change.after, other.range) &&
+      !(change.before && rangesOverlap(change.before, other.range)));
+  });
 }
 
 /** The base item with its patch applied, or undefined when deleted / unknown. */
@@ -92,17 +159,25 @@ function rowExists(state: TimelineEditState, base: TimelineEditBase, id: string)
   return base.hasRow(id) || state.addedTracks.some((track) => track.id === id);
 }
 
+function shiftRange(range: TimeRange, delta: number): TimeRange {
+  return roundRange({ start: range.start + delta, end: range.end + delta });
+}
+
 function shiftItem(item: TimelineItem, delta: number): TimelineItemPatch {
   return item.kind === "clip"
-    ? { range: { start: item.range.start + delta, end: item.range.end + delta } }
-    : { time: item.time + delta };
+    ? { range: shiftRange(item.range, delta) }
+    : { time: roundTime(item.time + delta) };
 }
 
 /**
  * Apply one command and return the next state. Pure: the input is not
  * touched, and a command that changes nothing (unknown id, invalid range,
- * duplicate id) returns the same `state` object, so callers can tell a no-op
- * by identity and keep it out of history.
+ * duplicate id) or is refused returns the same `state` object, so callers can
+ * tell a no-op by identity and keep it out of history.
+ *
+ * Edits keep time at or after 0 and never make two clips on a row overlap
+ * (touching is fine): a move is clamped at 0, and a move, trim or add that
+ * would create an overlap is refused as a whole.
  */
 export function applyTimelineCommand(
   state: TimelineEditState,
@@ -112,25 +187,33 @@ export function applyTimelineCommand(
   switch (command.type) {
     case "moveItems": {
       if (!Number.isFinite(command.delta) || command.delta === 0) return state;
+      const moved: { item: TimelineItem; added: boolean }[] = [];
+      for (const id of new Set(command.itemIds)) {
+        const added = state.addedClips.find((clip) => clip.id === id);
+        const item = added ?? patchedBaseItem(state, base, id);
+        if (item) moved.push({ item, added: added !== undefined });
+      }
+      if (moved.length === 0) return state;
+      // Every item moves by the same delta, stopped where the earliest one
+      // reaches 0; an item already before 0 may only move right.
+      const earliest = Math.min(...moved.map(({ item }) => itemStart(item)));
+      const delta = roundTime(Math.max(command.delta, Math.min(0, -earliest)));
+      if (delta === 0) return state;
+      const clipChanges: ClipChange[] = moved.flatMap(({ item }) => item.kind === "clip"
+        ? [{ id: item.id, rowId: item.rowId, before: item.range, after: shiftRange(item.range, delta) }]
+        : []);
+      if (createsOverlap(state, base, clipChanges)) return state;
       let itemPatches = state.itemPatches;
       let addedClips = state.addedClips;
-      const keyShifts: TimelineKeyShift[] = [];
-      for (const id of command.itemIds) {
-        const addedIndex = addedClips.findIndex((clip) => clip.id === id);
-        if (addedIndex >= 0) {
-          const clip = addedClips[addedIndex];
-          addedClips = addedClips.map((entry, index) => index === addedIndex
-            ? { ...clip, range: { start: clip.range.start + command.delta, end: clip.range.end + command.delta } }
-            : entry);
-          keyShifts.push({ rowId: clip.rowId, range: clip.range, delta: command.delta });
-          continue;
+      for (const { item, added } of moved) {
+        if (added && item.kind === "clip") {
+          addedClips = addedClips.map((clip) => clip.id === item.id ? { ...clip, range: shiftRange(clip.range, delta) } : clip);
+        } else {
+          itemPatches = { ...itemPatches, [item.id]: shiftItem(item, delta) };
         }
-        const item = patchedBaseItem(state, base, id);
-        if (!item) continue;
-        itemPatches = { ...itemPatches, [id]: shiftItem(item, command.delta) };
-        if (item.kind === "clip") keyShifts.push({ rowId: item.rowId, range: item.range, delta: command.delta });
       }
-      if (itemPatches === state.itemPatches && addedClips === state.addedClips) return state;
+      const keyShifts = moved.flatMap(({ item }): TimelineKeyShift[] =>
+        item.kind === "clip" ? [{ rowId: item.rowId, range: item.range, delta }] : []);
       return {
         ...state,
         itemPatches,
@@ -141,26 +224,27 @@ export function applyTimelineCommand(
     case "trimClip": {
       if (!Number.isFinite(command.time)) return state;
       const trim = (range: TimeRange): TimeRange | null => {
-        const next = command.edge === "start"
-          ? { start: command.time, end: range.end }
-          : { start: range.start, end: command.time };
+        // A start trim stops at 0 (or where the clip already starts, if earlier).
+        const next = roundRange(command.edge === "start"
+          ? { start: Math.max(command.time, Math.min(0, range.start)), end: range.end }
+          : { start: range.start, end: command.time });
         if (!isTimeRange(next)) return null;
         return next.start === range.start && next.end === range.end ? null : next;
       };
-      const addedIndex = state.addedClips.findIndex((clip) => clip.id === command.clipId);
-      if (addedIndex >= 0) {
-        const clip = state.addedClips[addedIndex];
-        const range = trim(clip.range);
-        if (!range) return state;
-        return {
-          ...state,
-          addedClips: state.addedClips.map((entry, index) => index === addedIndex ? { ...clip, range } : entry),
-        };
-      }
-      const item = patchedBaseItem(state, base, command.clipId);
+      const added = state.addedClips.find((clip) => clip.id === command.clipId);
+      const item = added ?? patchedBaseItem(state, base, command.clipId);
       if (!item || item.kind !== "clip") return state;
       const range = trim(item.range);
       if (!range) return state;
+      if (createsOverlap(state, base, [{ id: item.id, rowId: item.rowId, before: item.range, after: range }])) {
+        return state;
+      }
+      if (added) {
+        return {
+          ...state,
+          addedClips: state.addedClips.map((clip) => clip.id === command.clipId ? { ...clip, range } : clip),
+        };
+      }
       return { ...state, itemPatches: { ...state.itemPatches, [command.clipId]: { range } } };
     }
     case "deleteItems": {
@@ -188,18 +272,28 @@ export function applyTimelineCommand(
     }
     case "removeTrack": {
       if (!rowExists(state, base, command.trackId)) return state;
+      const isAdded = state.addedTracks.some((track) => track.id === command.trackId);
+      // Mute / solo go with the rows: an undo brings the track back unflagged.
+      // (Added tracks are top-level rows with nothing under them.)
+      const goneRowIds = new Set(isAdded ? [command.trackId] : base.subtreeRowIds(command.trackId));
+      const flagged = Object.keys(state.trackFlags);
+      const trackFlags = flagged.some((id) => goneRowIds.has(id))
+        ? Object.fromEntries(flagged.filter((id) => !goneRowIds.has(id)).map((id) => [id, state.trackFlags[id]]))
+        : state.trackFlags;
       // A host-created track is simply dropped (with its clips); a base row is hidden.
-      if (state.addedTracks.some((track) => track.id === command.trackId)) {
+      if (isAdded) {
         return {
           ...state,
           addedTracks: state.addedTracks.filter((track) => track.id !== command.trackId),
           addedClips: state.addedClips.filter((clip) => clip.rowId !== command.trackId),
+          trackFlags,
         };
       }
       return {
         ...state,
         removedRowIds: [...state.removedRowIds, command.trackId],
         addedClips: state.addedClips.filter((clip) => clip.rowId !== command.trackId),
+        trackFlags,
       };
     }
     case "renameTrack": {
@@ -209,15 +303,17 @@ export function applyTimelineCommand(
       return { ...state, rowLabels: { ...state.rowLabels, [command.trackId]: label } };
     }
     case "addClip": {
-      const { id, rowId, label, range } = command.clip;
+      const { id, rowId, label } = command.clip;
+      const range = roundRange(command.clip.range);
       if (!id || !isTimeRange(range) || !rowExists(state, base, rowId)) return state;
       if (base.item(id) || state.addedClips.some((clip) => clip.id === id)) return state;
+      if (createsOverlap(state, base, [{ id, rowId, before: null, after: range }])) return state;
       const clip: TimelineClip = {
         kind: "clip",
         id: timelineId<"clip">(id) as ClipId,
         rowId: timelineId<"row">(rowId) as RowId,
         label,
-        range: { start: range.start, end: range.end },
+        range,
         // Filled with the row's colour when the overlay is projected.
         color: "",
       };
