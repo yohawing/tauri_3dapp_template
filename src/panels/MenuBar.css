@@ -27,7 +27,7 @@
   flex: 0 0 auto;
   margin-right: var(--space-5);
   color: var(--ink);
-  font-size: 0.875rem;
+  font-size: var(--font-size-body);
   font-weight: 600;
   letter-spacing: var(--tracking-tight);
   white-space: nowrap;
