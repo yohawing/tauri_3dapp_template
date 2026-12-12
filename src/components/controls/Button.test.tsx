@@ -61,6 +61,21 @@ describe("Button", () => {
     expect(button.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
   });
 
+  it("draws lg at --control-height-lg with a 16px icon, square when icon-only", async () => {
+    let button = await render(<Button icon="folder" size="lg">Open</Button>);
+    expect(button.className).toBe("button button--ghost button--lg");
+    expect(button.querySelector("svg")?.getAttribute("width")).toBe("16");
+    button = await render(<Button iconOnly icon="rest-pose" aria-label="Rest pose" size="lg" />);
+    expect(button.classList).toContain("button--icon");
+    expect(button.querySelector("svg")?.getAttribute("data-icon")).toBe("rest-pose");
+
+    const css = readFileSync(fileURLToPath(import.meta.url).replace(/Button\.test\.tsx$/, "Button.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).toMatch(/\.button--lg\s*\{[^}]*height:\s*var\(--control-height-lg\)/);
+    expect(css).toMatch(/\.button--icon\.button--lg\s*\{[^}]*width:\s*var\(--control-height-lg\)/);
+    const tokens = readFileSync(fileURLToPath(import.meta.url).replace(/components[\\/]controls[\\/]Button\.test\.tsx$/, "styles/tokens.css"), "utf8");
+    expect(tokens).toMatch(/--control-height-lg:\s*2rem;/);
+  });
+
   it("names an icon-only button by its aria-label and drops the label span", async () => {
     const button = await render(<Button iconOnly icon="x" aria-label="Clear" size="sm" />);
     expect(button.getAttribute("aria-label")).toBe("Clear");

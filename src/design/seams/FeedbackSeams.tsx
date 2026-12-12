@@ -3,6 +3,7 @@ import { Button, type ButtonSize, type ButtonVariant } from "../../components/co
 import { Toggle } from "../../components/controls/Toggle";
 import { DataTable, type DataTableColumn } from "../../components/data/DataTable";
 import { Badge, ProgressBar, Spinner } from "../../components/feedback";
+import type { IconName } from "../../components/icons";
 import { FileDropSlot, type FileDropSlotState } from "../../components/input/FileDropSlot";
 import { Dialog } from "../../components/primitives";
 import "./FeedbackSeams.css";
@@ -15,7 +16,12 @@ import "./FeedbackSeams.css";
  */
 
 const VARIANTS: readonly ButtonVariant[] = ["ghost", "secondary", "primary"];
-const SIZES: readonly ButtonSize[] = ["md", "sm"];
+const SIZES: readonly ButtonSize[] = ["lg", "md", "sm"];
+const TOOLBAR: readonly { icon: IconName; label: string }[] = [
+  { icon: "side-by-side", label: "Side by side" },
+  { icon: "rest-pose", label: "Rest pose" },
+  { icon: "diagnostics", label: "Diagnostics" },
+];
 
 interface BoneRow {
   bone: string;
@@ -76,6 +82,7 @@ const DROP_STATES: readonly { title: string; state: FileDropSlotState; dragOver?
 
 export function FeedbackSeams() {
   const [pressed, setPressed] = useState(true);
+  const [toolbar, setToolbar] = useState<IconName[]>(["side-by-side"]);
   const [selectedBone, setSelectedBone] = useState<string | null>("LeftUpperArm");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [agreed, setAgreed] = useState(false);
@@ -91,8 +98,9 @@ export function FeedbackSeams() {
       <section className="feedback-seams__section">
         <h3 className="feedback-seams__title">Button</h3>
         <p className="feedback-seams__note">
-          Ghost (default), secondary and primary at md (28px) and sm (22px); leading icon, icon-only,
-          pressed (aria-pressed) and disabled. Primary is the one ink fill of a region.
+          Ghost (default), secondary and primary at lg (32px), md (28px) and sm (22px); leading icon, icon-only,
+          pressed (aria-pressed) and disabled. Primary is the one ink fill of a region. The last row is a viewport
+          toolbar of lg icon-only toggles: side by side, rest pose, diagnostics.
         </p>
         {SIZES.map((size) => (
           <div key={size} className="feedback-seams__row">
@@ -112,6 +120,20 @@ export function FeedbackSeams() {
             <Button size={size} variant="primary" disabled>Disabled</Button>
           </div>
         ))}
+        <div className="feedback-seams__row" role="toolbar" aria-label="Viewport display">
+          <span className="feedback-seams__label">toolbar</span>
+          {TOOLBAR.map(({ icon, label }) => (
+            <Button
+              key={icon}
+              size="lg"
+              iconOnly
+              icon={icon}
+              aria-label={label}
+              aria-pressed={toolbar.includes(icon)}
+              onClick={() => setToolbar((on) => (on.includes(icon) ? on.filter((key) => key !== icon) : [...on, icon]))}
+            />
+          ))}
+        </div>
       </section>
 
       <section className="feedback-seams__section">
