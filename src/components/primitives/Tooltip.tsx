@@ -23,16 +23,29 @@ export interface TooltipProps {
   side?: FloatingSide;
   /** Show nothing (e.g. a truncation hint while the text fits). */
   disabled?: boolean;
+  /**
+   * Let a sentence wrap (a field row's hint) instead of the one-line label
+   * plane; capped at a readable width. Off by default.
+   */
+  multiline?: boolean;
 }
 
 /** A small label plane shown on hover or keyboard focus of `children`. */
-export function Tooltip({ content, shortcut, children, delay = TOOLTIP_DELAY_MS, side = "bottom", disabled = false }: TooltipProps) {
+export function Tooltip({
+  content,
+  shortcut,
+  children,
+  delay = TOOLTIP_DELAY_MS,
+  side = "bottom",
+  disabled = false,
+  multiline = false,
+}: TooltipProps) {
   return (
     <BaseTooltip.Root disabled={disabled}>
       <BaseTooltip.Trigger render={children} delay={delay} />
       <BaseTooltip.Portal>
         <BaseTooltip.Positioner className="prim-positioner" side={side} sideOffset={6} collisionPadding={8}>
-          <BaseTooltip.Popup className="prim-tooltip">
+          <BaseTooltip.Popup className={multiline ? "prim-tooltip prim-tooltip--multiline" : "prim-tooltip"}>
             <span>{content}</span>
             {shortcut && <span className="prim-kbd prim-tooltip__kbd">{shortcut}</span>}
           </BaseTooltip.Popup>

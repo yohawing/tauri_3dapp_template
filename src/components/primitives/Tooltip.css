@@ -18,3 +18,14 @@
   margin-left: 0;
   padding-left: 0;
 }
+
+/* A sentence (a field row's hint): wraps at a readable width, top-aligned
+   with the shortcut, the same plane otherwise. */
+.prim-tooltip--multiline {
+  align-items: flex-start;
+  height: auto;
+  max-width: 18rem;
+  padding: var(--space-3);
+  line-height: var(--leading-multiline);
+  white-space: normal;
+}

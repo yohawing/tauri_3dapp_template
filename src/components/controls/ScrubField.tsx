@@ -92,6 +92,7 @@ interface ScrubCellProps {
   selected?: boolean;
   ariaLabel?: string;
   ariaLabelledBy?: string;
+  ariaDescribedBy?: string;
   className?: string;
   previewState?: ScrubPreviewState;
   handle?: Ref<ScrubCellHandle>;
@@ -122,6 +123,7 @@ function ScrubCell({
   selected = false,
   ariaLabel,
   ariaLabelledBy,
+  ariaDescribedBy,
   className = "",
   previewState,
   handle,
@@ -249,6 +251,7 @@ function ScrubCell({
         inputMode="decimal"
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
+        aria-describedby={ariaDescribedBy}
         readOnly={!editing}
         disabled={disabled}
         value={editing ? draft : formatScrubValue(value, decimals)}
@@ -316,6 +319,7 @@ export function ScrubField({
       selected={selected}
       ariaLabel={labelledBy ? ariaLabel : (ariaLabel ?? "Value")}
       ariaLabelledBy={labelledBy}
+      ariaDescribedBy={row?.describedBy}
       className={className}
       previewState={previewState}
     />
@@ -368,6 +372,7 @@ export function AxisField({
       role="group"
       aria-label={prefix}
       aria-labelledby={ariaLabelledBy ?? row?.labelledBy}
+      aria-describedby={row?.describedBy}
     >
       {AXES.map((axis, index) => (
         <ScrubCell

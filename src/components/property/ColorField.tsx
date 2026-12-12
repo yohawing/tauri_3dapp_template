@@ -260,6 +260,7 @@ export function ColorField({
       role="group"
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy ?? row?.labelledBy}
+      aria-describedby={row?.describedBy}
       data-preview={previewState}
       aria-disabled={disabled || undefined}
     >

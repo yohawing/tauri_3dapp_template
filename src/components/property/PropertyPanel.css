@@ -152,6 +152,27 @@
   white-space: nowrap;
 }
 
+/* A row's hint, for assistive tech only (the control's aria-describedby);
+   sighted users read it in the label's Tooltip. Absolute, so it takes no
+   room in the label cell. */
+.property-row__hint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The full label over the hint, while the label cell cuts it off. */
+.property-row__tip-label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-weight: 500;
+}
+
 /* Reset to default: an icon-only ghost button, ink-3 at rest, ink-2 on
    hover, no fill. 22px tall (--control-height-sm) so it fits the shortest
    row; narrow, so the label keeps its room. */

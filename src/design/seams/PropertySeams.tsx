@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { AxisField, ScrubField, type ScrubPreviewState } from "../../components/controls/ScrubField";
 import { Toggle } from "../../components/controls/Toggle";
+import { FormSurface, defineForm } from "../../components/form";
 import { Select, type MenuEntry } from "../../components/primitives";
 import {
   ColorField,
@@ -351,6 +352,60 @@ function NarrowTransform({ labels }: { labels: SampleLabels }) {
   );
 }
 
+interface Tracking {
+  smoothing: number;
+  mirror: boolean;
+  footLock: boolean;
+}
+
+type TrackingKey = "tracking" | "smoothing" | "smoothingHint" | "mirror" | "mirrorHint" | "footLock";
+
+const TRACKING_DEFAULTS: Tracking = { smoothing: 0.35, mirror: false, footLock: true };
+
+// "footLock" has no description, so its row has no hint: the two kinds side by side.
+const TRACKING_FORM = defineForm<Tracking, TrackingKey>({
+  defaults: TRACKING_DEFAULTS,
+  sections: [
+    {
+      id: "tracking",
+      title: "tracking",
+      fields: [
+        { key: "smoothing", kind: "scalar", label: "smoothing", description: "smoothingHint", min: 0, max: 1, step: 0.01 },
+        { key: "mirror", kind: "toggle", label: "mirror", description: "mirrorHint" },
+        { key: "footLock", kind: "toggle", label: "footLock" },
+      ],
+    },
+  ],
+});
+
+const TRACKING_EN: Record<TrackingKey, string> = {
+  tracking: "Tracking",
+  smoothing: "Temporal smoothing",
+  smoothingHint: "Averages each joint over recent frames. Higher values hide jitter but lag behind fast motion.",
+  mirror: "Mirror",
+  mirrorHint: "Swaps left and right, as in a mirror.",
+  footLock: "Foot lock",
+};
+
+const TRACKING_JA: Record<TrackingKey, string> = {
+  tracking: "トラッキング",
+  smoothing: "時間方向の平滑化",
+  smoothingHint: "直近のフレームで各関節を平均します。大きくするとブレは減りますが、速い動きに遅れます。",
+  mirror: "ミラー",
+  mirrorHint: "鏡のように左右を入れ替えます。",
+  footLock: "足の固定",
+};
+
+/** FormSurface with `hints="tooltip"`: a field's description becomes its row's hint. */
+function HintPanel({ messages }: { messages: Record<TrackingKey, string> }) {
+  const [value, setValue] = useState(TRACKING_DEFAULTS);
+  return (
+    <div className="prop-seams__sample">
+      <FormSurface form={TRACKING_FORM} value={value} onChange={setValue} text={(key) => messages[key]} hints="tooltip" />
+    </div>
+  );
+}
+
 export function PropertySeams() {
   const [pickerColor, setPickerColor] = useState(WARM);
   return (
@@ -382,6 +437,24 @@ export function PropertySeams() {
           <div className="prop-seams__frame" lang="ja">
             <span className="prop-seams__locale">ja</span>
             <SamplePanel labels={JA} />
+          </div>
+        </div>
+      </section>
+
+      <section className="prop-seams__section">
+        <h3 className="prop-seams__title">Row hints</h3>
+        <p className="prop-seams__note">
+          Hover a label: a row with a hint shows it in a Tooltip after the usual delay (the full label above it while the cell
+          cuts the label off), and screen readers read it with the control. The row itself looks the same; Foot lock has none.
+        </p>
+        <div className="prop-seams__samples">
+          <div className="prop-seams__frame">
+            <span className="prop-seams__locale">en</span>
+            <HintPanel messages={TRACKING_EN} />
+          </div>
+          <div className="prop-seams__frame" lang="ja">
+            <span className="prop-seams__locale">ja</span>
+            <HintPanel messages={TRACKING_JA} />
           </div>
         </div>
       </section>
