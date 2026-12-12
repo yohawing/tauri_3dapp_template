@@ -334,7 +334,12 @@
 .timeline-editor__tree-heading,
 .timeline-editor__row { font-size: var(--font-size-label); }
 
+/* The editor draws the binding name at 9px, the M / L state badges at 8px
+   and clip labels at 10px; caption is the smallest step on the type scale. */
 .timeline-editor__tick,
+.timeline-editor__row-binding,
+.timeline-editor__row-state,
+.timeline-editor__editable-clip > span,
 .timeline-editor--compact .timeline-editor__tree-heading,
 .timeline-editor--compact .timeline-editor__row { font-size: var(--font-size-caption); }
 
