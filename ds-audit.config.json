@@ -1,0 +1,35 @@
+{
+  "app": "template",
+  "baseUrl": "http://localhost:1421",
+  "viewport": { "w": 1440, "h": 900 },
+  "ignore": [
+    { "selector": ".color-field__swatch", "reason": "paints the user's colour value (scene data), not chrome" },
+    { "selector": ".color-picker__area, .color-picker__hue, .color-picker__preview", "reason": "paints the picked colour and its gradients (user data)" },
+    { "selector": ".components-page__intro", "reason": "catalog page chrome, not a shell component" }
+  ],
+  "scenarios": [
+    {
+      "name": "editor-shell",
+      "path": "/",
+      "lang": "en",
+      "steps": [{ "waitFor": ".menu-bar" }]
+    },
+    {
+      "name": "settings-dialog-ja",
+      "path": "/",
+      "lang": "ja",
+      "steps": [
+        { "click": "role=menuitem[name='表示']" },
+        { "click": "role=menuitem[name=/設定/]" },
+        { "waitFor": "role=dialog" },
+        { "wait": 300 }
+      ]
+    },
+    {
+      "name": "component-catalog",
+      "path": "/?shell=components",
+      "lang": "en",
+      "steps": [{ "waitFor": ".components-page" }, { "wait": 500 }]
+    }
+  ]
+}
