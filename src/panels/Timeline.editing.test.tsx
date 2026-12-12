@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider, messagesFor } from "../i18n";
 import { fixtureTimelineDataSource } from "../timeline/adapters/fixtureDataSource";
 import { TimelineTrackActions } from "../timeline/TimelineTrackActions";
-import { timelineId } from "../timeline/core/contracts";
+import { timelineId, type TimelineDataSource } from "../timeline/core/contracts";
 import { newClipRange, Timeline, timelineHistoryShortcut } from "./Timeline";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -13,6 +13,21 @@ import { newClipRange, Timeline, timelineHistoryShortcut } from "./Timeline";
 let container: HTMLDivElement;
 let root: Root;
 const restores: (() => void)[] = [];
+/**
+ * The panel keeps one edit session per data source across remounts, so each
+ * test gets its own copy of the fixture: edits never leak between tests.
+ */
+let source: TimelineDataSource;
+
+function renderTimeline(): void {
+  act(() => {
+    root.render(
+      <I18nProvider locale="en">
+        <Timeline dataSource={source} variant="full" />
+      </I18nProvider>,
+    );
+  });
+}
 
 beforeEach(() => {
   // A laid-out viewport so the editor queries visible rows and clips.
@@ -31,16 +46,11 @@ beforeEach(() => {
     Object.defineProperty(HTMLElement.prototype, "hasPointerCapture", { value: () => false, configurable: true, writable: true });
     restores.push(() => delete (HTMLElement.prototype as Partial<HTMLElement>).hasPointerCapture);
   }
+  source = { ...fixtureTimelineDataSource };
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  act(() => {
-    root.render(
-      <I18nProvider locale="en">
-        <Timeline dataSource={fixtureTimelineDataSource} variant="full" />
-      </I18nProvider>,
-    );
-  });
+  renderTimeline();
 });
 
 afterEach(() => {
@@ -80,12 +90,13 @@ describe("Timeline clip editing", () => {
   });
 
   it("moves a dragged clip and selects it", () => {
-    const clip = clipElement("Walk In")!;
+    // Turn is the last clip on its row, so a move right lands in free space.
+    const clip = clipElement("Turn")!;
     const before = Number(clip.dataset.start);
     pointer(clip, "pointerdown", 100);
     pointer(clip, "pointermove", 300);
     pointer(clip, "pointerup", 300);
-    const moved = clipElement("Walk In")!;
+    const moved = clipElement("Turn")!;
     expect(Number(moved.dataset.start)).toBeGreaterThan(before);
     expect(moved.getAttribute("aria-pressed")).toBe("true");
   });
@@ -117,6 +128,30 @@ describe("Timeline clip editing", () => {
     } finally {
       window.removeEventListener("keydown", sceneShortcut);
     }
+  });
+
+  it("keeps edits and undo history when the panel is remounted (dock tab switch)", () => {
+    pointer(clipElement("Walk In")!, "pointerdown", 100);
+    pointer(clipElement("Walk In")!, "pointerup", 100);
+    key(viewport(), { key: "Delete" });
+    expect(clipElement("Walk In")).toBeNull();
+    act(() => root.unmount());
+    root = createRoot(container);
+    renderTimeline();
+    expect(clipElement("Walk In")).toBeNull();
+    key(viewport(), { key: "z", ctrlKey: true });
+    expect(clipElement("Walk In")).not.toBeNull();
+  });
+
+  it("snaps a clip dragged onto another clip on its row back", () => {
+    // Turn (4.55..7.1) sits 0.35 s after Walk In (0.45..4.2) on Root Motion.
+    const turn = clipElement("Turn")!;
+    expect(Number(turn.dataset.start)).toBe(4.55);
+    pointer(turn, "pointerdown", 500);
+    pointer(turn, "pointermove", 300);
+    pointer(turn, "pointerup", 300);
+    expect(Number(clipElement("Turn")!.dataset.start)).toBe(4.55);
+    expect(Number(clipElement("Walk In")!.dataset.start)).toBe(0.45);
   });
 
   it("leaves undo keys in a text field alone", () => {
@@ -284,13 +319,7 @@ describe("Timeline add track / add clip / track menu", () => {
     vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(80);
     act(() => root.unmount());
     root = createRoot(container);
-    act(() => {
-      root.render(
-        <I18nProvider locale="en">
-          <Timeline dataSource={fixtureTimelineDataSource} variant="full" />
-        </I18nProvider>,
-      );
-    });
+    renderTimeline();
     expect(rowIdsInView()).not.toContain("row-audio");
     const view = viewport();
     // jsdom has no layout: the scroll height is the editor's content spacer.
@@ -321,6 +350,38 @@ describe("Timeline add track / add clip / track menu", () => {
     expect(Number(clip.dataset.end)).toBe(1);
     key(viewport(), { key: "z", ctrlKey: true });
     expect(clipElement("Clip")).toBeNull();
+  });
+
+  it("puts a second clip added at the same playhead after the first, not on it", () => {
+    click(rowButton("row-key-light", "Add clip"));
+    click(rowButton("row-key-light", "Add clip"));
+    const clips = [...container.querySelectorAll<HTMLElement>('.timeline-editor__editable-clip[aria-label="Clip Clip"]')];
+    expect(clips.map((clip) => [Number(clip.dataset.start), Number(clip.dataset.end)]).sort())
+      .toEqual([[0, 1], [1, 2]]);
+  });
+
+  it("does not hand a deleted track's mute to the next new track", async () => {
+    const add = container.querySelector<HTMLButtonElement>('.timeline-editor__tree-heading button[aria-label="Add track"]')!;
+    click(add);
+    click(rowButton("local-track-1", "Mute"));
+    expect(rowButton("local-track-1", "Mute").getAttribute("aria-pressed")).toBe("true");
+    await press(rowButton("local-track-1", "Track options"));
+    await press(menuItem("Delete track"));
+    expect(rowIdsInView()).not.toContain("local-track-1");
+    click(add);
+    const added = rowIdsInView().filter((id) => id?.startsWith("local-track-"));
+    expect(added).toEqual(["local-track-2"]);
+    expect(rowButton("local-track-2", "Mute").getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("keeps focus in the timeline after deleting a track from the menu", async () => {
+    await press(rowButton("row-key-light", "Track options"));
+    await press(menuItem("Delete track"));
+    expect(rowIdsInView()).not.toContain("row-key-light");
+    const host = container.querySelector(".timeline-host")!;
+    expect(host.contains(document.activeElement)).toBe(true);
+    key(document.activeElement!, { key: "z", ctrlKey: true });
+    expect(rowIdsInView()).toContain("row-key-light");
   });
 
   it("only track rows get Add clip and the options menu", () => {
@@ -374,7 +435,7 @@ describe("Timeline frame rate", () => {
       root.render(
         <I18nProvider locale="en">
           <Timeline
-            dataSource={fixtureTimelineDataSource}
+            dataSource={source}
             variant="full"
             frameRate={30}
             onFrameRateChange={onFrameRateChange}
@@ -402,6 +463,26 @@ describe("newClipRange", () => {
     expect(newClipRange(-1, { start: 0, end: 10 })).toEqual({ start: 0, end: 1 });
     expect(newClipRange(0.2, { start: 0, end: 0.5 })).toEqual({ start: 0, end: 0.5 });
     expect(newClipRange(Number.NaN, { start: 1, end: 10 })).toEqual({ start: 1, end: 2 });
+  });
+
+  it("takes the earliest free gap at or after the playhead that fits", () => {
+    const range = { start: 0, end: 10 };
+    // Free at the playhead.
+    expect(newClipRange(2, range, [{ start: 0, end: 1 }, { start: 4, end: 5 }])).toEqual({ start: 2, end: 3 });
+    // Taken at the playhead: right after the clip under it.
+    expect(newClipRange(0, range, [{ start: 0, end: 1 }])).toEqual({ start: 1, end: 2 });
+    // The first gap (1..1.5) is too short; the next one fits.
+    expect(newClipRange(0, range, [{ start: 0, end: 1 }, { start: 1.5, end: 3 }])).toEqual({ start: 3, end: 4 });
+    // Touching clips are fine; a clip starting inside the new one is not.
+    expect(newClipRange(2, range, [{ start: 2.5, end: 4 }])).toEqual({ start: 4, end: 5 });
+    // A gap before the playhead is not used.
+    expect(newClipRange(5, range, [{ start: 0, end: 1 }, { start: 4, end: 6 }])).toEqual({ start: 6, end: 7 });
+  });
+
+  it("goes after the row's last clip when nothing fits before the range end", () => {
+    const range = { start: 0, end: 10 };
+    expect(newClipRange(9.6, range, [{ start: 8, end: 9.8 }])).toEqual({ start: 9.8, end: 10.8 });
+    expect(newClipRange(0, range, [{ start: 0, end: 12 }, { start: 3, end: 4 }])).toEqual({ start: 12, end: 13 });
   });
 });
 
