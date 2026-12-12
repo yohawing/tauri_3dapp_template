@@ -19,7 +19,14 @@ describe("PropertySeams", () => {
     await act(async () => root.render(<PropertySeams />));
 
     const titles = [...host.querySelectorAll("h3")].map((h) => h.textContent);
-    expect(titles).toEqual(["Field states", "Colour picker", "Sample sections", "Inspector at 360px"]);
+    expect(titles).toEqual(["Field states", "Colour picker", "Sample sections", "Row hints", "Inspector at 360px"]);
+    // Row hints: en and ja, two of three rows carry one.
+    expect([...host.querySelectorAll("[data-field-hint]")].map((hint) => hint.textContent?.slice(0, 6))).toEqual([
+      "Averag",
+      "Swaps ",
+      "直近のフレー",
+      "鏡のように左",
+    ]);
     // The 360px story: en and ja, worst-case values in every axis.
     const narrow = [...host.querySelectorAll(".prop-seams__narrow")];
     expect(narrow).toHaveLength(2);

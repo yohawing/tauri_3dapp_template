@@ -38,6 +38,14 @@ export interface FormSurfaceProps<T, L extends string> {
   /** Resolves message keys in the caller's namespace. */
   text: (key: L) => string;
   variant?: FormSurfaceVariant;
+  /**
+   * Where a field's `description` goes on `panel` / `popover` rows, which
+   * have no room under the label. Omitted, it is not shown there (the
+   * default, so existing forms render as before). `"tooltip"`: the row's
+   * hint, in a Tooltip over the label and read with the control
+   * (PropertyRow `hint`). `settings` rows always show it under the label.
+   */
+  hints?: "tooltip";
   /** Disables every field (e.g. renderer-only settings in canvas mode). */
   disabled?: boolean;
   /** Colour picker strings. */
@@ -187,6 +195,7 @@ export function FormSurface<T, L extends string>({
   onChange,
   text,
   variant = "panel",
+  hints,
   disabled = false,
   pickerLabels,
   collisionBoundary,
@@ -225,13 +234,15 @@ export function FormSurface<T, L extends string>({
     section.fields.filter((field) => field.isVisible(value)).map((field) => {
       const label = text(field.labelKey);
       const fieldDisabled = disabled || field.isDisabled(value);
+      const description = field.descriptionKey ? text(field.descriptionKey) : undefined;
       return (
         <PropertyRow
           key={field.id}
           fieldId={field.id}
           label={label}
           reset={resetOf(field)}
-          description={variant === "settings" && field.descriptionKey ? text(field.descriptionKey) : undefined}
+          description={variant === "settings" ? description : undefined}
+          hint={variant !== "settings" && hints === "tooltip" ? description : undefined}
           disabled={fieldDisabled}
         >
           <FieldControl

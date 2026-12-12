@@ -13,6 +13,9 @@ export const HEIGHT_TOKENS = [
   "--row-height",
   "--control-height",
   "--panel-header-height",
+  // Button size="lg". The same 32px as the panel header today (which keeps
+  // the match, being first); listed so lg stays on the scale if the two part.
+  "--control-height-lg",
   "--toolbar-height",
 ] as const;
 

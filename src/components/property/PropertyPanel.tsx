@@ -155,6 +155,13 @@ export interface PropertyRowProps {
   reset: FieldReset;
   /** Settings rows: a description under the label, which also describes the control. */
   description?: ReactNode;
+  /**
+   * Compact rows: what the field does, in one or two sentences. Shown in a
+   * Tooltip over the label cell (the usual delay) and read with the control
+   * through `aria-describedby` on a visually hidden copy. Draws nothing in
+   * the row itself.
+   */
+  hint?: ReactNode;
   /** Shown in the error colour below the value. */
   error?: ReactNode;
   /** Stable id of the field, rendered as `data-field-id`. */
@@ -164,12 +171,23 @@ export interface PropertyRowProps {
   className?: string;
 }
 
-/** The label text; the full label shows in a Tooltip only while the cell cuts it off. */
-function RowLabel({ id, children }: { id: string; children: ReactNode }) {
+/**
+ * The label text. Without a hint, the full label shows in a Tooltip only
+ * while the cell cuts it off; with one, the Tooltip always shows the hint
+ * (under the full label while that is cut off).
+ */
+function RowLabel({ id, hint, children }: { id: string; hint?: ReactNode; children: ReactNode }) {
   const ref = useRef<HTMLSpanElement>(null);
   const truncated = useTruncated(ref, children);
+  const hasHint = hint !== undefined && hint !== null;
+  const content = !hasHint ? children : truncated ? (
+    <>
+      <span className="property-row__tip-label">{children}</span>
+      {hint}
+    </>
+  ) : hint;
   return (
-    <Tooltip content={children} disabled={!truncated}>
+    <Tooltip content={content} disabled={!truncated && !hasHint} multiline={hasHint}>
       <span ref={ref} className="property-row__label" id={id} data-field-label="">
         {children}
       </span>
@@ -222,16 +240,19 @@ function ResetButton({ label, defaultText, onReset }: { label: string; defaultTe
  * (`data-field-reset`), or the row says why it has none
  * (`data-field-reset-none`).
  */
-export function PropertyRow({ label, reset, description, error, fieldId, disabled, children, className = "" }: PropertyRowProps) {
+export function PropertyRow({ label, reset, description, hint, error, fieldId, disabled, children, className = "" }: PropertyRowProps) {
   const labelId = useId();
   const descriptionId = useId();
+  const hintId = useId();
   const headingId = useContext(FieldSectionContext);
   const hasError = error !== undefined && error !== null && error !== false;
   const hasDescription = description !== undefined && description !== null;
+  const hasHint = hint !== undefined && hint !== null;
+  const describedBy = [hasDescription ? descriptionId : "", hasHint ? hintId : ""].filter(Boolean).join(" ");
   const labelling = {
     labelId,
     labelledBy: headingId ? `${headingId} ${labelId}` : labelId,
-    describedBy: hasDescription ? descriptionId : undefined,
+    describedBy: describedBy || undefined,
   };
   const declared = "isDefault" in reset;
   const dirty = declared && !reset.isDefault;
@@ -241,10 +262,12 @@ export function PropertyRow({ label, reset, description, error, fieldId, disable
   const showReset = declared && dirty && !disabled;
   const labelCell = (
     <span className="property-row__head">
-      <RowLabel id={labelId}>{label}</RowLabel>
+      <RowLabel id={labelId} hint={hint}>{label}</RowLabel>
       {showReset && (
         <ResetButton label={typeof label === "string" ? label : ""} defaultText={reset.defaultText} onReset={reset.onReset} />
       )}
+      {/* Out of flow (absolute), so the label cell's layout is unchanged. */}
+      {hasHint && <span className="property-row__hint" id={hintId} data-field-hint="">{hint}</span>}
     </span>
   );
   const classes = ["property-row", hasDescription ? "property-row--described" : "", className].filter(Boolean).join(" ");

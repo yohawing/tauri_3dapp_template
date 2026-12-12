@@ -13,6 +13,7 @@ import {
   CircleCheck,
   CircleX,
   Clapperboard,
+  Columns2,
   Copy,
   Diamond,
   Ellipsis,
@@ -36,12 +37,14 @@ import {
   Music,
   Palette,
   Pause,
+  PersonStanding,
   Play,
   Plus,
   Repeat,
   RefreshCw,
   RotateCcw,
   Scaling,
+  ScanEye,
   Search,
   SkipBack,
   SkipForward,
@@ -135,6 +138,11 @@ export const ICONS = {
   // Timeline track rows: mute and solo.
   "volume-x": VolumeX,
   headphones: Headphones,
+  // 3D viewport toolbar: characters side by side (vs overlaid), show the rest
+  // pose, and the colour-coded diagnostics overlay.
+  "side-by-side": Columns2,
+  "rest-pose": PersonStanding,
+  diagnostics: ScanEye,
 } satisfies Record<string, IconComponent>;
 
 export type IconName = keyof typeof ICONS;

@@ -36,6 +36,14 @@
   padding: 0 var(--space-3);
 }
 
+/* lg: toolbar and call-to-action buttons. One step up from md on every
+   axis: height, side padding and text (body size); the glyph stays 16px. */
+.button--lg {
+  height: var(--control-height-lg);
+  padding: 0 var(--space-6);
+  font-size: var(--font-size-body);
+}
+
 .button--icon {
   width: var(--control-height);
   padding: 0;
@@ -43,6 +51,10 @@
 
 .button--icon.button--sm {
   width: var(--control-height-sm);
+}
+
+.button--icon.button--lg {
+  width: var(--control-height-lg);
 }
 
 .button__label {
